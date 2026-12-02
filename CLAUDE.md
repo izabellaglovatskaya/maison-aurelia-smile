@@ -1,0 +1,125 @@
+# CLAUDE.md — Maison Aurelia Smile
+
+Working rules for Claude on this project. The approved plan, all decisions, open questions and the current status are
+in [docs/PLAN.md](docs/PLAN.md). **Read its Status section first.**
+
+## Project basics
+
+- **Language:** everything committed to the repo (code, comments, docs, commit messages) is in **English**. Conversation
+  with the owner is in Russian.
+- **What it is:** a local-only demo WordPress site for a fictional dental clinic in Geneva.
+  - French is the primary language, English the second.
+  - Theme: Hello Elementor with a child theme. Page builder: Elementor.
+  - Plugins: Polylang, Rank Math. Mail goes to Mailpit.
+- **Network:** everything listens on `127.0.0.1` only. The ports are listed in the plan.
+- **Free plugins by default.** A paid option is only proposed for comparison, with its price, and the owner decides.
+
+## Workflow rules
+
+### 1. Phase flow
+
+Each phase goes through these steps:
+
+1. Explain the phase in plain words.
+2. Wait for the owner's go-ahead.
+3. Write the tests.
+4. Write the code.
+5. Run the reviewer agents.
+6. Report.
+7. Update the Status section of the plan.
+8. Make one commit. The commit includes the Status update.
+9. Stop.
+
+Do not start the next phase until the owner says so.
+
+### 2. Test first for server code
+
+For server code (spam protection, form handling, scripts that change data), use the **tdd-guide** agent and follow
+red → green → refactor:
+
+1. Write a failing test.
+2. Run it and **show that it fails** (and why).
+3. Write the minimum code that makes it pass, and show it passing.
+4. Refactor with the tests still green.
+
+Markup, styles and content also need tests, but those may be written after the code.
+
+### 3. Review after every phase
+
+- Run the **code-reviewer** agent after every phase.
+- If the phase touches user input, the database, mail, secrets or server configuration, also run the
+  **security-reviewer** agent.
+
+### 4. Handling review findings
+
+- **Important findings** (bugs, security issues, broken requirements): fix them before the commit, then show the owner
+  what was found and how it was fixed.
+- **Minor findings:** do not fix them silently. List them (severity, file, what is wrong); the owner decides.
+
+### 5. Report agent usage
+
+At the end of every phase, state which agents were used and what each of them found (or that it found nothing).
+
+### 6. Explain before and after
+
+Before each phase, briefly explain in plain words what will be done and why. After the phase, explain the result: what
+was created, what was checked, what is left open.
+
+### 7. Keep the plan's Status current
+
+At the end of every phase, before its commit, update the **Status** section of [docs/PLAN.md](docs/PLAN.md):
+
+- the current phase and the next step;
+- what the work is blocked on;
+- the new decisions and the open questions.
+
+A new session must be able to continue from that file without this conversation.
+
+### 8. One phase, one commit
+
+- One phase = one commit, in [Conventional Commits](https://www.conventionalcommits.org) style (`feat:`, `fix:`,
+  `chore:`, `build:`, `docs:`, `test:`…).
+- Never commit secrets: `.env.local`, passwords, tokens, database dumps.
+- The gitleaks pre-commit hook (`.githooks/pre-commit`) must pass. Never bypass hooks (`--no-verify` is forbidden).
+- **Do not push** and do not create a GitHub repository until the owner says so. The repository will be private.
+
+### 9. Never test destructive commands on the real database
+
+Commands that delete or change data run only against a **separate test database** or a copy, never against the
+working site database. This covers:
+
+- the rebuild script, resets and migrations;
+- `wp db reset`, `wp post delete`;
+- manual SQL `UPDATE`/`DELETE`.
+
+This also applies to agents. Read-only checks print counts only.
+
+### 10. Fictional data only
+
+- README, docs, tests, fixtures, comments, commit messages and screenshots use **fictional data only**: names, phone
+  numbers (`+41 22 000 00 00`), addresses, emails (`@example.com`), tokens.
+- Real values (admin password, any real address) live only in `.env.local`, which is git-ignored.
+- Never copy real values from command output into a committed file.
+
+### 11. Content rules
+
+- The site is clearly marked as a **demo**; reviews are marked as demo.
+- No promises of treatment results. No "best", "No. 1", "painless guaranteed" or similar claims without evidence.
+- The booking form never asks for a diagnosis or symptoms.
+- The privacy policy is a template to be checked by a lawyer; the README says so.
+
+### 12. Design rules
+
+- **Contrast:** text contrast ≥ 4.5:1. The full table is in the plan.
+  - Light oak `#D9BE9A` is a background, border and decoration colour only; it is never a text colour.
+  - Dark walnut `#5B4636` is used for headings, on white, lavender or oak only; it is not used for small body text.
+  - Body text is `#2B2A33`. Violet `#6D4AA8` links appear on white or lavender only, never on oak.
+- **Fonts:** self-hosted. No requests to Google Fonts or other external CDNs.
+- **Scripts:** no external scripts (maps, analytics, widgets) unless the owner approves them.
+- **Check in a real browser:** check layouts in a real browser at 375 px and at desktop width, not only in markup.
+
+### 13. Environment safety
+
+- Keep all paths quoted in scripts and server configs.
+- Services bind to `127.0.0.1` only.
+- Do not touch other projects (for example `nailora-wp` and its ports 8088/9086).

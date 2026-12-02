@@ -1,0 +1,27 @@
+# gitleaks configuration: default rules plus project-specific rules.
+# Loaded automatically from the repository root by the pre-commit hook.
+title = "Maison Aurelia Smile"
+
+[extend]
+useDefault = true
+
+# The default rules do not catch plain passwords such as DB_PASSWORD=summer2026.
+# This rule flags any non-placeholder value assigned to a password-like variable,
+# in .env files, shell scripts and PHP (define('DB_PASSWORD', '...')).
+[[rules]]
+id = "project-password-assignment"
+description = "Password assigned to a password-like variable"
+regex = '''(?i)\b(?:WP_ADMIN_PASSWORD|DB_PASSWORD|MYSQL_PASSWORD|MARIADB_PASSWORD|SMTP_PASSWORD|[A-Z_]*_PASS(?:WORD)?)['"]?\s*(?:=|:|,)\s*['"]?([^\s'"$`()]{4,})'''
+secretGroup = 1
+keywords = ["password", "_pass"]
+
+  [[rules.allowlists]]
+  description = "Placeholders and references to variables"
+  regexTarget = "secret"
+  regexes = [
+    '''^change-me$''',
+    '''^(?i)(example|placeholder|xxx+|\*+)$''',
+    '''^\$''',
+    '''^\.{3}''',
+    '''^getenv\(''',
+  ]
