@@ -6,14 +6,14 @@
 A bilingual (French / English) WordPress site for a dental clinic, built locally with Hello Elementor and Elementor.
 The whole setup is reproducible by scripts. The project plan and current status are in [docs/PLAN.md](docs/PLAN.md).
 
-**Status:** work in progress. Phase 0 (repository scaffold) is done.
+**Status:** work in progress. Phase 1 (local environment) is done; WordPress is installed in Phase 2.
 
 ## Requirements (macOS)
 
 - [Homebrew](https://brew.sh/)
-- gitleaks, for the pre-commit secret scan: `brew install gitleaks`
-- The rest of the stack (PHP, MariaDB, Caddy, WP-CLI, Mailpit, Node) is set up in Phase 1. This section will be
-  completed then.
+- The stack: `brew install php mariadb caddy mailpit wp-cli node gettext gitleaks`
+  (`gettext` provides `envsubst`, used to render the server configs).
+- MariaDB and Mailpit run as Homebrew services: `brew services start mariadb mailpit`.
 
 ## After cloning
 
@@ -30,17 +30,49 @@ the project rules in `.gitleaks.toml`, which also catch plain passwords. The com
 - it contains any `.env*` file other than `.env.local.example`;
 - gitleaks is not installed.
 
-Run the repository checks with `sh tests/scaffold.test.sh`.
-
-Local settings go into `.env.local`, which is git-ignored. Copy the template and set your own values:
-
-```bash
-cp .env.local.example .env.local
-```
-
 ## Run locally
 
-To be written in Phase 1.
+Everything listens on `127.0.0.1` only.
+
+| Command | What it does |
+|---|---|
+| `bash scripts/init-env.sh` | Once: creates `.env.local` (mode 600) from the template with new random passwords. Never overwrites an existing file and never prints a password |
+| `bash scripts/start.sh` | Creates the database `maison_aurelia` and its user if missing, then starts PHP-FPM (`127.0.0.1:9090`) and Caddy (`127.0.0.1:8090`). Safe to run again |
+| `bash scripts/stop.sh` | Stops this project's Caddy and PHP-FPM. MariaDB and Mailpit keep running |
+| `bash scripts/rebuild.sh` | Deletes the database `maison_aurelia`, its user and the generated files (`public/`, `run/`, `wp-config.php`), then starts from scratch. Asks you to type the database name first. Works with no other database |
+
+- Site: <http://127.0.0.1:8090/>. Mailpit: <http://127.0.0.1:8025/>.
+- The scripts refuse to run while `.env.local` still has a `change-me` value, or if it names a database or user other
+  than `maison_aurelia`.
+- Logs: `run/caddy.log`, `run/php-fpm.log`, `run/php-error.log`.
+
+### Shared services (MariaDB and Mailpit)
+
+By default Homebrew's MariaDB and Mailpit listen on all network interfaces. `start.sh` refuses to run until they
+listen on localhost only:
+
+- **MariaDB:** create `/opt/homebrew/etc/my.cnf.d/bind-localhost.cnf` with
+
+  ```ini
+  [mysqld]
+  bind-address = 127.0.0.1
+  ```
+
+  then `brew services restart mariadb`.
+- **Mailpit:** add `--smtp 127.0.0.1:1025 --listen 127.0.0.1:8025` to `ProgramArguments` in
+  `~/Library/LaunchAgents/sh.brew.mailpit.plist`, then reload it with `launchctl bootout gui/$(id -u)/sh.brew.mailpit`
+  and `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sh.brew.mailpit.plist`.
+  **`brew services restart mailpit` and Mailpit upgrades rewrite this file** and open the ports again; repeat the
+  change afterwards. `start.sh` and `tests/local-env.test.sh` detect it.
+
+## Tests
+
+| Command | Checks | Needs |
+|---|---|---|
+| `sh tests/scaffold.test.sh` | git settings, ignore rules, the pre-commit hook | git, gitleaks |
+| `bash tests/env.test.sh` | `.env.local` loading and guards, password generation, the rebuild confirmation (with a fake database client) | nothing running |
+| `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
+| `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; the database user's rights (read-only checks) | `.env.local`, shared services running |
 
 ## Privacy policy
 

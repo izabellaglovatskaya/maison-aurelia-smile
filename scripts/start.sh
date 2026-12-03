@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Start the local environment: database and user (created if missing), PHP-FPM and Caddy.
+# Everything listens on 127.0.0.1 only. Safe to run again: running services are left alone.
+set -euo pipefail
+. "$(dirname "$0")/lib/common.sh"
+
+for cmd in mariadb php-fpm caddy envsubst lsof curl; do
+  command -v "$cmd" >/dev/null 2>&1 || mas_die "$cmd is not installed (see README: Requirements)"
+done
+
+mas_load_env
+DB_PORT=$(mas_db_port)
+
+# The shared Homebrew services must already run, on loopback only.
+for port in "$DB_PORT" 1025 8025; do
+  lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 \
+    || mas_die "nothing listens on port $port. Start MariaDB and Mailpit: brew services start mariadb mailpit"
+  exposed=$(mas_wildcard_listeners "$port")
+  [ -z "$exposed" ] \
+    || mas_die "port $port is reachable from the network ($exposed). See README: Shared services"
+done
+
+mas_ensure_db
+
+mkdir -p "$MAS_RUN" "$MAS_PUBLIC"
+chmod 700 "$MAS_RUN"
+if [ ! -e "$MAS_PUBLIC/index.php" ]; then
+  cp "$MAS_ROOT/config/placeholder/index.php" "$MAS_PUBLIC/index.php"
+fi
+
+# Render the server configs. Only these two variables are replaced.
+export MAS_ROOT MAS_RUN
+envsubst '${MAS_ROOT} ${MAS_RUN}' < "$MAS_ROOT/config/Caddyfile.tpl" > "$MAS_RUN/Caddyfile"
+envsubst '${MAS_ROOT} ${MAS_RUN}' < "$MAS_ROOT/config/php-fpm.conf.tpl" > "$MAS_RUN/php-fpm.conf"
+
+# Services start with a minimal environment, so no value from .env.local reaches them.
+CLEAN_ENV=(env -i "PATH=$PATH" "HOME=$HOME" "LANG=${LANG:-en_US.UTF-8}")
+
+# port_busy PORT: true if something already listens on PORT.
+port_busy() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
+
+if mas_service_alive "$MAS_RUN/php-fpm.pid" "$(mas_fpm_cmd)"; then
+  mas_info "PHP-FPM is already running."
+else
+  rm -f "$MAS_RUN/php-fpm.pid"
+  ! port_busy "$MAS_FPM_PORT" || mas_die "port $MAS_FPM_PORT is used by another program"
+  "${CLEAN_ENV[@]}" php-fpm --fpm-config "$MAS_RUN/php-fpm.conf" \
+    || mas_die "PHP-FPM did not start; see run/php-fpm.log"
+  mas_info "PHP-FPM started on 127.0.0.1:$MAS_FPM_PORT."
+fi
+
+if mas_service_alive "$MAS_RUN/caddy.pid" "$(mas_caddy_cmd)"; then
+  mas_info "Caddy is already running."
+else
+  rm -f "$MAS_RUN/caddy.pid"
+  ! port_busy "$MAS_SITE_PORT" || mas_die "port $MAS_SITE_PORT is used by another program"
+  nohup "${CLEAN_ENV[@]}" caddy run --config "$MAS_RUN/Caddyfile" --adapter caddyfile \
+    --pidfile "$MAS_RUN/caddy.pid" >> "$MAS_RUN/caddy.log" 2>&1 &
+  disown
+  mas_info "Caddy started on 127.0.0.1:$MAS_SITE_PORT."
+fi
+
+# Wait until the site answers.
+for _ in $(seq 1 50); do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$MAS_SITE_PORT/" || true)
+  [ "$code" = "200" ] && break
+  sleep 0.2
+done
+[ "$code" = "200" ] || mas_die "the site does not answer (HTTP $code); see run/caddy.log and run/php-fpm.log"
+
+mas_info "Site:    http://127.0.0.1:$MAS_SITE_PORT/"
+mas_info "Mailpit: http://127.0.0.1:8025/"
+mas_info "Stop with: bash scripts/stop.sh"
