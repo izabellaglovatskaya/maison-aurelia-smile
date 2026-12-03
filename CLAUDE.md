@@ -32,6 +32,20 @@ Each phase goes through these steps:
 
 Do not start the next phase until the owner says so.
 
+### 1a. Agents
+
+Use the project agents in [.claude/agents/](.claude/agents/) (from Everything Claude Code), not general-purpose agents:
+
+| Agent | When |
+|---|---|
+| `planner` / `architect` | Planning a phase or a design decision |
+| `tdd-guide` | Tests first for server code and scripts (rule 2) |
+| `code-reviewer` | After every phase (rule 3) |
+| `security-reviewer` | When a phase touches user input, the database, mail, secrets or server configuration |
+| `build-error-resolver`, `refactor-cleaner`, `doc-updater` | Failing builds, dead code, documentation |
+
+Agents follow this file too, including rule 13 (no passwords or hashes in output).
+
 ### 2. Test first for server code
 
 For server code (spam protection, form handling, scripts that change data), use the **tdd-guide** agent and follow
@@ -118,7 +132,17 @@ This also applies to agents. Read-only checks print counts only.
 - **Scripts:** no external scripts (maps, analytics, widgets) unless the owner approves them.
 - **Check in a real browser:** check layouts in a real browser at 375 px and at desktop width, not only in markup.
 
-### 13. Environment safety
+### 13. Never print passwords or password hashes
+
+- Agents and scripts never print a password or a password hash: not in command output, logs, reports, test output or
+  chat. This includes `.env.local` values, `mysql.user` / `mysql.global_priv` columns and WP-CLI user fields.
+- To check a database user's rights, use **only `SHOW GRANTS`**. Its output can contain the password hash
+  (`IDENTIFIED BY PASSWORD '*…'`), so it is filtered (`grep -c`, `grep -q`) or the hash is cut out before anything is
+  shown. Do not query `mysql.user`, `mysql.global_priv` or `SHOW CREATE USER`.
+- To prove that a secret is absent from some output, compare against a 600 temp file (`grep -qF -f FILE`); never pass
+  the secret as a command-line argument.
+
+### 14. Environment safety
 
 - Keep all paths quoted in scripts and server configs.
 - Services bind to `127.0.0.1` only.

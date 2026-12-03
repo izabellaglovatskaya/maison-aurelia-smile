@@ -13,6 +13,12 @@ MAS_DB_USER_HOST="127.0.0.1"
 
 MAS_SITE_PORT=8090
 MAS_FPM_PORT=9090
+MAS_SMTP_PORT=1025
+MAS_MAILPIT_UI_PORT=8025
+
+# The only keys .env.local may contain (each exactly once). Keep .env.local.example in sync.
+MAS_ENV_KEYS="SITE_URL SITE_TITLE WP_ADMIN_USER WP_ADMIN_PASSWORD WP_ADMIN_EMAIL
+  DB_NAME DB_USER DB_PASSWORD DB_HOST SMTP_HOST SMTP_PORT BOOKING_TO_EMAIL"
 
 mas_die() { echo "Error: $*" >&2; exit 1; }
 mas_info() { echo "$*"; }
@@ -22,7 +28,7 @@ mas_info() { echo "$*"; }
 mas_load_env() {
   [ -f "$MAS_ENV_FILE" ] || mas_die ".env.local not found. Create it with: bash scripts/init-env.sh"
 
-  local line key value placeholders=""
+  local line key value placeholders="" seen=" "
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in '' | '#'*) continue ;; esac
     case "$line" in
@@ -32,11 +38,16 @@ mas_load_env() {
     key=${line%%=*}
     value=${line#*=}
     printf '%s' "$key" | grep -qE '^[A-Z][A-Z0-9_]*$' || mas_die ".env.local: invalid key name"
-    # Only project keys: a line such as PATH=... must not change the script's environment.
-    case "$key" in
-      SITE_* | WP_* | DB_* | SMTP_* | BOOKING_*) ;;
+    # Only the listed keys: a line such as PATH=... must not change the script's environment.
+    case " $(echo $MAS_ENV_KEYS) " in
+      *" $key "*) ;;
       *) mas_die ".env.local: unknown key $key" ;;
     esac
+    # A later line must never silently override an earlier one.
+    case "$seen" in
+      *" $key "*) mas_die ".env.local: key $key is given twice" ;;
+    esac
+    seen="$seen$key "
     case "$value" in
       \"*\") value=${value#\"}; value=${value%\"} ;;
       \'*\') value=${value#\'}; value=${value%\'} ;;
@@ -53,6 +64,11 @@ mas_load_env() {
     eval "[ -n \"\${$required:-}\" ]" || mas_die ".env.local: $required is missing or empty"
   done
 
+  # Local-only values are fixed.
+  [ "$SITE_URL" = "http://127.0.0.1:$MAS_SITE_PORT" ] \
+    || mas_die "SITE_URL must be exactly http://127.0.0.1:$MAS_SITE_PORT"
+  [ "$SMTP_HOST" = "127.0.0.1" ] || mas_die "SMTP_HOST must be exactly 127.0.0.1"
+  [ "$SMTP_PORT" = "$MAS_SMTP_PORT" ] || mas_die "SMTP_PORT must be exactly $MAS_SMTP_PORT"
   [ "$DB_NAME" = "$MAS_DB_NAME" ] || mas_die "DB_NAME must be $MAS_DB_NAME; these scripts manage no other database"
   [ "$DB_USER" = "$MAS_DB_USER" ] || mas_die "DB_USER must be $MAS_DB_USER; these scripts manage no other user"
   printf '%s' "$DB_HOST" | grep -qE '^127\.0\.0\.1:[0-9]{1,5}$' \
@@ -107,4 +123,15 @@ mas_service_alive() {
 mas_wildcard_listeners() {
   lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null \
     | awk 'NR > 1 { print $9 }' | sort -u | grep -vE "^(127\.0\.0\.1|\[::1\]):$1$" || true
+}
+
+# mas_mailpit_ui_guarded: true only if the Mailpit web UI answers 403 to a foreign Host header
+# (DNS rebinding protection, mailpit --allowed-hosts) and 200 to a normal request. Prints nothing.
+# --noproxy '*': ask Mailpit itself even if http_proxy / ALL_PROXY is set.
+mas_mailpit_ui_guarded() {
+  local url="http://127.0.0.1:$MAS_MAILPIT_UI_PORT/" foreign normal
+  foreign=$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --connect-timeout 2 --max-time 3 \
+    -H "Host: dns-rebinding.invalid" "$url" 2>/dev/null) || true
+  normal=$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --connect-timeout 2 --max-time 3 "$url" 2>/dev/null) || true
+  [ "$foreign" = "403" ] && [ "$normal" = "200" ]
 }

@@ -101,6 +101,88 @@ write_env
 check "the loader prints no password" \
   'load && ! grep -qE "$PW_DB|$PW_WP" "$TMP/load.txt"'
 
+echo "Accepted keys and pinned local values"
+MARK=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 20)
+for key in WP_CLI_PHP WP_DEBUG SMTP_USER SMTP_PASSWORD SITE_ADMIN DB_ROOT_PASSWORD BOOKING_BCC; do
+  write_env; echo "$key=$MARK" >> "$TMP/p/.env.local"
+  check "an extra key $key is refused" '! load'
+  check "the error names $key" 'grep -q "$key" "$TMP/load.txt"'
+  check "the error for $key does not show the value" '! grep -q "$MARK" "$TMP/load.txt"'
+done
+write_env; echo "SITE_URL=http://127.0.0.1:8090" >> "$TMP/p/.env.local"
+check "a duplicate SITE_URL is refused" '! load'
+check "the duplicate error names SITE_URL" 'grep -q "SITE_URL" "$TMP/load.txt"'
+write_env; echo "DB_PASSWORD=$MARK$MARK" >> "$TMP/p/.env.local"
+check "a duplicate DB_PASSWORD is refused" '! load'
+check "the duplicate error names DB_PASSWORD" 'grep -q "DB_PASSWORD" "$TMP/load.txt"'
+check "the duplicate error does not show a value" '! grep -q "$MARK" "$TMP/load.txt"'
+for v in http://localhost:8090 https://example.com http://127.0.0.1:8090/ http://127.0.0.1:8091 http://127.0.0.1:8090x; do
+  write_env; set_env SITE_URL "$v"
+  check "SITE_URL=$v is refused" '! load'
+done
+for v in smtp.example.com localhost 0.0.0.0 127.0.0.1x; do
+  write_env; set_env SMTP_HOST "$v"
+  check "SMTP_HOST=$v is refused" '! load'
+done
+for v in 25 587 1025x 11025; do
+  write_env; set_env SMTP_PORT "$v"
+  check "SMTP_PORT=$v is refused" '! load'
+done
+write_env
+check "the pinned local values load" 'load'
+
+new_project
+EXAMPLE_KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$TMP/p/.env.local.example" | tr -d '=' | sort | tr '\n' ' ')
+LIB_KEYS=$(cd "$TMP/p" && bash -c '. scripts/lib/common.sh && printf "%s\n" $MAS_ENV_KEYS' | sort | tr '\n' ' ')
+check "MAS_ENV_KEYS is not empty" '[ -n "$LIB_KEYS" ]'
+check ".env.local.example lists exactly the keys in MAS_ENV_KEYS" '[ "$EXAMPLE_KEYS" = "$LIB_KEYS" ]'
+cp "$TMP/p/.env.local.example" "$TMP/p/.env.local"
+set_env DB_PASSWORD "$PW_DB"; set_env WP_ADMIN_PASSWORD "$PW_WP"; set_env WP_ADMIN_USER aurelia-admin
+check ".env.local.example with placeholders filled in passes the loader" 'load'
+
+echo "Mailpit UI Host header guard (fake curl)"
+# A fake curl: the answer depends on the Host header and on FAKE_CURL_MODE.
+#   guarded: foreign Host 403, normal 200    open: always 200
+#   down: connection refused (exit 7, code 000)    blocked: always 403
+# Like real curl, it honours http_proxy unless called with --noproxy '*': the request then goes to a
+# fake proxy that answers 200 to everything (so a proxied guard would wrongly pass or fail).
+cat > "$TMP/bin/curl" <<'EOF'
+#!/bin/sh
+foreign=0 noproxy=0 prev=""
+for a in "$@"; do
+  case "$a" in "Host: dns-rebinding.invalid") foreign=1 ;; esac
+  [ "$prev" = "--noproxy" ] && [ "$a" = "*" ] && noproxy=1
+  prev=$a
+done
+if [ -n "${http_proxy:-}" ] && [ "$noproxy" = 0 ]; then echo 200; exit 0; fi
+case "${FAKE_CURL_MODE:-}" in
+  guarded) if [ "$foreign" = 1 ]; then echo 403; else echo 200; fi ;;
+  open) echo 200 ;;
+  blocked) echo 403 ;;
+  *) echo 000; exit 7 ;;
+esac
+EOF
+chmod +x "$TMP/bin/curl"
+guard() {
+  (cd "$TMP/p" && FAKE_CURL_MODE="$1" PATH="$TMP/bin:$PATH" \
+    bash -c '. scripts/lib/common.sh && mas_mailpit_ui_guarded') > "$TMP/guard.txt" 2>&1
+}
+guard_proxied() {
+  (cd "$TMP/p" && FAKE_CURL_MODE="$1" PATH="$TMP/bin:$PATH" http_proxy=http://127.0.0.1:9 \
+    bash -c '. scripts/lib/common.sh && mas_mailpit_ui_guarded') > "$TMP/guard.txt" 2>&1
+}
+check "a Mailpit that rejects a foreign Host is accepted" 'guard guarded'
+check "the guard prints nothing on success" '[ ! -s "$TMP/guard.txt" ]'
+check "a Mailpit that accepts a foreign Host is refused" '! guard open'
+check "a Mailpit that is down is refused" '! guard down'
+check "a Mailpit that answers 403 to everything is refused" '! guard blocked'
+check "with http_proxy set, a guarded Mailpit is still accepted (no proxy used)" 'guard_proxied guarded'
+check "local-env.test.sh asks Mailpit without a proxy" \
+  'grep -q "^ui_code() { curl .*--noproxy .\*." "$ROOT/tests/local-env.test.sh"'
+check "start.sh calls the Host header guard" 'grep -q "mas_mailpit_ui_guarded" "$ROOT/scripts/start.sh"'
+check "start.sh points to README Shared services" \
+  'grep -q "Shared services" "$ROOT/scripts/start.sh"'
+
 echo "Creating .env.local (scripts/init-env.sh)"
 new_project
 (cd "$TMP/p" && bash scripts/init-env.sh) > "$TMP/init.txt" 2>&1

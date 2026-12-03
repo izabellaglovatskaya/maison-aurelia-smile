@@ -7,10 +7,10 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 1 — Local environment: done** |
-| Next step | Prepare the "Before Phase 2" decision (booking form plugin, header/footer editing), then explain Phase 2 and wait for the owner's go-ahead |
-| Blocked on | Owner's go-ahead for Phase 2 |
-| Owner decisions pending | The minor review findings of Phase 1 (see "Phase 1 review: minor findings") |
+| Current phase | **Phase 1 — Local environment: done.** Before-Phase-2 fixes 2 and 8 are done, tested and reviewed |
+| Next step | Record the source and licence of `.claude/agents/` in CREDITS.md; move the project to `~/Desktop/space2/MaisonAureliaSmile`; then prepare the "Before Phase 2" decision and wait for the owner's go-ahead |
+| Blocked on | The owner's choice of the booking form plugin and the header/footer approach ("Before Phase 2 — decision") |
+| Owner decisions pending | Booking form plugin; header/footer editing; the minor review findings of the fixes (see "Review of fixes 2 and 8: minor findings") |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -177,27 +177,63 @@ Shared Homebrew services changed on 2026-12-03 (owner approved). Backups and rol
   as `mariadb-secure-installation`).
 - Mailpit: `--smtp 127.0.0.1:1025 --listen 127.0.0.1:8025` added to `~/Library/LaunchAgents/sh.brew.mailpit.plist`.
   `brew services restart mailpit` and upgrades rewrite this file; `start.sh` then refuses to run (see README).
+- Mailpit (fix 8, 2026-12-03): `--allowed-hosts 127.0.0.1,localhost` added to the same plist; a foreign `Host` header
+  now gets 403. Backup of the previous plist: `~/Backups/mailpit-allowed-hosts-2026-12-03/`. Restart it with
+  `launchctl bootout` and, once the process is gone, `launchctl bootstrap` (an immediate bootstrap fails with error 5).
 - After each change the other local project (port 8088) was checked: its pages load and its booking form delivers an
   email to Mailpit.
 
-### Phase 1 review: minor findings (owner decides)
+### Phase 1 review: minor findings
 
 Fixed before the commit (important): `stop.sh` could stop another project's PHP-FPM through a stale PID file
 (now an exact command-line match, also in `start.sh`); the live test passed real passwords to `grep` as arguments
 (now `grep -F -f` with a 600 file); anonymous MariaDB users and `test` grants (removed, see above).
 
-| # | Severity | File | Finding |
+Owner's decision (2026-12-03): findings 2 and 8 matter for Phase 2 and are fixed before it, tests first. The other
+eight are accepted risks of the local environment (below).
+
+**Fixed before Phase 2:**
+
+| # | File | Finding | Fix |
 |---|---|---|---|
-| 1 | Low | `scripts/lib/common.sh` | `.env.local` values are exported, so short-lived helpers (`mariadb`, `curl`, …) carry the passwords in their environment, visible to the same macOS user with `ps eww`. Long-running services are clean |
-| 2 | Low | `scripts/lib/common.sh` | The loader accepts any `WP_*` / `SMTP_*` key and does not pin `SMTP_HOST`, `SMTP_PORT`, `SITE_URL`. Matters in Phase 2: `WP_CLI_PHP` would choose the PHP binary WP-CLI runs; `SMTP_HOST` could send mail off the machine. Fix: an exact key list and fixed local values |
-| 3 | Low | `scripts/lib/common.sh` | SQL with the password is passed by heredoc; bash 3.2 writes heredocs to a short-lived 600 temp file in `$TMPDIR`. Fix: `printf … \| mariadb` |
-| 4 | Low | `scripts/lib/common.sh` | An exported `CDPATH` makes `MAS_ROOT` wrong (scripts then fail safely). Fix: `unset CDPATH` |
-| 5 | Low | `scripts/start.sh` | Mailpit ports 1025/8025 are hard-coded; `SMTP_PORT` is not used |
-| 6 | Low | `scripts/init-env.sh` | The leftover-`change-me` check also matches comment lines of the template |
-| 7 | Low | `config/php-fpm.conf.tpl` | PHP-FPM on TCP `127.0.0.1:9090` can be reached by any local process; a Unix socket with mode 600 is stricter (the plan fixed port 9090) |
-| 8 | Low | shared Mailpit | The Mailpit UI does not check the Host header (DNS rebinding could read captured mail). Matters from Phase 2 (password-reset mails). Fix: `--ui-auth-file`, or accept |
-| 9 | Low | `.gitleaks.toml` | Not caught: `IDENTIFIED BY '…'`, `MYSQL_PWD=`, `DB_PW=`, `mariadb -p…`, `$pass = '…'`. A hook step could also check staged changes for the exact values in `.env.local` |
-| 10 | Low | `scripts/lib/common.sh` | The loopback check uses `lsof` without root and sees only this user's listeners |
+| 2 | `scripts/lib/common.sh` | The loader accepted any `WP_*` / `SMTP_*` key and did not pin local values (`WP_CLI_PHP` could choose the PHP binary WP-CLI runs; `SMTP_HOST` could send mail off the machine) | Exact list of 12 keys; a key given twice is refused; `SITE_URL`, `SMTP_HOST`, `SMTP_PORT` are pinned to `http://127.0.0.1:8090`, `127.0.0.1`, `1025` |
+| 8 | shared Mailpit | The Mailpit UI did not check the Host header (DNS rebinding could read captured mail, such as password-reset mails) | Mailpit runs with `--allowed-hosts 127.0.0.1,localhost` (a foreign Host gets 403); `start.sh` refuses to run otherwise |
+
+**Accepted risks of the local environment.** The site runs only on this Mac, on `127.0.0.1`, with fictional data,
+for one macOS user. Re-check them before any deployment.
+
+| # | File | Risk | Why it is accepted |
+|---|---|---|---|
+| 1 | `scripts/lib/common.sh` | `.env.local` values are exported, so short-lived helpers (`mariadb`, `curl`, …) carry the passwords in their environment, visible to the same macOS user with `ps eww` | Only the same macOS user can see it, and that user can read `.env.local` anyway. Long-running services start with an empty environment |
+| 3 | `scripts/lib/common.sh` | SQL with the password goes through a heredoc; bash 3.2 writes it to a short-lived 600 temp file in `$TMPDIR` | The file is readable by the owner only and lives for milliseconds in the per-user `$TMPDIR`; the same user can read `.env.local` anyway |
+| 4 | `scripts/lib/common.sh` | An exported `CDPATH` makes `MAS_ROOT` wrong | The scripts then fail safely (files not found); nothing is changed in the wrong place. `CDPATH` is not set on this machine |
+| 5 | `scripts/start.sh` | Mailpit ports are fixed in the scripts, not read from `SMTP_PORT` | Since fix 2, `SMTP_PORT` is pinned to `1025`, so the values cannot disagree |
+| 6 | `scripts/init-env.sh` | The leftover-`change-me` check also matches comment lines of the template | It can only refuse too much, never too little; the loader checks the values themselves |
+| 7 | `config/php-fpm.conf.tpl` | PHP-FPM on TCP `127.0.0.1:9090` can be reached by any local process; a Unix socket with mode 600 is stricter | Only local processes of this Mac can reach it; the plan fixed port 9090, and the other project uses the same set-up. Revisit for any shared host |
+| 9 | `.gitleaks.toml` | Not caught: `IDENTIFIED BY '…'`, `MYSQL_PWD=`, `DB_PW=`, `mariadb -p…`, `$pass = '…'` | Real values live only in git-ignored `.env.local`; the hook refuses staged `.env*` files; the repo stays private and unpushed. Server-side scanning is planned with the first push (open questions) |
+| 10 | `scripts/lib/common.sh` | The loopback check uses `lsof` without root and sees only this user's listeners | The shared services run as this user, so their listeners are visible; `tests/local-env.test.sh` also probes the LAN addresses directly |
+
+### Review of fixes 2 and 8: minor findings
+
+Reviewed on 2026-12-03 by `code-reviewer` and `security-reviewer` (project agent instructions, run as general
+agents): no critical, high or medium findings. Owner's decision (2026-12-03): R1 fixed before the commit; R3 and R7
+are the first tasks of Phase 2; R2, R4, R5, R6 stay open (minor). Tests after the R1 fix: `env` 103, `local-env` 33,
+`scaffold` 54, all passed.
+
+**Fixed:** R1 — the Mailpit `curl` checks (`scripts/lib/common.sh`, `tests/local-env.test.sh`) honoured
+`http_proxy` / `ALL_PROXY`, so with a proxy set they would test the proxy. Now `--noproxy '*'`; `tests/env.test.sh`
+checks it with a fake proxy.
+
+**Open (minor):**
+
+| # | File | Finding |
+|---|---|---|
+| R2 | `tests/env.test.sh` | "start.sh calls the Host header guard" only greps for the function name; a comment would satisfy it |
+| R4 | `tests/local-env.test.sh` | Mailpit ports `1025` / `8025` are hard-coded instead of `MAS_SMTP_PORT` / `MAS_MAILPIT_UI_PORT` |
+| R5 | `scripts/lib/common.sh` | `$(echo $MAS_ENV_KEYS)` starts a subshell per line; `case " $MAS_ENV_KEYS "` would do (no security effect) |
+| R6 | `README.md` | The Mailpit bullet line is longer than the others |
+
+R3 and R7 moved to the start of Phase 2 (see there).
 
 Notes for Phase 2 from the review: block `.php` under `wp-content/uploads/` in Caddy; never pass the admin password
 as a WP-CLI argument.
@@ -209,6 +245,16 @@ as a WP-CLI argument.
   free plugin to make them editable visually.
 
 ### Phase 2 — WordPress and plugins
+
+First tasks, tests first, then code (from the review of fixes 2 and 8):
+
+1. **R3:** `tests/env.test.sh` also refuses `PATH`, `IFS`, `BASH_ENV` (and `ENV`, `CDPATH`) as `.env.local` keys,
+   and the error does not show the value. The loader should already pass; the test documents why the allow-list exists.
+2. **R7:** `SITE_TITLE`, `WP_ADMIN_USER`, `WP_ADMIN_EMAIL`, `BOOKING_TO_EMAIL` get a format check in `mas_load_env`
+   (tests first: a valid value loads; quotes, `$`, backticks, newlines, `;` and a value starting with `-` are refused,
+   without showing the value). Pass them to WP-CLI quoted, never through `eval`.
+
+Then:
 
 - WP-CLI install; admin credentials come from `.env.local`.
 - Install:
@@ -306,7 +352,6 @@ Describe the following and wait for the go-ahead:
 | Elementor approach: what is scripted, what is manual, risks | Before Phase 3 |
 | Cookie notice needed? | Phase 3, re-checked in Phase 7 |
 | Lighthouse speed target | Phase 6, after the first run |
-| Phase 1 minor review findings 1–10: fix, defer or accept | Before Phase 2 |
 | GitHub repository (private) and first push | Later, only on the owner's go-ahead |
 | Server-side secret scanning before the first push: a GitHub Actions job running gitleaks over the full history, and GitHub push protection if available for a private repo | With the first push |
 

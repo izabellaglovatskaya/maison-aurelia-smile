@@ -59,20 +59,22 @@ listen on localhost only:
   ```
 
   then `brew services restart mariadb`.
-- **Mailpit:** add `--smtp 127.0.0.1:1025 --listen 127.0.0.1:8025` to `ProgramArguments` in
+- **Mailpit:** add `--smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 --allowed-hosts 127.0.0.1,localhost` to `ProgramArguments` in
   `~/Library/LaunchAgents/sh.brew.mailpit.plist`, then reload it with `launchctl bootout gui/$(id -u)/sh.brew.mailpit`
   and `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sh.brew.mailpit.plist`.
   **`brew services restart mailpit` and Mailpit upgrades rewrite this file** and open the ports again; repeat the
-  change afterwards. `start.sh` and `tests/local-env.test.sh` detect it.
+  change afterwards. `--allowed-hosts` makes the web UI reject foreign `Host` headers (DNS rebinding could otherwise
+  let a web page read captured mail); `start.sh` refuses to run without it. `start.sh` and `tests/local-env.test.sh`
+  detect all of this.
 
 ## Tests
 
 | Command | Checks | Needs |
 |---|---|---|
 | `sh tests/scaffold.test.sh` | git settings, ignore rules, the pre-commit hook | git, gitleaks |
-| `bash tests/env.test.sh` | `.env.local` loading and guards, password generation, the rebuild confirmation (with a fake database client) | nothing running |
+| `bash tests/env.test.sh` | `.env.local` loading and guards, password generation, the allowed keys, duplicate keys and pinned local values, the Mailpit Host-header guard, the rebuild confirmation (with a fake database and curl) | nothing running |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
-| `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; the database user's rights (read-only checks) | `.env.local`, shared services running |
+| `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
 
 ## Privacy policy
 

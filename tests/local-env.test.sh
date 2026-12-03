@@ -72,6 +72,10 @@ check "the database uses utf8mb4" \
 echo "Mailpit"
 check "Mailpit SMTP greets on 127.0.0.1:1025" \
   'printf "QUIT\r\n" | nc -G 2 127.0.0.1 1025 | grep -q "^220"'
+ui_code() { curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --max-time 3 -H "Host: $1" http://127.0.0.1:8025/; }
+check "Mailpit UI rejects a foreign Host header (DNS rebinding)" '[ "$(ui_code dns-rebinding.invalid)" = "403" ]'
+check "Mailpit UI accepts Host 127.0.0.1:8025" '[ "$(ui_code 127.0.0.1:8025)" = "200" ]'
+check "Mailpit UI accepts Host localhost:8025" '[ "$(ui_code localhost:8025)" = "200" ]'
 
 echo "Secrets"
 check ".env.local is readable by the owner only (600)" '[ "$(stat -f %Lp "$ROOT/.env.local")" = "600" ]'

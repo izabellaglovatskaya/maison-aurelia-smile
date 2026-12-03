@@ -12,13 +12,17 @@ mas_load_env
 DB_PORT=$(mas_db_port)
 
 # The shared Homebrew services must already run, on loopback only.
-for port in "$DB_PORT" 1025 8025; do
+for port in "$DB_PORT" "$MAS_SMTP_PORT" "$MAS_MAILPIT_UI_PORT"; do
   lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1 \
     || mas_die "nothing listens on port $port. Start MariaDB and Mailpit: brew services start mariadb mailpit"
   exposed=$(mas_wildcard_listeners "$port")
   [ -z "$exposed" ] \
     || mas_die "port $port is reachable from the network ($exposed). See README: Shared services"
 done
+
+# The Mailpit UI must reject foreign Host headers, or a web page could read captured mail (DNS rebinding).
+mas_mailpit_ui_guarded \
+  || mas_die "Mailpit accepts a foreign Host header (or does not answer on port $MAS_MAILPIT_UI_PORT). Start it with --allowed-hosts 127.0.0.1,localhost. See README: Shared services"
 
 mas_ensure_db
 
@@ -69,5 +73,5 @@ done
 [ "$code" = "200" ] || mas_die "the site does not answer (HTTP $code); see run/caddy.log and run/php-fpm.log"
 
 mas_info "Site:    http://127.0.0.1:$MAS_SITE_PORT/"
-mas_info "Mailpit: http://127.0.0.1:8025/"
+mas_info "Mailpit: http://127.0.0.1:$MAS_MAILPIT_UI_PORT/"
 mas_info "Stop with: bash scripts/stop.sh"
