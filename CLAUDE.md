@@ -122,4 +122,4 @@ This also applies to agents. Read-only checks print counts only.
 
 - Keep all paths quoted in scripts and server configs.
 - Services bind to `127.0.0.1` only.
-- Do not touch other projects (for example `nailora-wp` and its ports 8088/9086).
+- Do not touch other projects (for example another local project on ports 8088/9086).

@@ -263,12 +263,11 @@ Describe the following and wait for the go-ahead:
 | GitHub repository (private) and first push | Later, only on the owner's go-ahead |
 | Server-side secret scanning before the first push: a GitHub Actions job running gitleaks over the full history, and GitHub push protection if available for a private repo | With the first push |
 
-## Lessons from the previous project
+## Lessons from another local project
 
 - A space in the project path breaks the Caddy config. This project lives in a path without spaces, and paths are
   still quoted.
-- Kadence-specific issues no longer apply, because this project uses Hello Elementor. Still check every grid in the
-  browser.
+- Grid layouts can break in ways that markup checks miss: check every grid in the browser.
 - On mobile, the gallery uses 2 columns.
 - `/privacy-policy/` may already be taken by the draft that WordPress creates automatically.
 - MariaDB and Mailpit listen on all interfaces by default: restrict them to localhost.
