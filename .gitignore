@@ -4,6 +4,8 @@
 !.env.local.example
 .envrc
 .npmrc
+# Claude Code: personal settings and permissions (shared agents in .claude/agents/ stay tracked)
+.claude/settings.local.json
 *.pem
 *.key
 *.p12

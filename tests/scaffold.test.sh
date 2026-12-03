@@ -22,6 +22,7 @@ check "pre-commit hook is executable" \
 
 echo "Ignore rules: must be ignored"
 for f in .env.local .env .env.production .env.local.example.bak .envrc .npmrc certs/site.key \
+  .claude/settings.local.json \
   wp-config.php public/wp-config.php public/index.php \
   wp-content/plugins/elementor/elementor.php wp-content/themes/hello-elementor/style.css \
   wp-content/uploads/a.jpg wp-content/languages/fr_FR.mo wp-content/object-cache.php wp-content/debug.log \
@@ -34,7 +35,8 @@ done
 echo "Ignore rules: must stay tracked"
 for f in .env.local.example .gitleaks.toml .githooks/pre-commit docs/PLAN.md tests/scaffold.test.sh \
   wp-content/themes/maison-aurelia-child/style.css wp-content/themes/maison-aurelia-child/functions.php \
-  wp-content/mu-plugins/booking-guard.php config/Caddyfile.tpl scripts/start.sh docs/perf/README.md; do
+  wp-content/mu-plugins/booking-guard.php config/Caddyfile.tpl scripts/start.sh docs/perf/README.md \
+  .claude/agents/code-reviewer.md .claude/agents/LICENSE; do
   check "$f" '! git -C "$ROOT" check-ignore -q "$f"'
 done
 
