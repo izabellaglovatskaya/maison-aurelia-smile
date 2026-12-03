@@ -8,7 +8,7 @@ It is the single source of truth for continuing the work in a new session.
 | | |
 |---|---|
 | Current phase | **Phase 1 — Local environment: done.** Before-Phase-2 fixes 2 and 8 are done, tested and reviewed |
-| Next step | Record the source and licence of `.claude/agents/` in CREDITS.md; move the project to `~/Desktop/space2/MaisonAureliaSmile`; then prepare the "Before Phase 2" decision and wait for the owner's go-ahead |
+| Next step | Prepare the "Before Phase 2" decision (booking form plugin, header/footer editing) and wait for the owner's go-ahead. Phase 2 starts with R3 and R7 (tests first) |
 | Blocked on | The owner's choice of the booking form plugin and the header/footer approach ("Before Phase 2 — decision") |
 | Owner decisions pending | Booking form plugin; header/footer editing; the minor review findings of the fixes (see "Review of fixes 2 and 8: minor findings") |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
@@ -31,7 +31,8 @@ Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
   5. Privacy policy
 - **Features:** booking form, FAQ, demo reviews, static map (an image, no external scripts), "dental emergency" block.
   No blog and no price page.
-- **Location:** `~/Sites/MaisonAureliaSmile` (no spaces in the path). Local only, served on `127.0.0.1`.
+- **Location:** `~/Desktop/space2/MaisonAureliaSmile` (no spaces in the path; moved from `~/Sites/MaisonAureliaSmile`
+  on 2026-12-03 with `mv`, all tests passed afterwards). Local only, served on `127.0.0.1`.
 
 ## Decisions
 
