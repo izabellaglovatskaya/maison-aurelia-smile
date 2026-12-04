@@ -1,0 +1,5 @@
+# The only WP-CLI config file the project scripts use (see mas_wp in scripts/lib/common.sh).
+# mas_wp runs WP-CLI with this directory as the working directory and points WP_CLI_CONFIG_PATH
+# here, so no other wp-cli.yml (home directory, caller's directory, parents) is read.
+# Keep it minimal: --path is always given on the command line, never set here.
+color: false

@@ -78,6 +78,7 @@ listen on localhost only:
 |---|---|---|
 | `sh tests/scaffold.test.sh` | git settings, ignore rules, the pre-commit hook | git, gitleaks |
 | `bash tests/env.test.sh` | `.env.local` loading and guards, password generation, the allowed keys, duplicate keys and pinned local values, the Mailpit Host-header guard, the rebuild confirmation (with a fake database and curl) | nothing running |
+| `bash tests/wp-cli.test.sh` | the WP-CLI wrapper `mas_wp`: only allow-listed environment variables reach PHP and WP-CLI, fixed binaries, working directory and config, no caller config files, passwords only on stdin (`--prompt`), never in arguments (with a fake PHP); one read-only `wp cli info` with the real WP-CLI | PHP and WP-CLI installed for the last check (otherwise it is skipped out loud) |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
 | `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
 

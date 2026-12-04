@@ -10,6 +10,14 @@ MAS_ENV_FILE="$MAS_ROOT/.env.local"
 MAS_RUN="$MAS_ROOT/run"
 MAS_PUBLIC="$MAS_ROOT/public"
 
+# PHP and WP-CLI (the phar), by absolute path. Assigned here and never read from the environment:
+# an exported MAS_PHP_BIN, MAS_WP_BIN or WP_CLI_PHP changes nothing.
+MAS_PHP_BIN="/opt/homebrew/bin/php"
+MAS_WP_BIN="/opt/homebrew/bin/wp"
+# The working directory of every WP-CLI call: it holds wp-cli.yml, so WP-CLI's upward search for
+# wp-cli.yml / wp-cli.local.yml stops here and never reaches the caller's directory or a parent.
+MAS_WP_CWD="$MAS_ROOT/config"
+
 # The only database and user these scripts may create or delete.
 MAS_DB_NAME="maison_aurelia"
 MAS_DB_USER="maison_aurelia"
@@ -171,4 +179,45 @@ mas_mailpit_ui_guarded() {
     -H "Host: dns-rebinding.invalid" "$url" 2>/dev/null) || true
   normal=$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --connect-timeout 2 --max-time 3 "$url" 2>/dev/null) || true
   [ "$foreign" = "403" ] && [ "$normal" = "200" ]
+}
+
+# mas_wp ARGS...: run WP-CLI with a clean environment. Standard input is passed through, the exit
+# status is returned. Passwords go through stdin with --prompt (printf is a builtin, so they are
+# not visible in ps):  printf '%s\n' "$DB_PASSWORD" | mas_wp config create ... --prompt=dbpass
+# Refuses (without printing the argument) a password option or the value of a known secret.
+# Only the variables listed below reach PHP, WP-CLI and the MySQL client; HOME is an empty
+# directory of ours, WP_CLI_CONFIG_PATH is the tracked config/wp-cli.yml, and the working
+# directory is MAS_WP_CWD, so no config file of the caller is read.
+mas_wp() {
+  local bin arg secret home="$MAS_RUN/wp-cli-home"
+  for bin in MAS_PHP_BIN MAS_WP_BIN; do
+    case "${!bin}" in
+      /*) ;;
+      *) mas_die "$bin must be an absolute path" ;;
+    esac
+    [ -f "${!bin}" ] && [ -x "${!bin}" ] || mas_die "$bin is not an executable file"
+  done
+  for arg in "$@"; do
+    case "$arg" in
+      --dbpass | --dbpass=* | --admin_password | --admin_password=* | --user_pass | --user_pass=* \
+        | --password | --password=*)
+        mas_die "mas_wp: a password option is not allowed; pass the password on stdin with --prompt" ;;
+    esac
+    for secret in DB_PASSWORD WP_ADMIN_PASSWORD; do
+      # In-process comparison: the secret is never an argument of another command.
+      [ -n "${!secret:-}" ] || continue
+      case "$arg" in *"${!secret}"*) mas_die "mas_wp: an argument contains a secret; use stdin with --prompt" ;; esac
+    done
+  done
+  mkdir -p "$home" && chmod 700 "$home" || mas_die "mas_wp: cannot prepare $home"
+  (
+    cd "$MAS_WP_CWD" || exit 1
+    exec /usr/bin/env -i \
+      PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+      HOME="$home" \
+      LC_ALL="C.UTF-8" \
+      WP_CLI_CONFIG_PATH="$MAS_WP_CWD/wp-cli.yml" \
+      WP_CLI_DISABLE_AUTO_CHECK_UPDATE=1 \
+      "$MAS_PHP_BIN" "$MAS_WP_BIN" --path="$MAS_PUBLIC" "$@"
+  )
 }

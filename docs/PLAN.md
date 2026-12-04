@@ -7,12 +7,12 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 2 — WordPress and plugins: started.** R3 and R7 done (commit `f53773f`); follow-ups R9, R12, R16, R21 done and reviewed by the project agents (see "R3 and R7 result"). R20 is now a required Phase 2 task |
-| Next step | Phase 2 plan approved (2026-12-04). First task: R20, the WP-CLI wrapper with a clean environment, test first. Then show the results and wait for the owner's separate go-ahead before installing WordPress |
-| Blocked on | Nothing. Order agreed with the owner: R20 first (test, then wrapper); the results are shown, and the WordPress install starts only after a separate go-ahead |
+| Current phase | **Phase 2 — WordPress and plugins: in progress.** R3/R7 and follow-ups done. **R20 done** (WP-CLI wrapper `mas_wp`, test first, reviewed; see "R20 result") |
+| Next step | The WordPress install (Phase 2 "Then" list), through `mas_wp`, tests first |
+| Blocked on | The owner's separate go-ahead for the WordPress install |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Owner decisions pending | Minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22 |
-| Tests (2026-12-04) | `env` 545, `scaffold` 57, `local-env` 33, `rebuild-isolated` 15 — all passed |
+| Owner decisions pending | Go-ahead for the install; minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R30 |
+| Tests (2026-12-04) | `env` 545, `wp-cli` 134, `scaffold` 57, `local-env` 33, `rebuild-isolated` 15 — all passed |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -368,7 +368,44 @@ Then:
     - a planted `.my.cnf`, `.wp-cli/config.yml` in the caller's `HOME` and a `wp-cli.yml` in the caller's directory
       are not read;
     - the fake `wp` records its arguments: no password appears in them.
+#### R20 result (2026-12-04)
+
+- `mas_wp` in `scripts/lib/common.sh`, test suite `tests/wp-cli.test.sh` (134 checks), config `config/wp-cli.yml`.
+- Red first: 46 of 134 checks failed (no wrapper yet); the 88 that passed are "is not run" / "is not shown" checks
+  that pass trivially without a wrapper. Then green: 134 passed, 0 skipped (the real `wp cli info` ran).
+- How it works:
+  - PHP and WP-CLI by absolute path (`/opt/homebrew/bin/php`, `/opt/homebrew/bin/wp`), set in the library, never
+    read from the environment.
+  - `/usr/bin/env -i` with only `PATH` (fixed), `HOME` (`run/wp-cli-home`, mode 700), `LC_ALL=C.UTF-8`,
+    `WP_CLI_CONFIG_PATH` (`config/wp-cli.yml`) and `WP_CLI_DISABLE_AUTO_CHECK_UPDATE=1` (no update check over the
+    network).
+  - Working directory `config/`: it holds `wp-cli.yml`, so WP-CLI's upward search for `wp-cli.yml` stops there and
+    never reaches the caller's directory or its parents.
+  - `--path=public` is always given; stdin is passed through; the exit status is returned.
+  - Refused without showing the argument: the options `--dbpass`, `--admin_password`, `--user_pass`, `--password`
+    (both forms) and any argument containing the value of `DB_PASSWORD` or `WP_ADMIN_PASSWORD` (compared inside
+    bash, never passed to another command).
+- Agents: `tdd-guide` wrote the tests first, then the code. `code-reviewer`: approve; it broke the wrapper on purpose
+  in a copy (no `env -i`, no `cd`, no config path, no secret check) and each change was caught; LOW: R28, R29, and the
+  missing README row (added). `security-reviewer`: no critical, high or medium; LOW: R23–R27, and `wp-config.php`
+  permissions (added to the install task below).
+
+**R20 review: minor findings (open, the owner decides):**
+
+| # | File | Finding |
+|---|---|---|
+| R23 | `scripts/lib/common.sh` | The secret-by-value check does nothing if `mas_load_env` has not run (the option-name check still applies) |
+| R24 | `scripts/lib/common.sh` | Literal match only; `config set DB_PASSWORD <value>` style is not blocked by name. Callers always use `--prompt=FIELD` with the field name, never a bare `--prompt` |
+| R25 | `scripts/lib/common.sh` | `TMPDIR` is cleared, so PHP uses the shared `/tmp`; `TMPDIR="$home/tmp"` would be stricter. System `my.cnf` and PHP ini files are still read (admin-controlled, accepted) |
+| R26 | `scripts/lib/common.sh` | File descriptors above 2 are inherited; `/opt/homebrew` paths mean Apple-silicon Macs only |
+| R27 | `scripts/lib/common.sh` | `mkdir -p` / `chmod` of `run/wp-cli-home` follow a symlink (`run/` is 700, single user) |
+| R28 | `tests/wp-cli.test.sh` | Exporting `IFS` and `SHELLOPTS` in the dirty environment tests nothing (bash ignores or refuses them) |
+| R29 | `scripts/lib/common.sh` | `MAS_WP_BIN` must be executable though it is run through PHP; a missing `C.UTF-8` falls back to C silently; a caller's later `--path=` would win |
+| R30 | `scripts/lib/common.sh` | `mas_die` inside a pipeline (`printf … \| mas_wp …`) exits only the subshell: callers use `\|\| exit` or `set -e`. A `wp-cli.local.yml` inside `config/` would take precedence |
+
 - WP-CLI install; admin credentials come from `.env.local`.
+- `wp-config.php` gets mode 600 right after it is created (it holds the database password; PHP-FPM runs as the same
+  user). A test checks the mode.
 - Install:
   - Hello Elementor and the child theme;
   - Elementor;
