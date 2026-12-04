@@ -4,12 +4,15 @@ Third-party assets used in this project and their licences.
 
 ## Fonts
 
-To be added in Phase 2. Both fonts will be self-hosted.
+Both fonts are self-hosted (woff2 files in `wp-content/themes/maison-aurelia-child/assets/fonts/`); no request goes
+to Google or any other server. The files were taken, unchanged, from the `@fontsource` npm packages by
+`scripts/fetch-fonts.sh`. Only the latin subset is used: it holds all French letters, « » and the punctuation of French
+typography (checked with fontTools in `tests/install-isolated.test.sh`).
 
-| Font | Use | Source | Licence |
-|---|---|---|---|
-| Cormorant Garamond | Headings | to be added | SIL Open Font License 1.1 |
-| Inter | Body text | to be added | SIL Open Font License 1.1 |
+| Font | Use | Weights | Source | Licence |
+|---|---|---|---|---|
+| Cormorant Garamond | Headings | 500, 600 | `@fontsource/cormorant-garamond` 5.3.0, from the [Cormorant project](https://github.com/CatharsisFonts/Cormorant) (© 2015 The Cormorant Project Authors) | SIL Open Font License 1.1, text in `assets/fonts/OFL-Cormorant-Garamond.txt` |
+| Inter | Body text | 400, 600 | `@fontsource/inter` 5.3.0, from the [Inter project](https://github.com/rsms/inter) (© 2016 The Inter Project Authors) | SIL Open Font License 1.1, text in `assets/fonts/OFL-Inter.txt` |
 
 ## Photos
 

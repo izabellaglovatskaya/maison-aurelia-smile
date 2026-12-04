@@ -28,7 +28,9 @@ for f in .env.local .env .env.production .env.local.example.bak .envrc .npmrc ce
   wp-content/uploads/a.jpg wp-content/languages/fr_FR.mo wp-content/object-cache.php wp-content/debug.log \
   backups/site.sql dump.sql site.sql.gz backup.zip site.tar.gz data.db \
   run/caddy.pid run/Caddyfile run/mailpit.db \
-  playwright/.auth/admin.json storageState.json session.har .lighthouseci/lhr.json; do
+  playwright/.auth/admin.json storageState.json session.har .lighthouseci/lhr.json \
+  .cache/wp-cli/core-fr_FR-7.1.5.tar.gz .cache/venv/bin/python .cache/fonts/x.tgz \
+  wp-content/uploads/2026/x.php wp-content/plugins/elementor/elementor.php; do
   check "$f" 'git -C "$ROOT" check-ignore -q "$f"'
 done
 
@@ -36,13 +38,58 @@ echo "Ignore rules: must stay tracked"
 for f in .env.local.example .gitleaks.toml .githooks/pre-commit docs/PLAN.md tests/scaffold.test.sh \
   wp-content/themes/maison-aurelia-child/style.css wp-content/themes/maison-aurelia-child/functions.php \
   wp-content/mu-plugins/booking-guard.php config/Caddyfile.tpl scripts/start.sh docs/perf/README.md \
+  scripts/install.sh scripts/fetch-fonts.sh config/versions.sh scripts/wp/polylang-setup.php \
+  wp-content/mu-plugins/mas-mail-smtp.php wp-content/mu-plugins/mas-no-external-requests.php \
+  wp-content/themes/maison-aurelia-child/assets/css/fonts.css \
+  wp-content/themes/maison-aurelia-child/assets/fonts/inter-latin-400-normal.woff2 \
+  wp-content/themes/maison-aurelia-child/assets/fonts/OFL-Inter.txt \
+  tests/install-isolated.test.sh tests/helpers/external_refs.py tests/helpers/check_glyphs.py \
   .claude/agents/code-reviewer.md .claude/agents/LICENSE; do
   check "$f" '! git -C "$ROOT" check-ignore -q "$f"'
 done
 
-echo "Pre-commit hook (in a temporary repository)"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
+
+echo "Server config templates (ports are template variables)"
+# render TPL SITE_PORT FPM_PORT: what start.sh does (envsubst with the same variable list).
+render() {
+  MAS_ROOT="/srv/demo site" MAS_RUN="/srv/demo site/run" MAS_SITE_PORT=$2 MAS_FPM_PORT=$3 \
+    envsubst '${MAS_ROOT} ${MAS_RUN} ${MAS_SITE_PORT} ${MAS_FPM_PORT}' < "$ROOT/config/$1"
+}
+check "start.sh renders the two port variables too" \
+  'grep -E "^[[:space:]]*envsubst " "$ROOT/scripts/start.sh" | grep -q "MAS_SITE_PORT.*MAS_FPM_PORT"'
+check "start.sh exports the two port variables" 'grep -qE "^export .*MAS_SITE_PORT.*MAS_FPM_PORT" "$ROOT/scripts/start.sh"'
+render Caddyfile.tpl 8090 9090 > "$TMP/c90.txt"
+render Caddyfile.tpl 8091 9091 > "$TMP/c91.txt"
+render php-fpm.conf.tpl 9090 9090 > "$TMP/f90.txt"
+render php-fpm.conf.tpl 9090 9091 > "$TMP/f91.txt"
+check "Caddyfile 8090/9090: site block listens on 127.0.0.1:8090 and localhost:8090" \
+  'grep -qxE "http://127.0.0.1:8090, http://localhost:8090 \{" "$TMP/c90.txt"'
+check "Caddyfile 8090/9090: php_fastcgi 127.0.0.1:9090" 'grep -qE "^\s*php_fastcgi 127.0.0.1:9090( |$)" "$TMP/c90.txt"'
+check "Caddyfile 8091/9091: site block on 8091" 'grep -qxE "http://127.0.0.1:8091, http://localhost:8091 \{" "$TMP/c91.txt"'
+check "Caddyfile 8091/9091: php_fastcgi 127.0.0.1:9091" 'grep -qE "^\s*php_fastcgi 127.0.0.1:9091( |$)" "$TMP/c91.txt"'
+check "Caddyfile 8091/9091: no real port is left" '! grep -qE "8090|9090" "$TMP/c91.txt"'
+check "Caddyfile: no unreplaced variable is left (8090 and 8091 files)" '! grep -q "[$]{" "$TMP/c90.txt" && ! grep -q "[$]{" "$TMP/c91.txt"'
+check "Caddyfile: bind 127.0.0.1, admin off, no automatic https" \
+  'grep -qE "^\s*bind 127.0.0.1$" "$TMP/c90.txt" && grep -qE "^\s*admin off$" "$TMP/c90.txt" && grep -qE "^\s*auto_https off$" "$TMP/c90.txt"'
+check "Caddyfile: the root of the site is the quoted public/ directory" 'grep -qF "root * \"/srv/demo site/public\"" "$TMP/c90.txt"'
+check "Caddyfile: /wp-content/* is served from the quoted wp-content/ directory" 'grep -qF "\"/srv/demo site/wp-content\"" "$TMP/c90.txt"'
+check "Caddyfile: .php under /wp-content/ answers 403" 'grep -qE "respond.* 403" "$TMP/c90.txt" && grep -q "wp-content" "$TMP/c90.txt"'
+check "php-fpm 9090: listens on 127.0.0.1:9090" 'grep -qxE "listen = 127.0.0.1:9090" "$TMP/f90.txt"'
+check "php-fpm 9091: listens on 127.0.0.1:9091" 'grep -qxE "listen = 127.0.0.1:9091" "$TMP/f91.txt"'
+check "php-fpm: only 127.0.0.1 may connect, clear_env stays on" \
+  'grep -qxE "listen.allowed_clients = 127.0.0.1" "$TMP/f90.txt" && grep -qxE "clear_env = yes" "$TMP/f90.txt"'
+check "php-fpm 9091: no real port is left" '! grep -qE "9090" "$TMP/f91.txt"'
+if command -v caddy >/dev/null 2>&1; then
+  check "caddy accepts the rendered 8090 config" 'caddy adapt --config "$TMP/c90.txt" --adapter caddyfile >/dev/null 2>&1'
+  check "caddy accepts the rendered 8091 config" 'caddy adapt --config "$TMP/c91.txt" --adapter caddyfile >/dev/null 2>&1'
+else
+  fail "caddy is not installed, the rendered config cannot be checked"
+fi
+check "the placeholder page is copied only while WordPress is absent" 'grep -q "wp-load.php" "$ROOT/scripts/start.sh"'
+
+echo "Pre-commit hook (in a temporary repository)"
 REPO="$TMP/repo"
 mkdir -p "$REPO/.githooks"
 git -C "$REPO" init -q -b main

@@ -130,7 +130,7 @@ check "the command ran with the dirty environment" 'ran && [ "$RC" = 0 ]'
 # The shell of the fake adds PWD, SHLVL, _ and OLDPWD by itself: they are not ours.
 env_names() { sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$TMP/log/env" | grep -vxE 'PWD|SHLVL|_|OLDPWD' | sort | tr '\n' ' '; }
 check "exactly the allow-listed names reach php" \
-  '[ "$(env_names)" = "HOME LC_ALL PATH WP_CLI_CONFIG_PATH WP_CLI_DISABLE_AUTO_CHECK_UPDATE " ]'
+  '[ "$(env_names)" = "HOME LC_ALL PATH WP_CLI_CACHE_DIR WP_CLI_CONFIG_PATH WP_CLI_DISABLE_AUTO_CHECK_UPDATE " ]'
 check "no marker value reaches php" '! contains "$TMP/log/env" "$MARK"'
 check "no password of the env file reaches php" '! contains "$TMP/log/env" "$PW_DB" && ! contains "$TMP/log/env" "$PW_WP"'
 run_wp core version
@@ -140,6 +140,11 @@ check "LC_ALL is C.UTF-8" '[ "$(envval LC_ALL)" = "C.UTF-8" ]'
 check "WP_CLI_DISABLE_AUTO_CHECK_UPDATE is 1" '[ "$(envval WP_CLI_DISABLE_AUTO_CHECK_UPDATE)" = 1 ]'
 check "WP_CLI_CONFIG_PATH is the tracked file config/wp-cli.yml" \
   '[ "$(envval WP_CLI_CONFIG_PATH)" = "$TMP/p/config/wp-cli.yml" ] && [ -f "$ROOT/config/wp-cli.yml" ]'
+check "WP_CLI_CACHE_DIR is the fixed repo cache .cache/wp-cli (not the exported value)" \
+  '[ "$(envval WP_CLI_CACHE_DIR)" = "$TMP/p/.cache/wp-cli" ]'
+check "the cache directory exists" '[ -d "$TMP/p/.cache/wp-cli" ]'
+check "the cache directory has mode 700" '[ "$(stat -f %Lp "$TMP/p/.cache/wp-cli")" = 700 ]'
+check "the cache directory is under a git-ignored path" 'git -C "$ROOT" check-ignore -q .cache/wp-cli/core-fr_FR-7.1.5.tar.gz'
 check "HOME is the dedicated dir run/wp-cli-home" '[ "$(envval HOME)" = "$TMP/p/run/wp-cli-home" ]'
 check "that HOME exists" '[ -d "$TMP/p/run/wp-cli-home" ]'
 check "that HOME has mode 700" '[ "$(stat -f %Lp "$TMP/p/run/wp-cli-home")" = 700 ]'

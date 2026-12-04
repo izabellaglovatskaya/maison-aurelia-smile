@@ -1,12 +1,12 @@
 ; PHP-FPM for Maison Aurelia Smile. Template: scripts/start.sh renders it into run/php-fpm.conf.
-; Local only: listens on 127.0.0.1:9090 and accepts connections from 127.0.0.1 only.
+; Local only: listens on 127.0.0.1 (port from MAS_FPM_PORT) and accepts connections from 127.0.0.1 only.
 [global]
 pid = "${MAS_RUN}/php-fpm.pid"
 error_log = "${MAS_RUN}/php-fpm.log"
 daemonize = yes
 
 [maison-aurelia]
-listen = 127.0.0.1:9090
+listen = 127.0.0.1:${MAS_FPM_PORT}
 listen.allowed_clients = 127.0.0.1
 pm = dynamic
 pm.max_children = 8

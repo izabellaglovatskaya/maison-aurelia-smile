@@ -28,14 +28,33 @@ mas_ensure_db
 
 mkdir -p "$MAS_RUN" "$MAS_PUBLIC"
 chmod 700 "$MAS_RUN"
-if [ ! -e "$MAS_PUBLIC/index.php" ]; then
+# The placeholder page is only for the time before WordPress is installed. Once WordPress is there
+# (wp-load.php), index.php is WordPress's own and is never replaced; scripts/install.sh removes the
+# placeholder (only if it is unchanged) before it downloads WordPress.
+if [ ! -e "$MAS_PUBLIC/index.php" ] && [ ! -e "$MAS_PUBLIC/wp-load.php" ]; then
   cp "$MAS_ROOT/config/placeholder/index.php" "$MAS_PUBLIC/index.php"
 fi
 
-# Render the server configs. Only these two variables are replaced.
-export MAS_ROOT MAS_RUN
-envsubst '${MAS_ROOT} ${MAS_RUN}' < "$MAS_ROOT/config/Caddyfile.tpl" > "$MAS_RUN/Caddyfile"
-envsubst '${MAS_ROOT} ${MAS_RUN}' < "$MAS_ROOT/config/php-fpm.conf.tpl" > "$MAS_RUN/php-fpm.conf"
+# Render the server configs. Only these four variables are replaced.
+export MAS_ROOT MAS_RUN MAS_SITE_PORT MAS_FPM_PORT
+# render_config NAME TEMPLATE: write run/NAME and remember its name in CONFIG_CHANGED if the content changed.
+render_config() {
+  local out="$MAS_RUN/$1" new
+  new=$(mktemp "$MAS_RUN/.render.XXXXXX")
+  envsubst '${MAS_ROOT} ${MAS_RUN} ${MAS_SITE_PORT} ${MAS_FPM_PORT}' < "$MAS_ROOT/config/$2" > "$new"
+  if [ -f "$out" ] && ! cmp -s "$out" "$new"; then
+    CONFIG_CHANGED="$CONFIG_CHANGED $1"
+  fi
+  mv "$new" "$out"
+}
+CONFIG_CHANGED=""
+render_config Caddyfile Caddyfile.tpl
+render_config php-fpm.conf php-fpm.conf.tpl
+# Which services were already running before this call (they keep the config they started with).
+RUNNING_BEFORE=0
+if mas_service_alive "$MAS_RUN/caddy.pid" "$(mas_caddy_cmd)" || mas_service_alive "$MAS_RUN/php-fpm.pid" "$(mas_fpm_cmd)"; then
+  RUNNING_BEFORE=1
+fi
 
 # Services start with a minimal environment, so no value from .env.local reaches them.
 CLEAN_ENV=(env -i "PATH=$PATH" "HOME=$HOME" "LANG=${LANG:-en_US.UTF-8}")
@@ -62,6 +81,12 @@ else
     --pidfile "$MAS_RUN/caddy.pid" >> "$MAS_RUN/caddy.log" 2>&1 &
   disown
   mas_info "Caddy started on 127.0.0.1:$MAS_SITE_PORT."
+fi
+
+# A running Caddy or PHP-FPM keeps the config it started with: say so, with the commands to restart.
+if [ -n "$CONFIG_CHANGED" ] && [ "$RUNNING_BEFORE" = 1 ]; then
+  mas_info "NOTE: the server config changed (${CONFIG_CHANGED# }) but a running service keeps the old one."
+  mas_info "      Restart them: bash scripts/stop.sh && bash scripts/start.sh"
 fi
 
 # Wait until the site answers.

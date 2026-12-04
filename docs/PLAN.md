@@ -7,12 +7,12 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 2 — WordPress and plugins: in progress.** R3/R7 and follow-ups done. **R20 done** (WP-CLI wrapper `mas_wp`, test first, reviewed; see "R20 result") |
-| Next step | The WordPress install (Phase 2 "Then" list), through `mas_wp`, tests first |
-| Blocked on | The owner's separate go-ahead for the WordPress install |
+| Current phase | **Phase 2 — WordPress and plugins: scripted and tested in isolation** (`scripts/install.sh`, see "Phase 2 install result"). Not yet run on the working site |
+| Next step | After the owner's explicit go-ahead: dump the working database `maison_aurelia` to `~/Backups` (mode 600), restart Caddy/PHP-FPM (`stop.sh`, `start.sh`), run `scripts/install.sh` on the working site, run all suites incl. `local-env`, check in a browser |
+| Blocked on | The owner's explicit go-ahead to write to the working database |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Owner decisions pending | Go-ahead for the install; minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R30 |
-| Tests (2026-12-04) | `env` 545, `wp-cli` 134, `scaffold` 57, `local-env` 33, `rebuild-isolated` 15 — all passed |
+| Owner decisions pending | Go-ahead for the install on the working site; minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R30, R31–R41 |
+| Tests (2026-12-04) | `env` 545, `wp-cli` 138, `scaffold` 93, `rebuild-isolated` 15, `install-isolated` 171 — all passed; `local-env` 33 (before the Phase 2 changes) |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -402,6 +402,80 @@ Then:
 | R28 | `tests/wp-cli.test.sh` | Exporting `IFS` and `SHELLOPTS` in the dirty environment tests nothing (bash ignores or refuses them) |
 | R29 | `scripts/lib/common.sh` | `MAS_WP_BIN` must be executable though it is run through PHP; a missing `C.UTF-8` falls back to C silently; a caller's later `--path=` would win |
 | R30 | `scripts/lib/common.sh` | `mas_die` inside a pipeline (`printf … \| mas_wp …`) exits only the subshell: callers use `\|\| exit` or `set -e`. A `wp-cli.local.yml` inside `config/` would take precedence |
+
+#### Phase 2 install result (2026-12-04, tested in isolation only)
+
+Built test first by `tdd-guide`: the new suite `tests/install-isolated.test.sh` failed first (106 of 145 checks: no
+`install.sh` yet; plus 4 `wp-cli` and 10 `scaffold` checks), then passed. It runs the real `install.sh` in a
+throwaway copy with its own MariaDB (33308), Caddy (8091) and PHP-FPM (9091); the working database and site were
+not touched.
+
+**Pinned versions** (`config/versions.sh`, chosen 2026-12-04, newest stable on wordpress.org). Update on purpose:
+change the number, run the tests, record it here.
+
+| Component | Version |
+|---|---|
+| WordPress (fr_FR) | 7.1.5 |
+| Hello Elementor | 3.5.2 |
+| Elementor | 4.4.2 |
+| Contact Form 7 | 6.2.6 |
+| Polylang | 3.9.2 |
+| Rank Math SEO | 1.0.283 |
+| Fonts: `@fontsource/inter`, `@fontsource/cormorant-garamond` | 5.3.0 (latin subset; woff2 committed) |
+
+What `install.sh` does: refuses if anything is installed (wp-config, core files, tables, a non-placeholder
+`public/`) or if Caddy still runs the old config (`/wp-content/` must answer 403); WordPress in French, English
+(`en_GB`) via Polylang (`/en/`); child theme active; the four plugins only; default content removed; `wp-config.php`
+at the repo root, born 600 (umask 077) and set to 600; passwords on stdin with `--prompt` (it worked for both
+`config create` and `core install`; WP-CLI echoes the command with the password, so the stdout of those two calls is
+discarded); downloads cached in `.cache/` (git-ignored).
+
+**External requests.** Public pages `/` and `/en/` load nothing from other hosts (tested, including CSS files).
+`WP_HTTP_BLOCK_EXTERNAL` is on everywhere; under WP-CLI only `api.wordpress.org`, `downloads.wordpress.org` and
+`translate.wordpress.org` are reachable (install-time downloads). A mu-plugin drops external scripts, styles and
+resource hints, the emoji script and avatars. Tracking off: Elementor usage tracking and Google Fonts, Rank Math
+usage tracking; set-up wizards skipped, no account connected.
+
+**What cannot be switched off** (all admin-side or install-time; public pages are clean):
+
+| Plugin / part | What | Mitigation |
+|---|---|---|
+| Elementor App (`admin.php?page=elementor-app`, onboarding / kit library) | Its CSS `@import`s Google Fonts (Roboto, DM Sans, Source Serif Pro); the browser loads them only if that screen is opened | Do not open that screen |
+| Elementor | Server-side calls (cloud template library, promo feeds, Connect, licence) have no off switch | Blocked by `WP_HTTP_BLOCK_EXTERNAL`; the cloud library stays empty |
+| Rank Math | Tracking / Content AI code stays in the plugin; news feed and update calls | Tracking option off, no account; calls blocked |
+| WordPress core | Update checks are not a setting | Blocked; `AUTOMATIC_UPDATER_DISABLED` |
+| Admin pages | Documentation links and the text `s.w.org` in inline scripts | Text only, not requests |
+| Install time | WP-CLI downloads from wordpress.org and translate.wordpress.org | On purpose; later runs use the cache |
+
+**Agents.**
+
+| Agent | What it found |
+|---|---|
+| `tdd-guide` | Wrote the tests first, then the code; mutation checks (password echo, Caddy 403 block) were caught |
+| `code-reviewer` | No critical or high. MEDIUM: on a Caddy still running the old config, the install succeeded but every `/wp-content/` asset was 404 — **fixed test first** (`install.sh` refuses unless `/wp-content/` answers 403). LOW: R38–R41 |
+| `security-reviewer` | No critical or high. MEDIUM: `WP_HTTP_BLOCK_EXTERNAL` was off under WP-CLI — **fixed test first** (on everywhere, three wordpress.org hosts under WP-CLI only). MEDIUM: R31 (PHP-FPM over TCP, already accepted risk 7). LOW: R32–R37 |
+
+Fix run: 9 new checks failed first, then `install-isolated` 171 passed.
+
+**Phase 2 review: minor findings (open, the owner decides):**
+
+| # | File | Finding |
+|---|---|---|
+| R31 | `config/php-fpm.conf.tpl` | MEDIUM on a multi-user machine (LOW here): any local process can send FastCGI requests to 127.0.0.1:9090 and run a PHP file it chooses. Accepted risk 7; `open_basedir` or a 600 Unix socket in `run/` would close it |
+| R32 | `wp-content/mu-plugins/mas-mail-smtp.php` | Fails open: without the `MAS_SMTP_*` constants WordPress falls back to `mail()`; the host is not re-checked as loopback; priority 99 would beat other plugins |
+| R33 | `config/versions.sh`, `scripts/install.sh`, `scripts/fetch-fonts.sh` | Versions pinned but no checksums; language packs unpinned; the cache is reused without re-checking; `npm` uses `~/.npmrc` (registry) |
+| R34 | `config/php-fpm.conf.tpl`, `mas_wp` | `zend.exception_ignore_args` is Off: an uncaught exception during a DB connect could write the credentials to `run/php-error.log` or WP-CLI's stderr |
+| R35 | `scripts/start.sh` | `envsubst` puts `MAS_ROOT` into the Caddy and FPM configs; a path with `"` `{` `}` would break them |
+| R36 | `scripts/install.sh` | The `.[!.]*` glob skips names starting with `..` |
+| R37 | `tests/install-isolated.test.sh` | `.cache/wp-cli` and `run/wp-cli-home` are not scanned for secrets |
+| R38 | `scripts/rebuild.sh` | Keeps the installed parts of `wp-content/` (plugins, uploads, languages): old uploads stay as orphans after a rebuild. Clean the git-ignored parts, or document it |
+| R39 | `tests/install-isolated.test.sh` | `pip install fonttools brotli` is unpinned |
+| R40 | `tests/install-isolated.test.sh` | Weak checks: "created under umask 077" greps the script text; "Rank Math tracking off" passes on a fresh install even without the setting |
+| R41 | `config/Caddyfile.tpl` | `.phps`, `.pht`, `.inc` under `/wp-content/` are served as text (never executed) |
+
+Other notes: only the latin font subset is shipped (covers French; latin-ext skipped); WordPress's default sender
+`wordpress@127.0.0.1` is rejected by PHPMailer, so the mu-plugin uses `no-reply@example.com` until Phase 4 sets the
+real sender (R19 applies); after updating, the working Caddy must be restarted once (`stop.sh`, `start.sh`).
 
 - WP-CLI install; admin credentials come from `.env.local`.
 - `wp-config.php` gets mode 600 right after it is created (it holds the database password; PHP-FPM runs as the same

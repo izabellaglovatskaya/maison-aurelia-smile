@@ -61,3 +61,6 @@ storageState*.json
 .idea/
 .vscode/
 *.swp
+
+# Download cache and local tool environments (WP-CLI downloads, Python venv for the font check)
+/.cache/

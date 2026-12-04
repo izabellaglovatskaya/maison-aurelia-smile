@@ -1,0 +1,26 @@
+/*
+Theme Name: Maison Aurelia Smile (child of Hello Elementor)
+Theme URI: https://example.com/maison-aurelia-smile
+Description: Child theme of Hello Elementor for the fictional demo site Maison Aurelia Smile (a dental clinic in Geneva). Demo project, fictional data only.
+Author: Maison Aurelia Smile demo
+Template: hello-elementor
+Version: 0.1.0
+License: MIT
+Text Domain: maison-aurelia-child
+*/
+
+/* Fonts are declared in assets/css/fonts.css (self-hosted). Colours and layout come in Phase 3. */
+body {
+	font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+	color: #2B2A33;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+	font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+	color: #5B4636;
+}

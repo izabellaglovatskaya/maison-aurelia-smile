@@ -11,7 +11,7 @@ details are edited in WordPress (Appearance → Menus, one menu per language), b
 cannot be rebuilt in the Elementor editor. If Elementor Pro is bought later, they can be moved to Pro's Theme Builder.
 The booking form is Contact Form 7, with one form per language.
 
-**Status:** work in progress. Phase 1 (local environment) is done; WordPress is installed in Phase 2.
+**Status:** work in progress. Phase 1 (local environment) is done; the WordPress install (Phase 2) is scripted: `scripts/install.sh`.
 
 ## Requirements (macOS)
 
@@ -44,11 +44,17 @@ Everything listens on `127.0.0.1` only.
 | `bash scripts/init-env.sh` | Once: creates `.env.local` (mode 600) from the template with new random passwords. Never overwrites an existing file and never prints a password |
 | `bash scripts/start.sh` | Creates the database `maison_aurelia` and its user if missing, then starts PHP-FPM (`127.0.0.1:9090`) and Caddy (`127.0.0.1:8090`). Safe to run again |
 | `bash scripts/stop.sh` | Stops this project's Caddy and PHP-FPM. MariaDB and Mailpit keep running |
+| `bash scripts/install.sh` | Once, after `start.sh`: installs WordPress (pinned versions in `config/versions.sh`, French) into the database, with Hello Elementor, the child theme, Elementor, Contact Form 7, Polylang (fr / en) and Rank Math; removes the default content; switches off tracking, Google Fonts and the set-up wizards. Refuses, and changes nothing, if WordPress is already installed. Passwords reach WP-CLI on standard input only. Downloads are cached in `.cache/` (git-ignored) |
 | `bash scripts/rebuild.sh` | Deletes the database `maison_aurelia`, its user and the generated files (`public/`, `run/`, `wp-config.php`), then starts from scratch. Asks you to type the database name first. Works with no other database |
 
 - Site: <http://127.0.0.1:8090/>. Mailpit: <http://127.0.0.1:8025/>.
 - The scripts refuse to run while `.env.local` still has a `change-me` value, or if it names a database or user other
   than `maison_aurelia`.
+- After a change of `config/*.tpl`, `start.sh` prints a note: a running Caddy or PHP-FPM keeps its old config until
+  `bash scripts/stop.sh && bash scripts/start.sh`. This also applies once after updating to the version that serves
+  `/wp-content/` (Caddy answers 403 for any `.php` file there).
+- Fonts (Inter, Cormorant Garamond) are self-hosted in the child theme; `scripts/fetch-fonts.sh` re-downloads them from
+  the `@fontsource` npm packages (only needed to update them). Licences are in `CREDITS.md`.
 - Logs: `run/caddy.log`, `run/php-fpm.log`, `run/php-error.log`.
 
 ### Shared services (MariaDB and Mailpit)
@@ -80,6 +86,7 @@ listen on localhost only:
 | `bash tests/env.test.sh` | `.env.local` loading and guards, password generation, the allowed keys, duplicate keys and pinned local values, the Mailpit Host-header guard, the rebuild confirmation (with a fake database and curl) | nothing running |
 | `bash tests/wp-cli.test.sh` | the WP-CLI wrapper `mas_wp`: only allow-listed environment variables reach PHP and WP-CLI, fixed binaries, working directory and config, no caller config files, passwords only on stdin (`--prompt`), never in arguments (with a fake PHP); one read-only `wp cli info` with the real WP-CLI | PHP and WP-CLI installed for the last check (otherwise it is skipped out loud) |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
+| `bash tests/install-isolated.test.sh` | the real `install.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): versions, plugins, Polylang, no default content, no tracking, no external requests on `/` and `/en/`, fonts (glyphs checked with fontTools), `.php` under `/wp-content/` refused, a test mail to Mailpit (deleted afterwards). The first run downloads WordPress and the plugins into `.cache/` | MariaDB, Caddy, PHP-FPM, Mailpit running, network on the first run |
 | `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
 
 ## Privacy policy

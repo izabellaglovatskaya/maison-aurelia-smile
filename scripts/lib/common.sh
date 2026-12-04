@@ -17,6 +17,9 @@ MAS_WP_BIN="/opt/homebrew/bin/wp"
 # The working directory of every WP-CLI call: it holds wp-cli.yml, so WP-CLI's upward search for
 # wp-cli.yml / wp-cli.local.yml stops here and never reaches the caller's directory or a parent.
 MAS_WP_CWD="$MAS_ROOT/config"
+# WP-CLI download cache (WordPress, plugins, themes, language packs): a fixed, git-ignored directory
+# of the repository. The WP_CLI_CACHE_DIR of the caller is never used.
+MAS_WP_CACHE="$MAS_ROOT/.cache/wp-cli"
 
 # The only database and user these scripts may create or delete.
 MAS_DB_NAME="maison_aurelia"
@@ -187,7 +190,8 @@ mas_mailpit_ui_guarded() {
 # Refuses (without printing the argument) a password option or the value of a known secret.
 # Only the variables listed below reach PHP, WP-CLI and the MySQL client; HOME is an empty
 # directory of ours, WP_CLI_CONFIG_PATH is the tracked config/wp-cli.yml, and the working
-# directory is MAS_WP_CWD, so no config file of the caller is read.
+# directory is MAS_WP_CWD, so no config file of the caller is read. WP_CLI_CACHE_DIR is the fixed
+# .cache/wp-cli of the repository (downloads are reused between runs).
 mas_wp() {
   local bin arg secret home="$MAS_RUN/wp-cli-home"
   for bin in MAS_PHP_BIN MAS_WP_BIN; do
@@ -209,13 +213,14 @@ mas_wp() {
       case "$arg" in *"${!secret}"*) mas_die "mas_wp: an argument contains a secret; use stdin with --prompt" ;; esac
     done
   done
-  mkdir -p "$home" && chmod 700 "$home" || mas_die "mas_wp: cannot prepare $home"
+  mkdir -p "$home" "$MAS_WP_CACHE" && chmod 700 "$home" "$MAS_WP_CACHE" || mas_die "mas_wp: cannot prepare $home and $MAS_WP_CACHE"
   (
     cd "$MAS_WP_CWD" || exit 1
     exec /usr/bin/env -i \
       PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
       HOME="$home" \
       LC_ALL="C.UTF-8" \
+      WP_CLI_CACHE_DIR="$MAS_WP_CACHE" \
       WP_CLI_CONFIG_PATH="$MAS_WP_CWD/wp-cli.yml" \
       WP_CLI_DISABLE_AUTO_CHECK_UPDATE=1 \
       "$MAS_PHP_BIN" "$MAS_WP_BIN" --path="$MAS_PUBLIC" "$@"
