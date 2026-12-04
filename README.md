@@ -11,7 +11,7 @@ details are edited in WordPress (Appearance → Menus, one menu per language), b
 cannot be rebuilt in the Elementor editor. If Elementor Pro is bought later, they can be moved to Pro's Theme Builder.
 The booking form is Contact Form 7, with one form per language.
 
-**Status:** work in progress. Phase 1 (local environment) is done; the WordPress install (Phase 2) is scripted: `scripts/install.sh`.
+**Status:** work in progress. Phase 1 (local environment) and Phase 2 (WordPress install by `scripts/install.sh`) are done; content follows in Phase 3.
 
 ## Requirements (macOS)
 

@@ -7,12 +7,12 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 2 — WordPress and plugins: scripted and tested in isolation** (`scripts/install.sh`, see "Phase 2 install result"). Not yet run on the working site |
-| Next step | After the owner's explicit go-ahead: dump the working database `maison_aurelia` to `~/Backups` (mode 600), restart Caddy/PHP-FPM (`stop.sh`, `start.sh`), run `scripts/install.sh` on the working site, run all suites incl. `local-env`, check in a browser |
-| Blocked on | The owner's explicit go-ahead to write to the working database |
+| Current phase | **Phase 2 — WordPress and plugins: done.** Code in commit `6edc85d`; installed on the working site on 2026-12-04 (see "Phase 2 install result" and "Install on the working site") |
+| Next step | "Before Phase 3 — Elementor approach": describe what is scripted, what is manual, the risks; wait for the owner's go-ahead |
+| Blocked on | The owner's go-ahead for Phase 3 |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Owner decisions pending | Go-ahead for the install on the working site; minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R30, R31–R41 |
-| Tests (2026-12-04) | `env` 545, `wp-cli` 138, `scaffold` 93, `rebuild-isolated` 15, `install-isolated` 171 — all passed; `local-env` 33 (before the Phase 2 changes) |
+| Owner decisions pending | Elementor approach (before Phase 3); minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R30, R31–R41 |
+| Tests (2026-12-04, after the install) | `env` 545, `wp-cli` 138, `scaffold` 93, `rebuild-isolated` 15, `install-isolated` 171, `local-env` 33 — all passed |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -463,7 +463,7 @@ Fix run: 9 new checks failed first, then `install-isolated` 171 passed.
 |---|---|---|
 | R31 | `config/php-fpm.conf.tpl` | MEDIUM on a multi-user machine (LOW here): any local process can send FastCGI requests to 127.0.0.1:9090 and run a PHP file it chooses. Accepted risk 7; `open_basedir` or a 600 Unix socket in `run/` would close it |
 | R32 | `wp-content/mu-plugins/mas-mail-smtp.php` | Fails open: without the `MAS_SMTP_*` constants WordPress falls back to `mail()`; the host is not re-checked as loopback; priority 99 would beat other plugins |
-| R33 | `config/versions.sh`, `scripts/install.sh`, `scripts/fetch-fonts.sh` | Versions pinned but no checksums; language packs unpinned; the cache is reused without re-checking; `npm` uses `~/.npmrc` (registry) |
+| R33 | `config/versions.sh`, `scripts/install.sh`, `scripts/fetch-fonts.sh` | Versions pinned but no checksums; language packs unpinned; the cache is reused without re-checking; `npm` uses `~/.npmrc` (registry). Owner's note: packages come only from the official wordpress.org, and their versions are pinned |
 | R34 | `config/php-fpm.conf.tpl`, `mas_wp` | `zend.exception_ignore_args` is Off: an uncaught exception during a DB connect could write the credentials to `run/php-error.log` or WP-CLI's stderr |
 | R35 | `scripts/start.sh` | `envsubst` puts `MAS_ROOT` into the Caddy and FPM configs; a path with `"` `{` `}` would break them |
 | R36 | `scripts/install.sh` | The `.[!.]*` glob skips names starting with `..` |
@@ -476,6 +476,21 @@ Fix run: 9 new checks failed first, then `install-isolated` 171 passed.
 Other notes: only the latin font subset is shipped (covers French; latin-ext skipped); WordPress's default sender
 `wordpress@127.0.0.1` is rejected by PHPMailer, so the mu-plugin uses `no-reply@example.com` until Phase 4 sets the
 real sender (R19 applies); after updating, the working Caddy must be restarted once (`stop.sh`, `start.sh`).
+
+#### Install on the working site (2026-12-04, owner's go-ahead)
+
+- The working database was dumped first: `~/Backups/maison_aurelia-before-phase2-20261204-171633.sql` (mode 600,
+  folder 700). The database was empty (0 tables), so the dump holds only its definition. Restore, if ever needed:
+  `rebuild.sh`, then load the dump as the MariaDB administrator.
+- `stop.sh`, `start.sh` (new Caddy config: `/wp-content/` answers 403), then `scripts/install.sh`: exit 0, no
+  password in its output (checked against a 600 file). `wp-config.php` at the repo root, mode 600; none in `public/`.
+- `tests/local-env.test.sh`: the Phase 1 check "the page reports the PHP version" only fits the placeholder. It now
+  checks `<html lang="fr-FR">` once WordPress is installed, and the placeholder before that.
+- Browser check (headless Chromium, 375 × 812 and 1440 × 900, `/` and `/en/`): the site is empty as expected (no
+  content before Phase 3); the self-hosted fonts render (Cormorant Garamond headings, Inter text, French letters);
+  the footer text follows the language. **At 375 px the site title in Hello Elementor's default header is cut off on
+  the right, and its colour (`#CC3366`) is the theme default, not the palette.** The child-theme header of Phase 3
+  replaces it; check it at 375 px there.
 
 - WP-CLI install; admin credentials come from `.env.local`.
 - `wp-config.php` gets mode 600 right after it is created (it holds the database password; PHP-FPM runs as the same
@@ -505,6 +520,9 @@ Describe the following and wait for the go-ahead:
 - the risks: Elementor versions, Polylang compatibility, extra CSS and JS.
 
 ### Phase 3 — Content
+
+- Child-theme header and footer (decided before Phase 2); the site title must fit at 375 px (Hello's default header
+  cuts it off) and use the palette.
 
 - 5 pages × 2 languages, menus and footer.
 - FAQ, demo reviews, "dental emergency" block, static map image, site-wide demo notice.
