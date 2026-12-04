@@ -3,6 +3,7 @@
 # .env.local generation, and the rebuild confirmation.
 # A fake `mariadb` on PATH records every call, so no real database is touched.
 # Usage: bash tests/env.test.sh   (from any directory)
+# MAS_TEST_UTF8_LOCALES="a b": the UTF-8 locales to try, in order (default: fr_FR.UTF-8 en_US.UTF-8 C.UTF-8).
 set -u
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -162,14 +163,32 @@ load_in() {
 }
 rep() { local s="" i=0; while [ "$i" -lt "$1" ]; do s="$s$2"; i=$((i + 1)); done; printf '%s' "$s"; }
 
-if locale -a | grep -qx 'fr_FR.UTF-8'; then UTF8_LOCALE=fr_FR.UTF-8; else UTF8_LOCALE=en_US.UTF-8; fi
-check "a UTF-8 locale is available for the tests" 'locale -a | grep -qx "$UTF8_LOCALE"'
+# utf8_works LOCALE: true only if bash really runs in LOCALE as UTF-8 (é is one character, not two
+# bytes). A missing locale falls back to C silently, so being listed by `locale -a` is not enough.
+utf8_works() { [ -n "$1" ] && [ "$(LC_ALL=$1 bash -c 'v=é; echo ${#v}' 2>/dev/null)" = 1 ]; }
+check "utf8_works says no for the C locale" '! utf8_works C'
+check "utf8_works says no for a locale that does not exist" '! utf8_works xx_XX.UTF-8'
+UTF8_LOCALE=""
+for cand in ${MAS_TEST_UTF8_LOCALES:-fr_FR.UTF-8 en_US.UTF-8 C.UTF-8}; do
+  if utf8_works "$cand"; then UTF8_LOCALE=$cand; break; fi
+done
+# Without a working UTF-8 locale this check fails and the UTF-8 runs are skipped out loud:
+# they never run again under C and count as UTF-8 passes.
+check "a working UTF-8 locale is found (tried: ${MAS_TEST_UTF8_LOCALES:-fr_FR.UTF-8 en_US.UTF-8 C.UTF-8})" \
+  '[ -n "$UTF8_LOCALE" ]'
+if [ -n "$UTF8_LOCALE" ]; then
+  TEST_LOCALES="C $UTF8_LOCALE"
+  echo "  UTF-8 runs use $UTF8_LOCALE"
+else
+  TEST_LOCALES=C
+  echo "  SKIP every UTF-8 run below: no working UTF-8 locale"
+fi
 FORMAT_KEYS="SITE_TITLE WP_ADMIN_USER WP_ADMIN_EMAIL BOOKING_TO_EMAIL"
 
 # expect_loads LABEL KEY VALUE: the value is accepted under LC_ALL=C and under the UTF-8 locale.
 expect_loads() {
   write_env; set_env_raw "$2" "$3"
-  for loc in C "$UTF8_LOCALE"; do
+  for loc in $TEST_LOCALES; do
     EL_LOC=$loc; EL_VAL=$3
     check "$1 loads under $loc" 'load_in "$EL_LOC"'
     if [ "$2" = SITE_TITLE ]; then
@@ -205,7 +224,9 @@ expect_loads "a title of 100 ASCII characters" SITE_TITLE "$(rep 100 a)"
 expect_loads "a title of 100 é (200 bytes)" SITE_TITLE "$(rep 100 é)"
 expect_loads "a title of 1 character" SITE_TITLE "A"
 write_env; set_env_raw SITE_TITLE '"Clinique Dentaire Genève"'
-check "a quoted French title loads under $UTF8_LOCALE" 'load_in "$UTF8_LOCALE" && grep -qF "LOADED Clinique Dentaire Genève" "$TMP/load.txt"'
+if [ -n "$UTF8_LOCALE" ]; then
+  check "a quoted French title loads under $UTF8_LOCALE" 'load_in "$UTF8_LOCALE" && grep -qF "LOADED Clinique Dentaire Genève" "$TMP/load.txt"'
+fi
 expect_loads "user aurelia-admin" WP_ADMIN_USER "aurelia-admin"
 expect_loads "user a.b_c-1" WP_ADMIN_USER "a.b_c-1"
 expect_loads "a user of 60 characters" WP_ADMIN_USER "$(rep 60 u)"
@@ -218,7 +239,7 @@ for key in WP_ADMIN_EMAIL BOOKING_TO_EMAIL; do
 done
 
 # Length limits
-for loc in C "$UTF8_LOCALE"; do
+for loc in $TEST_LOCALES; do
   expect_refused "a title of 101 ASCII characters ($loc)" SITE_TITLE "$(rep 101 a)" "$loc"
   expect_refused "a title of 101 é ($loc)" SITE_TITLE "$(rep 101 é)" "$loc"
   expect_refused "a user of 61 characters ($loc)" WP_ADMIN_USER "$(rep 61 u)" "$loc"
@@ -285,6 +306,21 @@ check "GREP_OPTIONS=-v: a bad title stops the load at the title check" \
   '(export GREP_OPTIONS=-v; ! load) && grep -q "SITE_TITLE has an invalid format" "$TMP/load.txt"'
 write_env
 check "GREP_OPTIONS=-v: a valid env file still loads" '(export GREP_OPTIONS=-v; load)'
+# R21: a script that sets GREP_OPTIONS after sourcing the library is covered too.
+# load_late: source the library first, then export GREP_OPTIONS=-v, then load.
+load_late() {
+  (cd "$TMP/p" && bash -c '. scripts/lib/common.sh && export GREP_OPTIONS=-v && mas_load_env && echo "LOADED $SITE_TITLE"') \
+    > "$TMP/load.txt" 2>&1
+}
+write_env
+check "GREP_OPTIONS=-v set after sourcing: a valid env file still loads" 'load_late'
+write_env; set_env_raw SITE_TITLE 'Clinic;x'
+check "GREP_OPTIONS=-v set after sourcing: a bad title stops the load at the title check" \
+  '! load_late && grep -q "SITE_TITLE has an invalid format" "$TMP/load.txt"'
+
+# R9: the library never uses eval (CLAUDE.md rule 14); comments do not count.
+check "scripts/lib/common.sh has no eval outside comments" \
+  '! sed "s/#.*//" "$ROOT/scripts/lib/common.sh" | grep -qwE "eval"'
 
 # The file is the only source: values inherited from the caller's environment are ignored.
 for key in BOOKING_TO_EMAIL WP_ADMIN_EMAIL SITE_TITLE; do
@@ -310,7 +346,7 @@ for key in $FORMAT_KEYS; do
 done
 
 # Titles
-for loc in C "$UTF8_LOCALE"; do
+for loc in $TEST_LOCALES; do
   T="Clinic$MARK"
   expect_refused "a title with a typographic apostrophe ($loc)" SITE_TITLE "$T"$'\xE2\x80\x99' "$loc"
   expect_refused "a title with a non-breaking space ($loc)" SITE_TITLE "$T"$'\xC2\xA0' "$loc"
@@ -320,6 +356,16 @@ for loc in C "$UTF8_LOCALE"; do
   expect_refused "a title with a trailing space ($loc)" SITE_TITLE "$T " "$loc"
   expect_refused "a title with a leading space ($loc)" SITE_TITLE " $T" "$loc"
   expect_refused "a title with a stray UTF-8 continuation byte ($loc)" SITE_TITLE "$T"$'\xA9' "$loc"
+  # R12: a title must start with a letter or digit; a French letter is never valid in a user name.
+  # A one-character value also appears in the error's list of allowed characters, so only the
+  # refusal is checked here (the error never quotes values: see the cases above).
+  for v in . -; do
+    write_env; set_env_raw SITE_TITLE "$v"
+    check "a title of only \"$v\" is refused ($loc)" \
+      '! load_in "$loc" && grep -qF "SITE_TITLE has an invalid format" "$TMP/load.txt"'
+  done
+  expect_refused "a user with a French letter ($loc)" WP_ADMIN_USER "admin$MARK"é "$loc"
+  expect_refused "a user of only a French letter ($loc)" WP_ADMIN_USER "é" "$loc"
 done
 
 # Emails

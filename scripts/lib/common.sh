@@ -58,6 +58,8 @@ mas_load_env() {
   local line key value placeholders="" seen=" "
   # The file is the only source: nothing inherited from the caller's environment may count.
   unset $MAS_ENV_KEYS
+  # Again here, in case the caller set GREP_OPTIONS after sourcing this file (see the top).
+  unset GREP_OPTIONS
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in '' | '#'*) continue ;; esac
     case "$line" in
@@ -90,7 +92,7 @@ mas_load_env() {
   local required
   for required in SITE_URL SITE_TITLE BOOKING_TO_EMAIL DB_NAME DB_USER DB_PASSWORD DB_HOST \
     WP_ADMIN_USER WP_ADMIN_PASSWORD WP_ADMIN_EMAIL SMTP_HOST SMTP_PORT; do
-    eval "[ -n \"\${$required:-}\" ]" || mas_die ".env.local: $required is missing or empty"
+    [ -n "${!required:-}" ] || mas_die ".env.local: $required is missing or empty"
   done
 
   # Title, admin user and e-mail addresses end up in WordPress and in mail headers: strict formats.

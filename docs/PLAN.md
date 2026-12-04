@@ -7,11 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 2 — WordPress and plugins: started.** First tasks R3 and R7 are done, tested and reviewed by the project agents (see "R3 and R7 result") |
-| Next step | R9 and R12 (tests first, separate commit); then prepare the "Before Phase 2" decision (booking form plugin, header/footer editing) and wait for the owner's choice. The WP-CLI install waits for that choice |
+| Current phase | **Phase 2 — WordPress and plugins: started.** R3 and R7 done (commit `f53773f`); follow-ups R9, R12, R16, R21 done and reviewed by the project agents (see "R3 and R7 result"). R20 is now a required Phase 2 task |
+| Next step | Prepare the "Before Phase 2" decision (booking form plugin, header/footer editing) and wait for the owner's choice. The WordPress install does not start before that choice |
 | Blocked on | The owner's choice of the booking form plugin and the header/footer approach ("Before Phase 2 — decision") |
-| Owner decisions pending | Booking form plugin; header/footer editing; minor findings R2, R4, R5, R6, R8, R10, R11, R13 and R14–R21 (R9 and R12: owner chose to fix them, next commit) |
-| Tests (2026-12-04) | `env` 524, `scaffold` 57, `local-env` 33, `rebuild-isolated` 15 — all passed |
+| Owner decisions pending | Booking form plugin; header/footer editing; minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22 |
+| Tests (2026-12-04) | `env` 545, `scaffold` 57, `local-env` 33, `rebuild-isolated` 15 — all passed |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -293,27 +293,59 @@ the earlier review of 2026-12-03 used general agents and is replaced by this one
 | `code-reviewer` | Nothing new; approve. Re-check of the two fixes: nothing new; approve |
 | `security-reviewer` | No critical or high. LOW, treated as important because it bypasses the check: `GREP_OPTIONS` (fixed); unknown kind (same as above, fixed). LOW: R19, R20, and again R13. Re-check of the fixes: correct; LOW: R21 |
 
-**R3/R7 review: minor findings (open, the owner decides; R9 and R12 are fixed in the next commit):**
+Review of the follow-ups R9, R12, R16, R21 (2026-12-04, same agents):
+
+| Agent | What it found |
+|---|---|
+| `code-reviewer` | Approve; checked on `/bin/bash` 3.2 and with no UTF-8 locale. LOW: R22 |
+| `security-reviewer` | No medium or higher; `${!required:-}` is safe (fixed key list). LOW: R22; the R20 task was incomplete (absolute paths, more variables, config files in `HOME` and the working directory, passwords in arguments) — completed above; the R19 note now also covers `Subject` |
+
+**Fixed on 2026-12-04 (owner's decision), tests first:**
+
+| # | Fix | Proof |
+|---|---|---|
+| R9 | The required-keys loop uses `${!required:-}`; `scripts/lib/common.sh` has no `eval` left | The test "no eval outside comments" failed, then passed. Checked under macOS `/bin/bash` 3.2 |
+| R12 | Tests: a title of only `.` or `-`, and a user with a French letter, are refused (C and UTF-8) | They passed at once (the code already refused them). With the code broken on purpose (title may start with `.` `-`; French letters flattened for the user), all 12 failed; the file was then restored |
+| R16 | `utf8_works` checks that bash really runs in the locale (`é` is one character). Tried in order: `fr_FR.UTF-8`, `en_US.UTF-8`, `C.UTF-8` (override: `MAS_TEST_UTF8_LOCALES`). Without one, the check **fails** and the suite prints `SKIP every UTF-8 run below`; the UTF-8 runs never run again under C | With `MAS_TEST_UTF8_LOCALES="xx_XX.UTF-8 C"`: one FAIL, the SKIP line, zero UTF-8 runs. With `C.UTF-8`: all pass |
+| R21 | `mas_load_env` repeats `unset GREP_OPTIONS` | Two tests (library sourced, then `GREP_OPTIONS=-v`, then load) failed, then passed |
+
+Moved into the plan: **R20** is a required Phase 2 task (below); **R19** is a Phase 4 note.
+
+**R3/R7 review: minor findings (open, the owner decides):**
 
 | # | Severity | File | Finding |
 |---|---|---|---|
 | R8 | low | `scripts/lib/common.sh` | The e-mail check is looser than the form says: `a.@b.cd`, `a@b-.cd`, `a@b.-x.com` pass. No injection risk (no spaces, quotes, commas or shell characters); WordPress's own `is_email` rejects them |
-| R9 | low | `scripts/lib/common.sh` | The required-keys loop uses `eval "[ -n \"\${$required:-}\" ]"`. It is safe (key names are a fixed list, the value is not re-parsed), but `${!required}` would remove `eval` entirely, in line with CLAUDE.md rule 14 |
 | R10 | low | `scripts/lib/common.sh` | `user` and `email` skip the French-letter flattening on purpose (non-ASCII must be refused); a one-line comment would make that clear |
 | R11 | low | `tests/env.test.sh` | In the R3 loop, "the error names KEY" is redundant: the check before it already requires `unknown key KEY` |
-| R12 | low | `tests/env.test.sh` | Missing cases: a French letter in `WP_ADMIN_USER`, and a title of only `.` or `-` (both are refused today, checked by hand) |
 | R13 | low | `scripts/lib/common.sh` | A title with a combining accent (`e` + U+0301 instead of `é`) is refused; usability only |
 | R14 | low | `tests/env.test.sh` | `BAD_CHARS` misses characters the table refuses: `&` `(` `)` `!` `*` `#` `%` `{` `}` `:` `=`, a space in a user name, a non-breaking space in user or e-mail (all refused today) |
 | R15 | low | `tests/env.test.sh` | Untested e-mail cases: a second `@`, a comma or space in the local part, `..` in the domain, a leading `.` or `_` (all refused today) |
-| R16 | low | `tests/env.test.sh` | The UTF-8 runs need `fr_FR.UTF-8` or `en_US.UTF-8`; a missing locale falls back to C silently. Add `C.UTF-8` and check that the locale took effect |
 | R17 | low | `tests/env.test.sh` | The "error does not show the value" check is weak for short values such as `admin@`; embed `$MARK` |
 | R18 | low | `tests/env.test.sh` | For the user and e-mails, a valid value is only checked to load, not to arrive unchanged |
-| R19 | low | Phase 4 note | `SITE_TITLE` may contain `,` and `.`: when it is used as a mail display name, it must be quoted (RFC 5322) and encoded (RFC 2047) |
-| R20 | low | Phase 2 note | Other inherited variables (`MYSQL_PWD`, `MYSQL_HOST`, `WP_CLI_*`, `PHP_INI_SCAN_DIR`) are not cleared: run the WP-CLI wrapper with `env -i` or an allow-list |
-| R21 | low | `scripts/lib/common.sh` | `unset GREP_OPTIONS` runs only when the library is sourced; repeating it inside `mas_load_env` would cover a script that sets it later |
+| R22 | low | `tests/env.test.sh` | The "no eval outside comments" test cuts each line at the first `#`, also a `#` in code (`'#'*)`, `${#v}`): an `eval` after it on the same line would be missed. It does not look for `bash -c`, `sh -c`, `source <(`. No `eval` today. Found by `code-reviewer` and `security-reviewer` |
 
 Then:
 
+- **Required — WP-CLI runs only with a clean environment (R20).** Every WP-CLI call goes through one wrapper:
+  - It starts PHP and WP-CLI by **absolute path** (no `PATH` lookup) with `env -i` and an explicit allow-list
+    (`PATH` fixed to system directories, `HOME`, `LC_ALL`, and only the values WP-CLI needs).
+  - Inherited variables never reach WP-CLI, PHP or the MySQL client: `MYSQL_PWD`, `MYSQL_HOST`, `MYSQL_HOME`,
+    `MYSQL_TCP_PORT`, `MYSQL_UNIX_PORT`, `MARIADB_*`, `WP_CLI_*` (incl. `WP_CLI_PHP`, `WP_CLI_REQUIRE`,
+    `WP_CLI_PACKAGES_DIR`), `PHPRC`, `PHP_INI_SCAN_DIR`, `BASH_ENV`, `ENV`, `LD_*`, `DYLD_*`, `GREP_OPTIONS`.
+  - **No config from files either:** `HOME` is a dedicated empty directory under `run/`, the working directory is
+    fixed, `WP_CLI_CONFIG_PATH` points to a file in the repo, `--path` is always given, so `~/.my.cnf`,
+    `~/.wp-cli/config.yml`, `~/.mariadb` and a stray `wp-cli.yml` are never read.
+  - **No secrets in arguments** (they show in `ps`): the database and admin passwords are never WP-CLI arguments.
+    How they are passed (600 temp file, stdin or prompt form) is decided and written here before the code.
+  - Values are passed in the attached form `--opt="$VALUE"`, so a value starting with `-` cannot become an option.
+  - Install-time calls use `--skip-plugins --skip-themes` where possible.
+  - **Tests, written first with the wrapper** (fictional values with a marker, nothing printed):
+    - a fake `wp` prints its environment: with all the names above exported (and a generic set of marker names),
+      only the allow-listed names appear;
+    - a planted `.my.cnf`, `.wp-cli/config.yml` in the caller's `HOME` and a `wp-cli.yml` in the caller's directory
+      are not read;
+    - the fake `wp` records its arguments: no password appears in them.
 - WP-CLI install; admin credentials come from `.env.local`.
 - Install:
   - Hello Elementor and the child theme;
@@ -357,6 +389,9 @@ Describe the following and wait for the go-ahead:
   - an email with all fields reaches Mailpit, in both languages;
   - every spam case is rejected and sends no email.
 - Security review is required.
+- **Note (R19):** `SITE_TITLE` may contain `,` and `.`. Where it is used as a mail display name (`From`, `Reply-To`),
+  it is always quoted (RFC 5322 quoted-string) and encoded (RFC 2047 for French letters), never placed raw. The
+  same applies if it goes into `Subject` or any other header.
 
 ### Phase 5 — SEO
 
