@@ -131,6 +131,205 @@ done
 write_env
 check "the pinned local values load" 'load'
 
+echo "Reserved shell variables are refused"
+# PATH gets a working value, so only the allow-list (not a broken PATH) can make the load fail.
+for key in PATH IFS BASH_ENV ENV CDPATH; do
+  value="x$MARK"; [ "$key" = PATH ] && value="/usr/bin:/bin:/x$MARK"
+  write_env; echo "$key=$value" >> "$TMP/p/.env.local"
+  check "reserved variable $key is refused by the allow-list" \
+    '! load && grep -q "unknown key $key" "$TMP/load.txt"'
+  check "the error names $key" 'grep -q "$key" "$TMP/load.txt"'
+  check "the error for $key does not show the value" '! grep -q "$MARK" "$TMP/load.txt"'
+done
+
+echo "Format of title, admin user and emails"
+# set_env_raw KEY VALUE: like set_env, but the value reaches awk through the environment, so
+# backslashes stay as they are. awk runs with LC_ALL=C: it only copies bytes.
+set_env_raw() {
+  SET_ENV_VALUE=$2 LC_ALL=C awk -v k="$1" \
+    'index($0, k "=") == 1 { print k "=" ENVIRON["SET_ENV_VALUE"]; next } { print }' \
+    "$TMP/p/.env.local" > "$TMP/env.new" && mv "$TMP/env.new" "$TMP/p/.env.local"
+}
+# drop_env KEY: remove one line of the test env file.
+drop_env() {
+  grep -v "^$1=" "$TMP/p/.env.local" > "$TMP/env.new"; mv "$TMP/env.new" "$TMP/p/.env.local"
+}
+# load_in LOCALE: like load, under LC_ALL=LOCALE (empty: leave the locale alone).
+load_in() {
+  (cd "$TMP/p" && if [ -n "$1" ]; then export LC_ALL="$1"; fi
+    bash -c '. scripts/lib/common.sh && mas_load_env && echo "LOADED $SITE_TITLE"') \
+    > "$TMP/load.txt" 2>&1
+}
+rep() { local s="" i=0; while [ "$i" -lt "$1" ]; do s="$s$2"; i=$((i + 1)); done; printf '%s' "$s"; }
+
+if locale -a | grep -qx 'fr_FR.UTF-8'; then UTF8_LOCALE=fr_FR.UTF-8; else UTF8_LOCALE=en_US.UTF-8; fi
+check "a UTF-8 locale is available for the tests" 'locale -a | grep -qx "$UTF8_LOCALE"'
+FORMAT_KEYS="SITE_TITLE WP_ADMIN_USER WP_ADMIN_EMAIL BOOKING_TO_EMAIL"
+
+# expect_loads LABEL KEY VALUE: the value is accepted under LC_ALL=C and under the UTF-8 locale.
+expect_loads() {
+  write_env; set_env_raw "$2" "$3"
+  for loc in C "$UTF8_LOCALE"; do
+    EL_LOC=$loc; EL_VAL=$3
+    check "$1 loads under $loc" 'load_in "$EL_LOC"'
+    if [ "$2" = SITE_TITLE ]; then
+      check "$1 keeps its exact text under $loc" '[ "$(cat "$TMP/load.txt")" = "LOADED $EL_VAL" ]'
+    fi
+  done
+}
+# refuse_check LABEL KEY PATTERN [LOCALE]: the env file is prepared; loading must fail, the error
+# must say "KEY PATTERN" and must not contain the text in $HIDE (the value).
+HIDE=$MARK
+refuse_check() {
+  RC_KEY=$2; RC_PAT=$3
+  if load_in "${4:-}"; then RC_OK=0; else RC_OK=1; fi
+  check "$1: load is refused" '[ "$RC_OK" = 1 ]'
+  check "$1: the error says \"$2 $3\"" 'grep -qF -- "$RC_KEY $RC_PAT" "$TMP/load.txt"'
+  check "$1: the error does not show the value" '! grep -qF -- "$HIDE" "$TMP/load.txt"'
+}
+# expect_refused LABEL KEY VALUE [LOCALE]: same, for one value; the value is what must stay hidden.
+expect_refused() {
+  write_env; set_env_raw "$2" "$3"; HIDE=$3
+  refuse_check "$1" "$2" "has an invalid format" "${4:-}"
+  HIDE=$MARK
+}
+
+# Accepted values
+expect_loads "title Maison Aurelia Smile" SITE_TITLE "Maison Aurelia Smile"
+expect_loads "title Clinique Dentaire Genève" SITE_TITLE "Clinique Dentaire Genève"
+expect_loads "a title with é à ç œ è ê" SITE_TITLE "Cœur Élégant à Genève, soins ç è ê"
+expect_loads "all lower-case French letters" SITE_TITLE "àâäçéèêëîïôöùûüÿœæ"
+expect_loads "all upper-case French letters" SITE_TITLE "ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ"
+expect_loads "title with . , - and digits" SITE_TITLE "Dr. Aurelia, Geneva 1204 - demo"
+expect_loads "a title of 100 ASCII characters" SITE_TITLE "$(rep 100 a)"
+expect_loads "a title of 100 é (200 bytes)" SITE_TITLE "$(rep 100 é)"
+expect_loads "a title of 1 character" SITE_TITLE "A"
+write_env; set_env_raw SITE_TITLE '"Clinique Dentaire Genève"'
+check "a quoted French title loads under $UTF8_LOCALE" 'load_in "$UTF8_LOCALE" && grep -qF "LOADED Clinique Dentaire Genève" "$TMP/load.txt"'
+expect_loads "user aurelia-admin" WP_ADMIN_USER "aurelia-admin"
+expect_loads "user a.b_c-1" WP_ADMIN_USER "a.b_c-1"
+expect_loads "a user of 60 characters" WP_ADMIN_USER "$(rep 60 u)"
+for key in WP_ADMIN_EMAIL BOOKING_TO_EMAIL; do
+  expect_loads "$key admin@example.com" $key "admin@example.com"
+  expect_loads "$key reception+demo@example.com" $key "reception+demo@example.com"
+  expect_loads "$key first.last@mail.example.com" $key "first.last@mail.example.com"
+  expect_loads "$key a@b.cd (6 characters)" $key "a@b.cd"
+  expect_loads "$key of 100 characters" $key "$(rep 88 a)@example.com"
+done
+
+# Length limits
+for loc in C "$UTF8_LOCALE"; do
+  expect_refused "a title of 101 ASCII characters ($loc)" SITE_TITLE "$(rep 101 a)" "$loc"
+  expect_refused "a title of 101 é ($loc)" SITE_TITLE "$(rep 101 é)" "$loc"
+  expect_refused "a user of 61 characters ($loc)" WP_ADMIN_USER "$(rep 61 u)" "$loc"
+  for key in WP_ADMIN_EMAIL BOOKING_TO_EMAIL; do
+    expect_refused "$key of 101 characters ($loc)" $key "$(rep 89 a)@example.com" "$loc"
+  done
+done
+
+# Characters that must never get in, for each of the four keys. The value always contains $MARK.
+pre_for() { case "$1" in SITE_TITLE) printf Clinic ;; WP_ADMIN_USER) printf user ;; *) printf adm ;; esac; }
+post_for() { case "$1" in SITE_TITLE | WP_ADMIN_USER) printf '%s' "$MARK" ;; *) printf '%s@example.com' "$MARK" ;; esac; }
+BAD_NAMES=('a double quote' 'a single quote' 'a dollar sign' 'a backtick' 'a semicolon' 'a backslash' \
+  'a pipe' '<' '>' 'a tab' 'a carriage return')
+BAD_CHARS=('"' "'" '$' '`' ';' '\' '|' '<' '>' $'\t' $'\r')
+for key in $FORMAT_KEYS; do
+  for i in 0 1 2 3 4 5 6 7 8 9 10; do
+    write_env; set_env_raw "$key" "$(pre_for $key)${BAD_CHARS[$i]}$(post_for $key)"
+    refuse_check "$key with ${BAD_NAMES[$i]} inside" "$key" "has an invalid format"
+  done
+  write_env; set_env_raw "$key" "-$(pre_for $key)$(post_for $key)"
+  refuse_check "$key starting with a dash" "$key" "has an invalid format"
+  write_env; set_env_raw "$key" ""
+  refuse_check "an empty $key" "$key" "is missing or empty"
+  write_env; drop_env "$key"
+  refuse_check "a missing $key" "$key" "is missing or empty"
+done
+write_env; set_env_raw SITE_TITLE "\"Clinic\"$MARK\""
+refuse_check "a quote inside a quoted title" SITE_TITLE "has an invalid format"
+write_env; set_env_raw SITE_TITLE '$(touch "'"$TMP"'/pwned2")'
+check "a command in the title is refused" '! load'
+check "the command in the title is never executed" '[ ! -e "$TMP/pwned2" ]'
+
+# mas_valid_format called directly: a value with a line feed is never valid, whatever its lines are.
+# fmt KIND VALUE: run the function in a subshell (values go through the environment, not eval).
+fmt() {
+  (cd "$TMP/p" && FMT_KIND=$1 FMT_VALUE=$2 bash -c \
+    '. scripts/lib/common.sh && mas_valid_format "$FMT_KIND" "$FMT_VALUE"') > /dev/null 2>&1
+}
+NL=$'\n'
+check "mas_valid_format accepts a valid title" 'fmt title "Maison Aurelia Smile"'
+check "mas_valid_format accepts a valid user" 'fmt user "aurelia-admin"'
+check "mas_valid_format accepts a valid email" 'fmt email "admin@example.com"'
+check "mas_valid_format refuses an email with a Bcc line after it" \
+  '! fmt email "a@example.com${NL}Bcc: x@example.net"'
+check "mas_valid_format refuses an email with a bad line before it" \
+  '! fmt email "Bcc: x@example.net${NL}a@example.com"'
+check "mas_valid_format refuses a user with a valid line then a bad line" '! fmt user "ok${NL}bad;x"'
+check "mas_valid_format refuses a user with a bad line then a valid line" '! fmt user "bad;x${NL}ok"'
+check "mas_valid_format refuses a title with a valid line then a bad line" '! fmt title "Ok${NL}x<y"'
+check "mas_valid_format refuses a title with a bad line then a valid line" '! fmt title "x<y${NL}Ok"'
+check "mas_valid_format refuses two valid lines" '! fmt title "Ok${NL}Fine"'
+
+# An unknown kind (a typo at a call site) must fail closed, never accept everything.
+check "mas_valid_format refuses an unknown kind" '! fmt titel "Clinic"'
+check "mas_valid_format refuses an unknown kind with shell characters" '! fmt titel "a;b"'
+check "mas_valid_format refuses an empty kind" '! fmt "" "Clinic"'
+
+# GREP_OPTIONS from the caller's environment must not change the checks (BSD grep honours it:
+# GREP_OPTIONS=-v would turn every check upside down).
+check "GREP_OPTIONS=-v does not let a bad user through" '(export GREP_OPTIONS=-v; ! fmt user "bad;x")'
+check "GREP_OPTIONS=-v does not refuse a valid user" '(export GREP_OPTIONS=-v; fmt user "aurelia-admin")'
+write_env; set_env_raw SITE_TITLE 'Clinic;x'
+check "GREP_OPTIONS=-v: a bad title stops the load at the title check" \
+  '(export GREP_OPTIONS=-v; ! load) && grep -q "SITE_TITLE has an invalid format" "$TMP/load.txt"'
+write_env
+check "GREP_OPTIONS=-v: a valid env file still loads" '(export GREP_OPTIONS=-v; load)'
+
+# The file is the only source: values inherited from the caller's environment are ignored.
+for key in BOOKING_TO_EMAIL WP_ADMIN_EMAIL SITE_TITLE; do
+  write_env; drop_env "$key"
+  check "an exported $key does not replace a missing line" \
+    '! (export "$key=Clinic$MARK@example.com"; load)'
+  (export "$key=Clinic$MARK@example.com"; load)
+  check "the error says $key is missing or empty" 'grep -qF "$key is missing or empty" "$TMP/load.txt"'
+  check "the error for the exported $key does not show the value" '! grep -qF "$MARK" "$TMP/load.txt"'
+done
+write_env
+check "an exported SITE_TITLE does not override the file" \
+  '(export SITE_TITLE=Other; load) && grep -qF "LOADED Maison Aurelia Smile" "$TMP/load.txt"'
+
+# A value split over two lines
+for key in $FORMAT_KEYS; do
+  for cont in "continued$MARK" "x;y$MARK"; do
+    write_env; set_env_raw "$key" "$(pre_for $key)"
+    printf '%s\n' "$cont" >> "$TMP/p/.env.local"
+    check "$key split over two lines ($cont) is refused" '! load'
+    check "the split $key error does not show the value" '! grep -qF -- "$MARK" "$TMP/load.txt"'
+  done
+done
+
+# Titles
+for loc in C "$UTF8_LOCALE"; do
+  T="Clinic$MARK"
+  expect_refused "a title with a typographic apostrophe ($loc)" SITE_TITLE "$T"$'\xE2\x80\x99' "$loc"
+  expect_refused "a title with a non-breaking space ($loc)" SITE_TITLE "$T"$'\xC2\xA0' "$loc"
+  expect_refused "a title with a Cyrillic letter ($loc)" SITE_TITLE "$T"$'\xD0\x96' "$loc"
+  expect_refused "a title with an emoji ($loc)" SITE_TITLE "$T"$'\xF0\x9F\x98\x80' "$loc"
+  expect_refused "a title with an invalid UTF-8 byte ($loc)" SITE_TITLE "$T"$'\xC3' "$loc"
+  expect_refused "a title with a trailing space ($loc)" SITE_TITLE "$T " "$loc"
+  expect_refused "a title with a leading space ($loc)" SITE_TITLE " $T" "$loc"
+  expect_refused "a title with a stray UTF-8 continuation byte ($loc)" SITE_TITLE "$T"$'\xA9' "$loc"
+done
+
+# Emails
+for key in WP_ADMIN_EMAIL BOOKING_TO_EMAIL; do
+  for v in "admin@" "@example.com" "admin@example" "admin..x@example.com" "admin@exa mple.com" \
+    "admin@example.c" "admin@-example.com" "admïn@example.com"; do
+    expect_refused "$key=$v" $key "$v"
+  done
+done
+
 new_project
 EXAMPLE_KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$TMP/p/.env.local.example" | tr -d '=' | sort | tr '\n' ' ')
 LIB_KEYS=$(cd "$TMP/p" && bash -c '. scripts/lib/common.sh && printf "%s\n" $MAS_ENV_KEYS' | sort | tr '\n' ' ')

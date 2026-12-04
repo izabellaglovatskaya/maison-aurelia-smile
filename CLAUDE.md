@@ -145,5 +145,8 @@ This also applies to agents. Read-only checks print counts only.
 ### 14. Environment safety
 
 - Keep all paths quoted in scripts and server configs.
+- Values from `.env.local` are passed to WP-CLI and any other command only as quoted arguments (`"$SITE_TITLE"`),
+  never through `eval`, never unquoted and never built into a command string. `mas_load_env` checks their format
+  first (the allowed characters are listed in the plan).
 - Services bind to `127.0.0.1` only.
 - Do not touch other projects (for example another local project on ports 8088/9086).

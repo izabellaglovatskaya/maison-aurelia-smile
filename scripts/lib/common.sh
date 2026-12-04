@@ -1,6 +1,10 @@
 # Shared helpers for the project scripts. Source it from bash:  . "$ROOT/scripts/lib/common.sh"
 # Works with the macOS system bash (3.2).
 
+# BSD grep reads extra options from GREP_OPTIONS (-v would turn every check upside down):
+# a value inherited from the caller must never change the checks below.
+unset GREP_OPTIONS
+
 MAS_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 MAS_ENV_FILE="$MAS_ROOT/.env.local"
 MAS_RUN="$MAS_ROOT/run"
@@ -23,12 +27,37 @@ MAS_ENV_KEYS="SITE_URL SITE_TITLE WP_ADMIN_USER WP_ADMIN_PASSWORD WP_ADMIN_EMAIL
 mas_die() { echo "Error: $*" >&2; exit 1; }
 mas_info() { echo "$*"; }
 
+# mas_valid_format KIND VALUE: true if VALUE has the format of KIND (title, user or email).
+# Works on bytes (LC_ALL=C), so the result does not depend on the locale: each allowed French
+# letter (two UTF-8 bytes) is replaced by one ASCII letter, so lengths count characters; the rest
+# must be plain ASCII. Anything else (other bytes, quotes, shell characters) is refused.
+MAS_FRENCH_LETTERS='à|â|ä|ç|é|è|ê|ë|î|ï|ô|ö|ù|û|ü|ÿ|œ|æ|À|Â|Ä|Ç|É|È|Ê|Ë|Î|Ï|Ô|Ö|Ù|Û|Ü|Ÿ|Œ|Æ'
+mas_valid_format() {
+  local flat=$2 re max=100 min=1 bytes
+  case "$2" in *$'\n'*) return 1 ;; esac  # grep works per line: a second line would slip through
+  case "$1" in
+    title)
+      flat=$(printf '%s' "$2" | LC_ALL=C sed -E "s/$MAS_FRENCH_LETTERS/a/g")
+      re='^[A-Za-z0-9]([A-Za-z0-9 .,-]*[A-Za-z0-9.,-])?$' ;;
+    user) re='^[A-Za-z0-9][A-Za-z0-9._-]*$'; max=60 ;;
+    email)
+      re='^[A-Za-z0-9][A-Za-z0-9._+-]*@[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}$'; min=6
+      case "$flat" in *..*) return 1 ;; esac ;;
+    *) return 1 ;;  # unknown kind: fail closed
+  esac
+  bytes=$(printf '%s' "$flat" | LC_ALL=C wc -c)
+  [ "$bytes" -ge "$min" ] && [ "$bytes" -le "$max" ] || return 1
+  printf '%s' "$flat" | LC_ALL=C grep -qE "$re"
+}
+
 # mas_load_env: read .env.local without executing it, export its values and check them.
 # Lines are KEY=VALUE; one pair of surrounding single or double quotes is removed.
 mas_load_env() {
   [ -f "$MAS_ENV_FILE" ] || mas_die ".env.local not found. Create it with: bash scripts/init-env.sh"
 
   local line key value placeholders="" seen=" "
+  # The file is the only source: nothing inherited from the caller's environment may count.
+  unset $MAS_ENV_KEYS
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in '' | '#'*) continue ;; esac
     case "$line" in
@@ -59,10 +88,16 @@ mas_load_env() {
   [ -z "$placeholders" ] || mas_die ".env.local still has the change-me placeholder in:$placeholders"
 
   local required
-  for required in SITE_URL DB_NAME DB_USER DB_PASSWORD DB_HOST \
+  for required in SITE_URL SITE_TITLE BOOKING_TO_EMAIL DB_NAME DB_USER DB_PASSWORD DB_HOST \
     WP_ADMIN_USER WP_ADMIN_PASSWORD WP_ADMIN_EMAIL SMTP_HOST SMTP_PORT; do
     eval "[ -n \"\${$required:-}\" ]" || mas_die ".env.local: $required is missing or empty"
   done
+
+  # Title, admin user and e-mail addresses end up in WordPress and in mail headers: strict formats.
+  mas_valid_format title "$SITE_TITLE" || mas_die ".env.local: SITE_TITLE has an invalid format (allowed: 1-100 characters; letters A-Z a-z, French letters such as é à ç œ, digits, space . , - ; first character a letter or digit; no trailing space)"
+  mas_valid_format user "$WP_ADMIN_USER" || mas_die ".env.local: WP_ADMIN_USER has an invalid format (allowed: 1-60 ASCII letters, digits . _ - ; first character a letter or digit)"
+  mas_valid_format email "$WP_ADMIN_EMAIL" || mas_die ".env.local: WP_ADMIN_EMAIL has an invalid format (allowed: 6-100 ASCII characters, form local@domain.tld; letters, digits . _ + - ; no double dots)"
+  mas_valid_format email "$BOOKING_TO_EMAIL" || mas_die ".env.local: BOOKING_TO_EMAIL has an invalid format (allowed: 6-100 ASCII characters, form local@domain.tld; letters, digits . _ + - ; no double dots)"
 
   # Local-only values are fixed.
   [ "$SITE_URL" = "http://127.0.0.1:$MAS_SITE_PORT" ] \

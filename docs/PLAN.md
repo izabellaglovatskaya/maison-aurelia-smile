@@ -7,10 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 1 — Local environment: done.** Before-Phase-2 fixes 2 and 8 are done, tested and reviewed |
-| Next step | Prepare the "Before Phase 2" decision (booking form plugin, header/footer editing) and wait for the owner's go-ahead. Phase 2 starts with R3 and R7 (tests first) |
+| Current phase | **Phase 2 — WordPress and plugins: started.** First tasks R3 and R7 are done, tested and reviewed by the project agents (see "R3 and R7 result") |
+| Next step | R9 and R12 (tests first, separate commit); then prepare the "Before Phase 2" decision (booking form plugin, header/footer editing) and wait for the owner's choice. The WP-CLI install waits for that choice |
 | Blocked on | The owner's choice of the booking form plugin and the header/footer approach ("Before Phase 2 — decision") |
-| Owner decisions pending | Booking form plugin; header/footer editing; the minor review findings of the fixes (see "Review of fixes 2 and 8: minor findings") |
+| Owner decisions pending | Booking form plugin; header/footer editing; minor findings R2, R4, R5, R6, R8, R10, R11, R13 and R14–R21 (R9 and R12: owner chose to fix them, next commit) |
+| Tests (2026-12-04) | `env` 524, `scaffold` 57, `local-env` 33, `rebuild-isolated` 15 — all passed |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -249,11 +250,67 @@ as a WP-CLI argument.
 
 First tasks, tests first, then code (from the review of fixes 2 and 8):
 
-1. **R3:** `tests/env.test.sh` also refuses `PATH`, `IFS`, `BASH_ENV` (and `ENV`, `CDPATH`) as `.env.local` keys,
+1. ✅ **R3:** `tests/env.test.sh` also refuses `PATH`, `IFS`, `BASH_ENV` (and `ENV`, `CDPATH`) as `.env.local` keys,
    and the error does not show the value. The loader should already pass; the test documents why the allow-list exists.
-2. **R7:** `SITE_TITLE`, `WP_ADMIN_USER`, `WP_ADMIN_EMAIL`, `BOOKING_TO_EMAIL` get a format check in `mas_load_env`
+2. ✅ **R7:** `SITE_TITLE`, `WP_ADMIN_USER`, `WP_ADMIN_EMAIL`, `BOOKING_TO_EMAIL` get a format check in `mas_load_env`
    (tests first: a valid value loads; quotes, `$`, backticks, newlines, `;` and a value starting with `-` are refused,
    without showing the value). Pass them to WP-CLI quoted, never through `eval`.
+
+#### R3 and R7 result (2026-12-03)
+
+- **R3:** the tests passed at once (the allow-list already refused the keys). Proof that they can fail: with `PATH`
+  temporarily added to `MAS_ENV_KEYS`, the check "PATH is refused by the allow-list" failed; the line was then
+  restored. `PATH` gets a working value in the test, so only the allow-list can make the load fail.
+- **R7:** `mas_valid_format` in `scripts/lib/common.sh`. All four keys are required. Errors name the key and the
+  allowed set, never the value. Checks run on bytes under `LC_ALL=C`; the tests run under `LC_ALL=C` and
+  `fr_FR.UTF-8` (`en_US.UTF-8` if the French locale is missing) with the same results. Lengths count characters
+  (each French letter is two bytes but counts as one).
+- **Values are taken from `.env.local` only:** `mas_load_env` first unsets all 12 keys, so a value inherited from the
+  caller's environment is never used. A value containing a line break is refused.
+- **Fixed after the agent review (2026-12-04), tests first** (7 new tests failed, then passed):
+  - `mas_valid_format` with an unknown kind (a typo such as `titel`) accepted every value: the empty pattern matched
+    everything. It now fails closed (`*) return 1`).
+  - BSD `/usr/bin/grep` reads options from `GREP_OPTIONS`: an inherited `GREP_OPTIONS=-v` turned every check upside
+    down (bad values passed, good ones were refused). The library now runs `unset GREP_OPTIONS` when it is sourced.
+
+Allowed formats (anything else is refused):
+
+| Key | Length | Allowed characters | Other rules |
+|---|---|---|---|
+| `SITE_TITLE` | 1–100 characters | `A–Z a–z 0–9`, space, `.` `,` `-`, and the French letters `à â ä ç é è ê ë î ï ô ö ù û ü ÿ œ æ À Â Ä Ç É È Ê Ë Î Ï Ô Ö Ù Û Ü Ÿ Œ Æ` | Starts with a letter or digit; does not end with a space. Refused, for example: `'` `’` `"` `$` `` ` `` `;` `\` `\|` `&` `<` `>` `(` `)` tab, CR, line break, non-breaking space, other non-ASCII letters, emoji, invalid UTF-8 |
+| `WP_ADMIN_USER` | 1–60 characters (WordPress `user_login` limit) | `A–Z a–z 0–9` `.` `_` `-` (ASCII only) | Starts with a letter or digit |
+| `WP_ADMIN_EMAIL`, `BOOKING_TO_EMAIL` | 6–100 characters (WordPress `user_email` limit) | `A–Z a–z 0–9` `.` `_` `+` `-` and one `@` (ASCII only) | Form `local@domain.tld`: local part starts with a letter or digit; domain starts with a letter or digit and ends with `.` and at least 2 letters; no `..` |
+
+The surrounding pair of quotes in `.env.local` (`SITE_TITLE="Maison Aurelia Smile"`) is removed before the check, as
+before; quotes inside the value are refused.
+
+**R3/R7 review — agents used (2026-12-04).** The real project agents from `.claude/agents/` were run, review only;
+the earlier review of 2026-12-03 used general agents and is replaced by this one.
+
+| Agent | What it found |
+|---|---|
+| `tdd-guide` | Every R3/R7 requirement has a test, and each code guard would be caught if removed. MEDIUM: unknown kind fails open (fixed). LOW: R14–R18 |
+| `code-reviewer` | Nothing new; approve. Re-check of the two fixes: nothing new; approve |
+| `security-reviewer` | No critical or high. LOW, treated as important because it bypasses the check: `GREP_OPTIONS` (fixed); unknown kind (same as above, fixed). LOW: R19, R20, and again R13. Re-check of the fixes: correct; LOW: R21 |
+
+**R3/R7 review: minor findings (open, the owner decides; R9 and R12 are fixed in the next commit):**
+
+| # | Severity | File | Finding |
+|---|---|---|---|
+| R8 | low | `scripts/lib/common.sh` | The e-mail check is looser than the form says: `a.@b.cd`, `a@b-.cd`, `a@b.-x.com` pass. No injection risk (no spaces, quotes, commas or shell characters); WordPress's own `is_email` rejects them |
+| R9 | low | `scripts/lib/common.sh` | The required-keys loop uses `eval "[ -n \"\${$required:-}\" ]"`. It is safe (key names are a fixed list, the value is not re-parsed), but `${!required}` would remove `eval` entirely, in line with CLAUDE.md rule 14 |
+| R10 | low | `scripts/lib/common.sh` | `user` and `email` skip the French-letter flattening on purpose (non-ASCII must be refused); a one-line comment would make that clear |
+| R11 | low | `tests/env.test.sh` | In the R3 loop, "the error names KEY" is redundant: the check before it already requires `unknown key KEY` |
+| R12 | low | `tests/env.test.sh` | Missing cases: a French letter in `WP_ADMIN_USER`, and a title of only `.` or `-` (both are refused today, checked by hand) |
+| R13 | low | `scripts/lib/common.sh` | A title with a combining accent (`e` + U+0301 instead of `é`) is refused; usability only |
+| R14 | low | `tests/env.test.sh` | `BAD_CHARS` misses characters the table refuses: `&` `(` `)` `!` `*` `#` `%` `{` `}` `:` `=`, a space in a user name, a non-breaking space in user or e-mail (all refused today) |
+| R15 | low | `tests/env.test.sh` | Untested e-mail cases: a second `@`, a comma or space in the local part, `..` in the domain, a leading `.` or `_` (all refused today) |
+| R16 | low | `tests/env.test.sh` | The UTF-8 runs need `fr_FR.UTF-8` or `en_US.UTF-8`; a missing locale falls back to C silently. Add `C.UTF-8` and check that the locale took effect |
+| R17 | low | `tests/env.test.sh` | The "error does not show the value" check is weak for short values such as `admin@`; embed `$MARK` |
+| R18 | low | `tests/env.test.sh` | For the user and e-mails, a valid value is only checked to load, not to arrive unchanged |
+| R19 | low | Phase 4 note | `SITE_TITLE` may contain `,` and `.`: when it is used as a mail display name, it must be quoted (RFC 5322) and encoded (RFC 2047) |
+| R20 | low | Phase 2 note | Other inherited variables (`MYSQL_PWD`, `MYSQL_HOST`, `WP_CLI_*`, `PHP_INI_SCAN_DIR`) are not cleared: run the WP-CLI wrapper with `env -i` or an allow-list |
+| R21 | low | `scripts/lib/common.sh` | `unset GREP_OPTIONS` runs only when the library is sourced; repeating it inside `mas_load_env` would cover a script that sets it later |
 
 Then:
 
