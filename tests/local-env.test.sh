@@ -33,7 +33,13 @@ echo "The site answers"
 check "GET / returns 200" '[ "$(curl -s -o "$TMP/home.html" -w "%{http_code}" "$SITE/")" = "200" ]'
 check "PHP runs (the page is not PHP source)" \
   'grep -q "Maison Aurelia Smile" "$TMP/home.html" && ! grep -q "<?php" "$TMP/home.html"'
-check "the page reports the PHP version" 'grep -q "PHP 8" "$TMP/home.html"'
+# Before Phase 2 the Phase 1 placeholder reports the PHP version; once WordPress is installed
+# (scripts/install.sh), the home page is WordPress in French.
+if [ -e "$ROOT/public/wp-load.php" ]; then
+  check "WordPress serves the home page in French" 'grep -q "<html lang=\"fr-FR\"" "$TMP/home.html"'
+else
+  check "the placeholder reports the PHP version" 'grep -q "PHP 8" "$TMP/home.html"'
+fi
 check "http://localhost:8090 also answers" \
   '[ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8090/)" = "200" ]'
 
