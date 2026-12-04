@@ -8,9 +8,10 @@ It is the single source of truth for continuing the work in a new session.
 | | |
 |---|---|
 | Current phase | **Phase 2 — WordPress and plugins: started.** R3 and R7 done (commit `f53773f`); follow-ups R9, R12, R16, R21 done and reviewed by the project agents (see "R3 and R7 result"). R20 is now a required Phase 2 task |
-| Next step | Prepare the "Before Phase 2" decision (booking form plugin, header/footer editing) and wait for the owner's choice. The WordPress install does not start before that choice |
-| Blocked on | The owner's choice of the booking form plugin and the header/footer approach ("Before Phase 2 — decision") |
-| Owner decisions pending | Booking form plugin; header/footer editing; minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22 |
+| Next step | Phase 2 plan approved (2026-12-04). First task: R20, the WP-CLI wrapper with a clean environment, test first. Then show the results and wait for the owner's separate go-ahead before installing WordPress |
+| Blocked on | Nothing. Order agreed with the owner: R20 first (test, then wrapper); the results are shown, and the WordPress install starts only after a separate go-ahead |
+| Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
+| Owner decisions pending | Minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22 |
 | Tests (2026-12-04) | `env` 545, `scaffold` 57, `local-env` 33, `rebuild-isolated` 15 — all passed |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
@@ -44,6 +45,8 @@ Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
   - Text is edited in the Elementor editor, not the block editor.
 - **Free plugins by default.** Paid options are listed only for comparison.
 - **Multilingual:** Polylang. **SEO:** Rank Math.
+- **Booking form:** Contact Form 7, two separate forms (French and English). **Header and footer:** PHP templates in
+  the child theme (decided before Phase 2, see there).
 - **Local stack (Homebrew):** PHP 8.6 (PHP-FPM), MariaDB, Caddy, Mailpit, WP-CLI, Node.
 - **Mail:** captured locally by Mailpit. Production will need SMTP (documented in Phase 7).
 
@@ -240,11 +243,27 @@ R3 and R7 moved to the start of Phase 2 (see there).
 Notes for Phase 2 from the review: block `.php` under `wp-content/uploads/` in Caddy; never pass the admin password
 as a WP-CLI argument.
 
-### Before Phase 2 — decision (owner)
+### Before Phase 2 — decision (owner) ✅
 
-- **Booking form:** free plugin options with pros and cons. Elementor Pro is listed with its price for comparison only.
-- **Header and footer editing:** free options with pros and cons. Hello Elementor needs either Pro's Theme Builder or a
-  free plugin to make them editable visually.
+Decided by the owner on 2026-12-04, from free options with pros and cons (Elementor Pro, from $60 a year in 2026
+reviews, listed for comparison only).
+
+- **Booking form: Contact Form 7**, two separate forms, one French and one English, each placed on its language's
+  page. No glue plugin between CF7 and Polylang is needed.
+  - Why: CF7 does not store submissions in the database by default (less personal data); its hooks
+    (`wpcf7_validate`, `wpcf7_spam`) let the Phase 4 spam protection be written and tested as our own code; mail goes
+    through `wp_mail`, so to Mailpit.
+  - Rejected: Fluent Forms and Forminator (store submissions in the database, heavier, Polylang support unconfirmed);
+    a hand-made form (more code to maintain).
+- **Header and footer: PHP templates in the child theme**, no header/footer plugin.
+  - Menus are assigned per language in Appearance → Menus (Polylang); the language switcher uses Polylang's
+    function. Menu items and contact details can be changed without code.
+  - Why: the only option known to work with free Polylang; no extra CSS or JS; easy to test and to check at 375 px.
+  - Rejected: Ultimate Addons for Elementor (Polylang support unconfirmed, reports of a missing header with
+    Polylang), Hello Plus (needs a Hello+ theme such as Hello Biz).
+  - **Trade-off (accepted):** the client cannot rebuild the header and footer in Elementor; their layout changes only
+    in code. If Elementor Pro is bought later, they can be moved to Pro's Theme Builder (with the free Connect
+    Polylang for Elementor plugin for the two languages). The README says so.
 
 ### Phase 2 — WordPress and plugins
 
@@ -337,7 +356,10 @@ Then:
     fixed, `WP_CLI_CONFIG_PATH` points to a file in the repo, `--path` is always given, so `~/.my.cnf`,
     `~/.wp-cli/config.yml`, `~/.mariadb` and a stray `wp-cli.yml` are never read.
   - **No secrets in arguments** (they show in `ps`): the database and admin passwords are never WP-CLI arguments.
-    How they are passed (600 temp file, stdin or prompt form) is decided and written here before the code.
+    Owner's decision (2026-12-04): they go through **standard input with WP-CLI's `--prompt`** (for example
+    `--prompt=dbpass`, `--prompt=admin_password`). If `--prompt` does not work for a command, that one command uses a
+    600 temp file read by a small `wp eval-file` script and removed at once (with guaranteed clean-up), and the
+    owner is told.
   - Values are passed in the attached form `--opt="$VALUE"`, so a value starting with `-` cannot become an option.
   - Install-time calls use `--skip-plugins --skip-themes` where possible.
   - **Tests, written first with the wrapper** (fictional values with a marker, nothing printed):
@@ -350,12 +372,18 @@ Then:
 - Install:
   - Hello Elementor and the child theme;
   - Elementor;
-  - the chosen form and header/footer plugins;
+  - Contact Form 7 (no header/footer plugin: the header and footer are child-theme templates);
   - Polylang (fr primary, en second);
   - Rank Math.
 - Mail goes to Mailpit.
 - Handle the automatic `/privacy-policy/` draft (remove or reuse it).
 - Self-hosted fonts with the French character check. Disable Elementor's Google Fonts.
+- Caddy refuses to run `.php` under `wp-content/uploads/`.
+- **No external requests (test).** Every public page of the site loads fonts, scripts, styles and images only from
+  `127.0.0.1:8090` (the test reads each page's HTML and the CSS it loads, and fails on any other host).
+  Admin and plugins: usage tracking and statistics are switched off, no external account is connected (for example
+  in the Rank Math set-up wizard). What cannot be switched off is listed here, with the plugin and the reason.
+- Tests run against a separate test database (CLAUDE.md rule 9).
 
 ### Before Phase 3 — Elementor approach (owner)
 
@@ -440,8 +468,6 @@ Describe the following and wait for the go-ahead:
 
 | Question | When |
 |---|---|
-| Booking form plugin (free options with pros and cons; Pro for comparison) | Before Phase 2 |
-| Header and footer editing (free options with pros and cons) | Before Phase 2 |
 | Elementor approach: what is scripted, what is manual, risks | Before Phase 3 |
 | Cookie notice needed? | Phase 3, re-checked in Phase 7 |
 | Lighthouse speed target | Phase 6, after the first run |

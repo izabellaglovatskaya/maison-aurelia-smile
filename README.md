@@ -6,6 +6,11 @@
 A bilingual (French / English) WordPress site for a dental clinic, built locally with Hello Elementor and Elementor.
 The whole setup is reproducible by scripts. The project plan and current status are in [docs/PLAN.md](docs/PLAN.md).
 
+**Header and footer:** they are PHP templates in the child theme, not Elementor templates. Menu items and contact
+details are edited in WordPress (Appearance → Menus, one menu per language), but the layout of the header and footer
+cannot be rebuilt in the Elementor editor. If Elementor Pro is bought later, they can be moved to Pro's Theme Builder.
+The booking form is Contact Form 7, with one form per language.
+
 **Status:** work in progress. Phase 1 (local environment) is done; WordPress is installed in Phase 2.
 
 ## Requirements (macOS)
