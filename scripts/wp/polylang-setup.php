@@ -51,6 +51,9 @@ $settings = array(
 	'browser'      => false,
 	// The URL of a language's static front page is the language home (/en/), not the page name (/en/home/).
 	'redirect_lang' => true,
+	// Photos have a language: the English page uses the English translation of each photo, with its own alt text
+	// (scripts/wp/content.php creates both from content/media/media.json).
+	'media_support' => true,
 );
 foreach ( $settings as $key => $value ) {
 	$result = PLL()->options->set( $key, $value );

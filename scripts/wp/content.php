@@ -18,11 +18,22 @@
  *
  * Export uses Elementor's built-in export of a document (the same data as "Export Template") and writes it
  * back to pages/NAME.LANG.json, so a manual change in the editor can be committed.
+ *
+ * Photos: CONTENT_DIR/media/media.json lists the photos (key => file, alt fr/en, author, source, licence). Import puts
+ * each one into the media library once: a French attachment (meta _mas_media_key = key, _mas_media_sha1 = sha1 of the
+ * file, French alt) and its English Polylang media translation (English alt). A later import reuses them; a file that
+ * changed under an existing key stops the import before anything changes (give a new photo a new key). In the page
+ * files an image widget names its photo with "mas_media": KEY and an empty "image" (no URL in the repository, so
+ * Elementor's importer never downloads anything); after the import of a page its widgets get the attachment of the
+ * page's language. Export does the reverse: the attachment becomes "mas_media" again and the image id and url are
+ * emptied. Photo attachments created by an import that then fails are deleted again.
  */
 
 use Elementor\Plugin;
 
 const MAS_CONTENT_KEY = '_mas_content_key';
+const MAS_MEDIA_KEY   = '_mas_media_key';
+const MAS_MEDIA_SHA1  = '_mas_media_sha1';
 
 if ( ! class_exists( '\Elementor\Plugin' ) || ! function_exists( 'pll_languages_list' ) ) {
 	WP_CLI::error( 'Elementor and Polylang must be active (run scripts/install.sh first).' );
@@ -69,6 +80,45 @@ function mas_content_page_by_slug( $slug, $lang ) {
 	return $ids ? (int) $ids[0] : 0;
 }
 
+/** The photo attachments made by this script: key => array( LANG => attachment ID ). */
+function mas_media_by_key() {
+	$ids = get_posts(
+		array(
+			'post_type'        => 'attachment',
+			'post_status'      => 'any',
+			'numberposts'      => -1,
+			'fields'           => 'ids',
+			'meta_key'         => MAS_MEDIA_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'suppress_filters' => true,
+		)
+	);
+	$out = array();
+	foreach ( $ids as $id ) {
+		$lang = pll_get_post_language( $id );
+		if ( $lang ) {
+			$out[ get_post_meta( $id, MAS_MEDIA_KEY, true ) ][ $lang ] = (int) $id;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Walks Elementor elements and calls $fn( &$settings ) on the settings of every image widget.
+ *
+ * @param array    $elements Elementor elements (changed in place).
+ * @param callable $fn       Receives the widget settings by reference.
+ */
+function mas_media_walk( array &$elements, callable $fn ) {
+	foreach ( $elements as &$element ) {
+		if ( ( $element['widgetType'] ?? '' ) === 'image' && isset( $element['settings'] ) && is_array( $element['settings'] ) ) {
+			$fn( $element['settings'] );
+		}
+		if ( ! empty( $element['elements'] ) && is_array( $element['elements'] ) ) {
+			mas_media_walk( $element['elements'], $fn );
+		}
+	}
+}
+
 if ( 'export' === $mode ) {
 	$source = Plugin::$instance->templates_manager->get_source( 'local' );
 	$method = new ReflectionMethod( $source, 'prepare_template_export' );
@@ -84,6 +134,22 @@ if ( 'export' === $mode ) {
 			WP_CLI::error( "Export of $key failed: " . $result->get_error_message() );
 		}
 		$data = json_decode( $result['content'], true );
+		// A photo of the media library goes back to its key: no attachment ID and no site URL in the repository.
+		if ( isset( $data['content'] ) && is_array( $data['content'] ) ) {
+			mas_media_walk(
+				$data['content'],
+				function ( &$settings ) use ( $key ) {
+					$att = (int) ( $settings['image']['id'] ?? 0 );
+					$media_key = $att ? get_post_meta( $att, MAS_MEDIA_KEY, true ) : '';
+					if ( $media_key ) {
+						$settings['mas_media'] = $media_key;
+						$settings['image']     = array( 'id' => '', 'url' => '' );
+					} elseif ( ! empty( $settings['image']['url'] ) ) {
+						WP_CLI::warning( "$key: an image widget shows a picture that is not in content/media; it is exported as it is." );
+					}
+				}
+			);
+		}
 		file_put_contents( "$dir/pages/$key.json", wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . "\n" );
 		WP_CLI::log( "Exported $key (page $id) to pages/$key.json" );
 	}
@@ -107,8 +173,8 @@ foreach ( $files as $file ) {
 		WP_CLI::error( 'Polylang has no language ' . $m[2] . ' (file ' . basename( $file ) . ').' );
 	}
 	$data = json_decode( (string) file_get_contents( $file ), true );
-	if ( ! is_array( $data ) || empty( $data['content'] ) || empty( $data['title'] ) ) {
-		WP_CLI::error( basename( $file ) . ' is not an Elementor export (content and title are required).' );
+	if ( ! is_array( $data ) || empty( $data['content'] ) || ! is_array( $data['content'] ) || empty( $data['title'] ) ) {
+		WP_CLI::error( basename( $file ) . ' is not an Elementor export (a list of elements as content, and a title, are required). Nothing was changed.' );
 	}
 	$items[] = array(
 		'file' => $file,
@@ -140,6 +206,52 @@ if ( is_file( $menus_file ) ) {
 	}
 }
 
+// media/media.json is read and checked now too, before anything is changed.
+$media       = array();
+$media_file  = "$dir/media/media.json";
+$media_known = array();
+if ( is_file( $media_file ) ) {
+	if ( empty( PLL()->options['media_support'] ) ) {
+		WP_CLI::error( 'Polylang media_support is off, so photos cannot have a language. Run scripts/wp/polylang-setup.php first. Nothing was changed.' );
+	}
+	$media = json_decode( (string) file_get_contents( $media_file ), true );
+	if ( ! is_array( $media ) || ! $media ) {
+		WP_CLI::error( 'media/media.json must be a JSON object of photos. Nothing was changed.' );
+	}
+	$media_known = mas_media_by_key();
+	foreach ( $media as $media_key => $entry ) {
+		if ( ! is_array( $entry ) ) {
+			WP_CLI::error( "media.json: photo $media_key must be an object (file, alt, author, source, license). Nothing was changed." );
+		}
+		$path = "$dir/media/" . ( $entry['file'] ?? '' );
+		if ( ! preg_match( '/^[a-z0-9-]+$/', (string) $media_key ) || ( $entry['file'] ?? '' ) !== "$media_key.webp" || ! is_file( $path ) ) {
+			WP_CLI::error( "media.json: photo $media_key needs the file media/$media_key.webp. Nothing was changed." );
+		}
+		foreach ( $known_langs as $lang ) {
+			if ( ! is_string( $entry['alt'][ $lang ] ?? null ) || '' === trim( $entry['alt'][ $lang ] ) ) {
+				WP_CLI::error( "media.json: photo $media_key has no $lang alt text. Nothing was changed." );
+			}
+		}
+		$media[ $media_key ]['path'] = $path;
+		$media[ $media_key ]['sha1'] = sha1_file( $path );
+		$fr_att                      = $media_known[ $media_key ][ pll_default_language() ] ?? 0;
+		if ( $fr_att && get_post_meta( $fr_att, MAS_MEDIA_SHA1, true ) !== $media[ $media_key ]['sha1'] ) {
+			WP_CLI::error( "media.json: the file of photo $media_key differs from the one already in the media library (attachment $fr_att). Give a new photo a new key. Nothing was changed." );
+		}
+	}
+}
+foreach ( $items as $item ) {
+	$page_data = json_decode( (string) file_get_contents( $item['file'] ), true );
+	mas_media_walk(
+		$page_data['content'],
+		function ( &$settings ) use ( $item, $media ) {
+			if ( isset( $settings['mas_media'] ) && ! isset( $media[ $settings['mas_media'] ] ) ) {
+				WP_CLI::error( basename( $item['file'] ) . ': unknown photo ' . $settings['mas_media'] . ' (not in media/media.json). Nothing was changed.' );
+			}
+		}
+	);
+}
+
 // Look for existing pages first: without --force nothing at all is changed.
 $by_key   = mas_content_pages_by_key();
 $existing = array();
@@ -155,14 +267,67 @@ if ( $existing && ! $force ) {
 
 // Step 1: import every new page as a draft with no language and no content key. The existing pages, the front
 // page and the menus are not touched yet. Any failure removes the new pages again and stops here.
-$source = Plugin::$instance->templates_manager->get_source( 'local' );
-$staged = array();
-$abort  = function ( $message ) use ( &$staged ) {
+$source        = Plugin::$instance->templates_manager->get_source( 'local' );
+$staged        = array();
+$media_created = array();
+$abort         = function ( $message ) use ( &$staged, &$media_created ) {
 	foreach ( $staged as $staged_item ) {
 		wp_delete_post( $staged_item['id'], true );
 	}
+	// Translations first, then the French attachment: the shared file goes with the last one.
+	foreach ( array_reverse( $media_created ) as $att ) {
+		wp_delete_attachment( $att, true );
+	}
 	WP_CLI::error( $message . ' The existing pages, the front page and the menus were not changed.' );
 };
+
+// Photos: the French attachment of each key (created once, then reused) and its translation in every other language.
+if ( $media ) {
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/media.php';
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$default_lang = pll_default_language();
+	foreach ( $media as $media_key => $entry ) {
+		$by_lang = $media_known[ $media_key ] ?? array();
+		if ( empty( $by_lang[ $default_lang ] ) ) {
+			$tmp = wp_tempnam( $entry['file'] );
+			if ( ! $tmp || ! copy( $entry['path'], $tmp ) ) {
+				if ( $tmp ) {
+					@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				}
+				$abort( "Photo $media_key: could not copy media/" . $entry['file'] . ' to a temporary file.' );
+			}
+			// Only this script makes the translations (Polylang could otherwise copy a new upload into every language).
+			add_filter( 'pll_enable_duplicate_media', '__return_false', 99 );
+			$att = media_handle_sideload( array( 'name' => $entry['file'], 'tmp_name' => $tmp ), 0, $media_key );
+			remove_filter( 'pll_enable_duplicate_media', '__return_false', 99 );
+			if ( is_wp_error( $att ) ) {
+				@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				$abort( "Photo $media_key: the media library refused media/" . $entry['file'] . ': ' . $att->get_error_message() );
+			}
+			$media_created[] = (int) $att;
+			pll_set_post_language( $att, $default_lang );
+			update_post_meta( $att, MAS_MEDIA_KEY, $media_key );
+			update_post_meta( $att, MAS_MEDIA_SHA1, $entry['sha1'] );
+			$by_lang = array( $default_lang => (int) $att );
+			WP_CLI::log( "Added photo $media_key to the media library (attachment $att)." );
+		}
+		foreach ( $known_langs as $lang ) {
+			if ( empty( $by_lang[ $lang ] ) ) {
+				$tr = (int) PLL()->model->post->create_media_translation( $by_lang[ $default_lang ], $lang );
+				if ( ! $tr ) {
+					$abort( "Photo $media_key: Polylang could not create its $lang translation." );
+				}
+				$media_created[] = $tr;
+				update_post_meta( $tr, MAS_MEDIA_KEY, $media_key );
+				update_post_meta( $tr, MAS_MEDIA_SHA1, $entry['sha1'] );
+				$by_lang[ $lang ] = $tr;
+			}
+			update_post_meta( $by_lang[ $lang ], '_wp_attachment_image_alt', wp_slash( $entry['alt'][ $lang ] ) );
+		}
+		$media_known[ $media_key ] = $by_lang;
+	}
+}
 foreach ( $items as $item ) {
 	$name = basename( $item['file'] );
 	try {
@@ -182,6 +347,25 @@ foreach ( $items as $item ) {
 		$abort( "$name did not create a page (its \"type\" must be wp-page)." );
 	}
 	wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+	// Each image widget gets the photo of the page's language.
+	$elementor_data = json_decode( (string) get_post_meta( $id, '_elementor_data', true ), true );
+	if ( is_array( $elementor_data ) && $media ) {
+		$lang = $item['lang'];
+		mas_media_walk(
+			$elementor_data,
+			function ( &$settings ) use ( $lang, $media_known ) {
+				if ( isset( $settings['mas_media'] ) ) {
+					$att                 = $media_known[ $settings['mas_media'] ][ $lang ];
+					$settings['image']   = array(
+						'id'     => $att,
+						'url'    => wp_get_attachment_url( $att ),
+						'source' => 'library',
+					);
+				}
+			}
+		);
+		update_post_meta( $id, '_elementor_data', wp_slash( wp_json_encode( $elementor_data ) ) );
+	}
 	WP_CLI::log( "Imported $name as a draft (page $id)." );
 }
 

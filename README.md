@@ -16,7 +16,8 @@ and must be checked by a native French speaker before publication. The English t
 
 **Status:** work in progress. Phase 1 (local environment), Phase 2 (WordPress install by `scripts/install.sh`) and
 Phase 3a (Elementor kit, header and footer, the home page in French and English, imported by `scripts/content.sh`) are
-done, with the design "white, lavender, violet, metallic gold". The other pages and the photos follow in Phase 3b.
+done, with the design "white, lavender, violet, metallic gold". Phase 3b-1 added the photos (`content/media/`, with
+their credits in `CREDITS.md`) and the photo in the home page's first block. The other pages follow in Phase 3b.
 
 ## Design rules for future edits
 
@@ -77,6 +78,11 @@ Everything listens on `127.0.0.1` only.
   `/wp-content/` (Caddy answers 403 for any `.php` file there).
 - Fonts (Inter, Cormorant Garamond) are self-hosted in the child theme; `scripts/fetch-fonts.sh` re-downloads them from
   the `@fontsource` npm packages (only needed to update them). Licences are in `CREDITS.md`.
+- Photos live in `content/media/` (WebP, 1440 px wide) with `media.json` (alt texts in French and English, author,
+  source, licence). `scripts/content.sh import` puts each photo into the media library once, in French and English
+  (Polylang media translations), and reuses it later. To change a photo, add it under a new name: a different file
+  under an existing name stops the import. A working site installed before Phase 3b-1 runs
+  `scripts/wp/polylang-setup.php` once first (it turns on Polylang's media support).
 - Logs: `run/caddy.log`, `run/php-fpm.log`, `run/php-error.log`.
 
 ### Shared services (MariaDB and Mailpit)
@@ -109,7 +115,7 @@ listen on localhost only:
 | `bash tests/wp-cli.test.sh` | the WP-CLI wrapper `mas_wp`: only allow-listed environment variables reach PHP and WP-CLI, fixed binaries, working directory and config, no caller config files, passwords only on stdin (`--prompt`), never in arguments (with a fake PHP); one read-only `wp cli info` with the real WP-CLI | PHP and WP-CLI installed for the last check (otherwise it is skipped out loud) |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
 | `bash tests/install-isolated.test.sh` | the real `install.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): versions, plugins, Polylang, no default content, no tracking, no external requests on `/` and `/en/`, fonts (glyphs checked with fontTools), `.php` under `/wp-content/` refused, a test mail to Mailpit (deleted afterwards). The first run downloads WordPress and the plugins into `.cache/` | MariaDB, Caddy, PHP-FPM, Mailpit running, network on the first run |
-| `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the home pages and their import, export and rollback, the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, keyboard focus, the Elementor editor. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
+| `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the home pages and their import, export and rollback, the photos (files, `media.json`, credits, media library in both languages, alt texts, `srcset`), the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, photos (loaded, alt, never over text, hero layout, weight at 375 px), keyboard focus, the Elementor editor. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
 | `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
 
 ## Privacy policy

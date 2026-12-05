@@ -132,6 +132,8 @@ of the working services.
 - The site is clearly marked as a **demo**; reviews are marked as demo.
 - No promises of treatment results. No "best", "No. 1", "painless guaranteed" or similar claims without evidence.
 - The booking form never asks for a diagnosis or symptoms.
+- The fictional doctors have a "demo profile" only: no diploma, licence, certification or accreditation claims (fr
+  and en). The forbidden-claims test rejects these words on every public page.
 - The privacy policy is a template to be checked by a lawyer; the README says so.
 
 ### 12. Design rules

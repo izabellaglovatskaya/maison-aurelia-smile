@@ -108,6 +108,7 @@ else
 fi
 (cd "$P" && bash scripts/install.sh) > "$TMP/install.txt" 2>&1
 check "install.sh succeeds in the copy" 'wpx core is-installed >/dev/null 2>&1'
+wpx plugin is-active elementor >/dev/null 2>&1 || { echo "    | install output (tail):"; tail -n 12 "$TMP/install.txt" | sed 's/^/    | /'; }
 if [ -f "$P/scripts/content.sh" ]; then CONTENT=1; else CONTENT=0; fi
 
 echo "Elementor: experiments, default schemes, kit"
@@ -132,6 +133,7 @@ check "scripts/content.sh exists" '[ "$CONTENT" = 1 ]'
 for f in home.fr.json home.en.json; do
   check "content/pages/$f is valid Elementor export JSON (content, page_settings, version, title, type)" \
     'python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); assert all(k in d for k in (\"content\",\"page_settings\",\"version\",\"title\",\"type\")) and d[\"content\"]" "$P/content/pages/$f"'
+  # Image widgets are allowed since Phase 3b-1; tests/helpers/check_media.py checks that each names a photo of content/media.
   check "content/pages/$f uses classic widgets only (containers and widgets, no e-* atomic elements)" \
     'python3 -I -c "
 import json,sys
@@ -144,7 +146,6 @@ els=list(walk(d[\"content\"]))
 assert els
 assert all(e[\"elType\"] in (\"container\",\"widget\") for e in els)
 assert not any(str(e.get(\"widgetType\",\"\")).startswith(\"e-\") for e in els)
-assert not any(e.get(\"widgetType\")==\"image\" for e in els)
 " "$P/content/pages/$f"'
   check "content/pages/$f has no raw hex colour (every colour is a global colour reference)" \
     'python3 -I -c "
@@ -167,6 +168,12 @@ assert len(refs)>=15 and all(r.startswith(\"globals/colors?id=\") for r in refs 
     '! grep -q "typography_font_family" "$P/content/pages/$f"'
   check "content/pages/$f has no photo reference" '! grep -qiE "\.(jpe?g|png|webp|gif|avif)|<img" "$P/content/pages/$f"'
 done
+echo "Photos: files, media.json, CREDITS.md, Polylang setting, hero markup in the page JSON"
+check "the project copy has content/media with media.json and the nine WebP files" \
+  '[ -f "$P/content/media/media.json" ] && [ "$(ls "$P"/content/media/*.webp 2>/dev/null | wc -l | tr -d " ")" = 9 ]'
+python3 -I "$ROOT/tests/helpers/check_media.py" "$ROOT" > "$TMP/media-static.txt" 2>&1
+tally "$TMP/media-static.txt"
+check "the media checker produced its checks (at least 50)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/media-static.txt")" -ge 50 ]'
 run_content() { (cd "$P" && bash scripts/content.sh "$@") > "$TMP/content-out.txt" 2>&1; }
 page_id() { wpx post list --post_type=page --name="$1" --lang="$2" --format=ids 2>/dev/null; }
 run_content import
@@ -189,6 +196,20 @@ check "the primary menu is assigned per language through Polylang" \
   '[ "$(nav_menus)" = "2:en,fr" ]'
 check "the content import left no template in the Elementor library" '[ "$(wpx post list --post_type=elementor_library --meta_key=_elementor_template_type --meta_value=wp-page --format=count 2>/dev/null)" = 0 ]'
 
+echo "Content script: photos in the media library"
+MEDIA_JSON="$P/content/media/media.json"
+att_count() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT COUNT(*) FROM maison_aurelia.wp_posts WHERE post_type='attachment'" 2>/dev/null; }
+att_ids() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT ID FROM maison_aurelia.wp_posts WHERE post_type='attachment' ORDER BY ID" 2>/dev/null | tr '\n' ','; }
+# media_report: one line per media key with the facts of its French and English attachment ("KEY ok" or "KEY problem").
+media_report() { ev '$m = json_decode( file_get_contents( "'"$MEDIA_JSON"'" ), true ); foreach ( $m as $k => $e ) { $r = "ok"; $q = get_posts( array( "post_type" => "attachment", "post_status" => "any", "numberposts" => -1, "lang" => "fr", "meta_key" => "_mas_media_key", "meta_value" => $k, "fields" => "ids" ) ); if ( count( $q ) !== 1 ) { echo $k, " fr-count-", count( $q ), "\n"; continue; } $fr = $q[0]; $en = pll_get_post( $fr, "en" ); if ( ! $en || $en == $fr ) { echo $k, " no-en-translation\n"; continue; } if ( pll_get_post_language( $fr ) !== "fr" || pll_get_post_language( $en ) !== "en" ) { $r = "language"; } elseif ( pll_get_post( $en, "fr" ) != $fr ) { $r = "not-linked-back"; } elseif ( get_post_meta( $fr, "_wp_attachment_image_alt", true ) !== $e["alt"]["fr"] ) { $r = "alt-fr"; } elseif ( get_post_meta( $en, "_wp_attachment_image_alt", true ) !== $e["alt"]["en"] ) { $r = "alt-en"; } elseif ( get_post_meta( $fr, "_mas_media_sha1", true ) !== sha1_file( dirname( "'"$MEDIA_JSON"'" ) . "/" . $e["file"] ) ) { $r = "sha1"; } elseif ( substr( (string) get_post_meta( $fr, "_wp_attached_file", true ), -5 ) !== ".webp" ) { $r = "not-webp"; } echo $k, " ", $r, "\n"; }'; }
+media_ok() { local n; n=$(media_report | grep -c ' ok$'); [ "$n" = 9 ]; }
+check "after the import the media library holds 18 attachments (9 French + 9 English)" '[ "$(att_count)" = 18 ]'
+check "each of the nine keys has a French attachment (meta _mas_media_key, sha1 stored) linked to its English translation, with the alt text of each language from media.json" 'media_ok'
+if ! media_ok; then media_report | grep -v ' ok$' | head -n 5 | sed 's/^/    | /'; fi
+check "WordPress generated WebP sub-sizes for a photo (a file named *-768x*.webp or *-300x*.webp exists in uploads)" \
+  '[ -n "$(find "$P/wp-content/uploads" \( -name "*-768x*.webp" -o -name "*-300x*.webp" \) 2>/dev/null | head -n 1)" ]'
+check "Polylang media_support is on in the database" '[ "$(ev "echo get_option( \"polylang\" )[\"media_support\"] ? \"on\" : \"off\";")" = on ]'
+
 echo "Content script: second run, --force, export"
 post_sum() { mariadb --socket="$SOCK" --batch --skip-column-names -e "CHECKSUM TABLE maison_aurelia.wp_posts, maison_aurelia.wp_postmeta, maison_aurelia.wp_term_relationships" 2>/dev/null | sort | shasum | cut -d' ' -f1; }
 BEFORE=$(post_sum)
@@ -197,6 +218,7 @@ RC2=$?
 check "a second import without --force refuses (non-zero status)" '[ "$RC2" != 0 ] && [ "$CONTENT" = 1 ]'
 check "the refusal names --force" 'contains "$TMP/content-out.txt" "--force"'
 check "nothing changed (posts, post meta, translations)" '[ -n "$BEFORE" ] && [ "$(post_sum)" = "$BEFORE" ] && [ "$(page_id accueil fr)" = "$FR_ID" ]'
+IDS_BEFORE=$(att_ids)
 wpx post update "$FR_ID" --post_title="EDITED-IN-THE-EDITOR" >/dev/null 2>&1
 run_content import --force
 RC3=$?
@@ -205,7 +227,145 @@ NEW_FR=$(page_id accueil fr); NEW_EN=$(page_id home en)
 check "--force overwrote the manual change (title is Accueil again)" '[ -n "$NEW_FR" ] && [ "$(wpx post get "$NEW_FR" --field=post_title 2>/dev/null)" = Accueil ]'
 check "--force left exactly two pages, still linked and still the front page" \
   '[ "$(wpx post list --post_type=page --post_status=any --format=count 2>/dev/null)" = 2 ] && [ "$(pll_en "$NEW_FR")" = "$NEW_EN" ] && [ "$(wpx option get page_on_front 2>/dev/null)" = "$NEW_FR" ]'
+check "import --force reused the photos: still 18 attachments, the same ids, no duplicate" '[ "$(att_count)" = 18 ] && [ "$(att_ids)" = "$IDS_BEFORE" ] && media_ok'
+# A changed file under an existing key: the import must fail before it changes anything (a copy of content/, never the real one).
+BAD_DIR="$TMP/content-bad"
+cp -R "$P/content" "$BAD_DIR"
+cp "$BAD_DIR/media/clinic-reception.webp" "$BAD_DIR/media/care-dental-instruments.webp"
+BEFORE_BAD=$(post_sum); IDS_BAD_BEFORE=$(att_ids)
+run_content import --force --dir "$BAD_DIR"
+RC_BAD=$?
+check "an import whose media file differs from the attachment of its key fails (non-zero status)" '[ "$RC_BAD" != 0 ]'
+check "the failure names the media key" 'contains "$TMP/content-out.txt" "care-dental-instruments"'
+check "the failed import changed nothing (posts, post meta, translations, attachments)" '[ -n "$BEFORE_BAD" ] && [ "$(post_sum)" = "$BEFORE_BAD" ] && [ "$(att_ids)" = "$IDS_BAD_BEFORE" ] && [ "$(att_count)" = 18 ]'
+check "the failed import output shows no password" 'no_secret_in "$TMP/content-out.txt"'
+# Polylang media support off: content.php refuses with a clear message.
+ev '$o = get_option( "polylang" ); $o["media_support"] = 0; update_option( "polylang", $o );' >/dev/null
+BEFORE_OFF=$(post_sum)
+run_content import --force
+RC_OFF=$?
+ev '$o = get_option( "polylang" ); $o["media_support"] = 1; update_option( "polylang", $o );' >/dev/null
+check "with Polylang media_support off the import refuses (non-zero status) and says why" '[ "$RC_OFF" != 0 ] && contains "$TMP/content-out.txt" "media_support"'
+check "the refusal changed nothing" '[ "$(post_sum)" = "$BEFORE_OFF" ]'
+# A page import that fails after the photo step: the attachments made by that run go again, a reused file stays.
+echo "Content script: photos are rolled back when a page import fails"
+ROLL_DIR="$TMP/content-rollback"
+cp -R "$P/content" "$ROLL_DIR"
+python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p, encoding="utf-8")); d["type"]="section"; json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False)' "$ROLL_DIR/pages/home.en.json"
+cp "$ROLL_DIR/media/clinic-reception.webp" "$ROLL_DIR/media/rollback-test.webp"
+python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p, encoding="utf-8")); e=dict(d["clinic-reception"]); e["file"]="rollback-test.webp"; d["rollback-test"]=e; json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False)' "$ROLL_DIR/media/media.json"
+# The English translation of an existing French photo is removed first, so the failing run creates it again.
+EN_ATT=$(ev '$q = get_posts( array( "post_type" => "attachment", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "lang" => "fr", "meta_key" => "_mas_media_key", "meta_value" => "clinic-reception" ) ); echo $q ? pll_get_post( $q[0], "en" ) : "";')
+FR_FILE=$(ev 'echo get_attached_file( pll_get_post( (int) "'"$EN_ATT"'", "fr" ) );')
+ev 'wp_delete_attachment( (int) "'"$EN_ATT"'", true );' >/dev/null
+check "deleting the English translation of a photo keeps the file the French photo shares" '[ -n "$EN_ATT" ] && [ -f "$FR_FILE" ] && [ "$(att_count)" = 17 ]'
+IDS_ROLL=$(att_ids)
+run_content import --force --dir "$ROLL_DIR"
+RC_ROLL=$?
+check "a page file of the wrong type makes the import fail after the photo step (non-zero status)" '[ "$RC_ROLL" != 0 ]'
+check "the failed import removed every photo attachment it had created (same attachment ids as before)" '[ "$(att_ids)" = "$IDS_ROLL" ]'
+check "the file of the reused French photo is still in uploads after the rollback" '[ -f "$FR_FILE" ]'
+check "no file of the new photo key is left in uploads" '[ -z "$(find "$P/wp-content/uploads" -name "rollback-test*" 2>/dev/null | head -n 1)" ]'
+run_content import --force
+RC_REP=$?
+check "a normal import afterwards brings the English photo back (18 attachments, every pair linked)" '[ "$RC_REP" = 0 ] && [ "$(att_count)" = 18 ] && media_ok'
+NEW_FR=$(page_id accueil fr); NEW_EN=$(page_id home en)
 FR_ID=$NEW_FR; EN_ID=$NEW_EN
+
+echo "Content script: bad input and unreadable files give a clean error and change nothing"
+# edit_json FILE PYTHON-STATEMENT-ON-d: load FILE as d, run the statement, write it back.
+edit_json() { python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p, encoding="utf-8")); exec(sys.argv[2]); json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False)' "$1" "$2"; }
+no_crash_in() { ! grep -qE "TypeError|Fatal error|Uncaught|Warning" "$1" 2>/dev/null; }
+# R63: a photo file that cannot be read leaves no temporary file behind.
+UNR_DIR="$TMP/content-unreadable"
+cp -R "$P/content" "$UNR_DIR"
+cp "$UNR_DIR/media/clinic-reception.webp" "$UNR_DIR/media/unreadable-test.webp"
+edit_json "$UNR_DIR/media/media.json" 'e=dict(d["clinic-reception"]); e["file"]="unreadable-test.webp"; d["unreadable-test"]=e'
+chmod 000 "$UNR_DIR/media/unreadable-test.webp"
+WP_TMP=$(ev 'echo get_temp_dir();')
+# Leftovers of earlier runs of this test (the temp dir may be shared, e.g. /var/tmp) would give a false failure.
+[ -n "$WP_TMP" ] && find "$WP_TMP" -maxdepth 1 -type f -name "unreadable-test*" -delete 2>/dev/null
+IDS_UNR=$(att_ids); SUM_UNR=$(post_sum)
+run_content import --force --dir "$UNR_DIR"
+RC_UNR=$?
+cp "$TMP/content-out.txt" "$TMP/out-unreadable.txt"
+chmod 644 "$UNR_DIR/media/unreadable-test.webp"
+check "an unreadable photo file makes the import fail (non-zero status)" '[ "$RC_UNR" != 0 ]'
+[ -z "$(find "$WP_TMP" -maxdepth 1 -name "unreadable-test*" 2>/dev/null | head -n 1)" ] || { echo "    | left in the temp dir:"; find "$WP_TMP" -maxdepth 1 -name "unreadable-test*" | sed 's/^/    | /'; }
+check "the temp dir of WordPress was found" '[ -n "$WP_TMP" ] && [ -d "$WP_TMP" ]'
+check "no temporary file of the unreadable photo is left in the WordPress temp dir" \
+  '[ -n "$WP_TMP" ] && [ -z "$(find "$WP_TMP" -maxdepth 1 -name "unreadable-test*" 2>/dev/null | head -n 1)" ]'
+check "the unreadable-photo import changed nothing (attachment ids, posts, post meta)" '[ "$(att_ids)" = "$IDS_UNR" ] && [ "$(post_sum)" = "$SUM_UNR" ]'
+# R66: a page whose "content" is not a list.
+STR_DIR="$TMP/content-string-page"
+cp -R "$P/content" "$STR_DIR"
+edit_json "$STR_DIR/pages/home.en.json" 'd["content"]="x"'
+IDS_STR=$(att_ids); SUM_STR=$(post_sum)
+run_content import --force --dir "$STR_DIR"
+RC_STR=$?
+contains "$TMP/content-out.txt" "Nothing was changed" || { echo "    | output of the non-list page import (tail):"; tail -n 4 "$TMP/content-out.txt" | cut -c1-200 | sed 's/^/    | /'; }
+check "a page file with a non-list content fails with a non-zero status" '[ "$RC_STR" != 0 ]'
+check "...and a clean error that says Nothing was changed" 'contains "$TMP/content-out.txt" "Nothing was changed"'
+check "...without TypeError, Fatal error or Uncaught in the output" 'no_crash_in "$TMP/content-out.txt"'
+check "...and nothing changed (posts, post meta, attachment ids)" '[ "$(post_sum)" = "$SUM_STR" ] && [ "$(att_ids)" = "$IDS_STR" ]'
+# R72: a media.json entry that is not an object.
+ENT_DIR="$TMP/content-string-entry"
+cp -R "$P/content" "$ENT_DIR"
+edit_json "$ENT_DIR/media/media.json" 'd["geneva-lake-aerial"]="x"'
+IDS_ENT=$(att_ids); SUM_ENT=$(post_sum)
+run_content import --force --dir "$ENT_DIR"
+RC_ENT=$?
+check "a media.json entry that is not an object fails with a non-zero status" '[ "$RC_ENT" != 0 ]'
+check "...and a clean error that says Nothing was changed" 'contains "$TMP/content-out.txt" "Nothing was changed"'
+check "...without TypeError, Fatal error, Uncaught or Warning in the output" 'no_crash_in "$TMP/content-out.txt"'
+check "...and nothing changed (posts, post meta, attachment ids)" '[ "$(post_sum)" = "$SUM_ENT" ] && [ "$(att_ids)" = "$IDS_ENT" ]'
+# R67 (behaviour the code should already have): unknown photo keys.
+NOJSON_DIR="$TMP/content-no-media-json"
+cp -R "$P/content" "$NOJSON_DIR"
+rm -f "$NOJSON_DIR/media/media.json"
+IDS_NJ=$(att_ids); SUM_NJ=$(post_sum)
+run_content import --force --dir "$NOJSON_DIR"
+RC_NJ=$?
+check "R67a: without media.json a page that names a photo fails the import" '[ "$RC_NJ" != 0 ]'
+check "R67a: the error names clinic-treatment-room and says it is unknown or not in media.json" \
+  'contains "$TMP/content-out.txt" "clinic-treatment-room" && { contains "$TMP/content-out.txt" "unknown" || contains "$TMP/content-out.txt" "not in media"; }'
+check "R67a: nothing changed" '[ "$(post_sum)" = "$SUM_NJ" ] && [ "$(att_ids)" = "$IDS_NJ" ]'
+NOKEY_DIR="$TMP/content-no-such-photo"
+cp -R "$P/content" "$NOKEY_DIR"
+sed -i '' 's/clinic-treatment-room/no-such-photo/g' "$NOKEY_DIR/pages/home.fr.json"
+SUM_NK=$(post_sum)
+run_content import --force --dir "$NOKEY_DIR"
+RC_NK=$?
+check "R67b: a page naming an unknown photo key fails the import" '[ "$RC_NK" != 0 ]'
+check "R67b: the error names the key no-such-photo" 'contains "$TMP/content-out.txt" "no-such-photo"'
+check "R67b: nothing changed" '[ "$(post_sum)" = "$SUM_NK" ] && [ "$(att_ids)" = "$IDS_NJ" ]'
+# R67c: a reused photo gets the alt texts of the current media.json.
+ALT_DIR="$TMP/content-new-alt"
+cp -R "$P/content" "$ALT_DIR"
+edit_json "$ALT_DIR/media/media.json" 'd["clinic-reception"]["alt"]={"fr":"Nouveau texte alternatif de test","en":"New test alternative text"}'
+run_content import --force --dir "$ALT_DIR"
+RC_ALT=$?
+alt_of() { ev '$q = get_posts( array( "post_type" => "attachment", "post_status" => "any", "numberposts" => 1, "fields" => "ids", "lang" => "fr", "meta_key" => "_mas_media_key", "meta_value" => "clinic-reception" ) ); echo get_post_meta( $q[0], "_wp_attachment_image_alt", true ), "|", get_post_meta( pll_get_post( $q[0], "en" ), "_wp_attachment_image_alt", true );'; }
+check "R67c: an import with new alt texts succeeds (--force --dir)" '[ "$RC_ALT" = 0 ]'
+check "R67c: both attachments of the key carry the new alt texts, and no attachment was added" \
+  '[ "$(alt_of)" = "Nouveau texte alternatif de test|New test alternative text" ] && [ "$(att_count)" = 18 ] && [ "$(att_ids)" = "$IDS_NJ" ]'
+run_content import --force
+RC_ALT2=$?
+check "R67c: a normal import --force restores the original alt texts (every pair ok again)" '[ "$RC_ALT2" = 0 ] && media_ok && [ "$(att_count)" = 18 ]'
+FR_ID=$(page_id accueil fr); EN_ID=$(page_id home en)
+check "the pages exist again after these checks" '[ -n "$FR_ID" ] && [ -n "$EN_ID" ]'
+# R68: the credential words are not checked on the privacy policy, and are checked on every other page.
+check "R68: credential_claims ignores the privacy pages and finds claims on every other page" \
+  'python3 -I -B -c "
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_pages as c
+assert c.credential_claims(\"licence\", \"/confidentialite/\") == []
+assert c.credential_claims(\"licence\", \"/en/privacy/\") == []
+assert c.credential_claims(\"médecin diplômé\", \"/la-clinique/\")
+assert c.credential_claims(\"board-certified\", \"/en/about/\")
+assert c.credential_claims(\"licence\", \"/\")
+" "$ROOT/tests/helpers"'
 EXPORT_DIR="$TMP/export"
 mkdir -p "$EXPORT_DIR/pages"
 run_content export --dir "$EXPORT_DIR"
@@ -221,7 +381,25 @@ assert all(k in b for k in (\"content\",\"page_settings\",\"version\",\"title\",
 assert n(a[\"content\"])==n(b[\"content\"]) and a[\"title\"]==b[\"title\"]
 " "$P/content/pages/$f" "$EXPORT_DIR/pages/$f"'
 done
+check "the export keeps mas_media on the photo widgets and empties image id and url (home.fr.json, home.en.json)" \
+  'python3 -I -c "
+import json, sys
+def walk(e):
+    yield e
+    for c in e.get(\"elements\", []): yield from walk(c)
+for f in sys.argv[1:]:
+    d = json.load(open(f))
+    imgs = [x for t in d[\"content\"] for x in walk(t) if x.get(\"widgetType\") == \"image\"]
+    assert imgs, f
+    for x in imgs:
+        s = x[\"settings\"]
+        assert s.get(\"mas_media\") == \"clinic-treatment-room\", s
+        assert s[\"image\"][\"id\"] == \"\" and s[\"image\"][\"url\"] == \"\", s[\"image\"]
+" "$EXPORT_DIR/pages/home.fr.json" "$EXPORT_DIR/pages/home.en.json"'
+check "the exported JSON holds no site URL (no 127.0.0.1, no http image URL, no uploads path)" \
+  '[ -s "$EXPORT_DIR/pages/home.fr.json" ] && ! grep -qE "127\.0\.0\.1|https?://[^\"]*\.(webp|jpe?g|png)|wp-content/uploads" "$EXPORT_DIR"/pages/*.json'
 cp "$P/content/menus.json" "$EXPORT_DIR/" 2>/dev/null
+cp -R "$P/content/media" "$EXPORT_DIR/" 2>/dev/null
 check "the exported files import again with --force (round trip)" \
   'run_content import --force --dir "$EXPORT_DIR" && [ "$(wpx post list --post_type=page --post_status=any --format=count 2>/dev/null)" = 2 ]'
 run_content import --force
@@ -446,7 +624,7 @@ assert len(set(names)) == 4, names
 done
 
 echo "Rendered pages"
-python3 -I "$ROOT/tests/helpers/check_pages.py" "$ORIGIN" "$SITE_NAME" > "$TMP/pages.txt" 2>&1
+python3 -I "$ROOT/tests/helpers/check_pages.py" "$ORIGIN" "$SITE_NAME" "$P/content/media/media.json" > "$TMP/pages.txt" 2>&1
 tally "$TMP/pages.txt"
 check "the page checker produced its checks (at least 50)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -ge 50 ]'
 

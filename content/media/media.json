@@ -1,0 +1,110 @@
+{
+    "clinic-treatment-room": {
+        "file": "clinic-treatment-room.webp",
+        "alt": {
+            "fr": "Fauteuil dentaire blanc dans une salle de soins lumineuse, près d'une fenêtre",
+            "en": "White dental chair in a bright treatment room by a window"
+        },
+        "author": "Katarzyna Zygnerska",
+        "author_url": "https://unsplash.com/@katasha",
+        "source": "https://unsplash.com/photos/44jaETSVX2I",
+        "license": "Unsplash License",
+        "illustrative": false
+    },
+    "clinic-reception": {
+        "file": "clinic-reception.webp",
+        "alt": {
+            "fr": "Accueil blanc aux lignes courbes, avec des orchidées et des tabourets",
+            "en": "White reception desk with curved lines, orchids and stools"
+        },
+        "author": "何青蓝",
+        "author_url": "https://unsplash.com/@heqinglan0602_tianya",
+        "source": "https://unsplash.com/photos/ECBg5FQkBXI",
+        "license": "Unsplash License",
+        "illustrative": false
+    },
+    "care-dental-instruments": {
+        "file": "care-dental-instruments.webp",
+        "alt": {
+            "fr": "Sonde dentaire et bord d'un miroir posés sur une surface blanche",
+            "en": "Dental probe and the edge of a mirror on a white surface"
+        },
+        "author": "Caroline LM",
+        "author_url": "https://unsplash.com/@carocaro1987",
+        "source": "https://unsplash.com/photos/ux18C551ghI",
+        "license": "Unsplash License",
+        "illustrative": false
+    },
+    "care-hygiene-toothbrushes": {
+        "file": "care-hygiene-toothbrushes.webp",
+        "alt": {
+            "fr": "Brosses à dents en bambou dans un bocal en verre, avec des feuilles d'eucalyptus",
+            "en": "Bamboo toothbrushes in a glass jar with eucalyptus leaves"
+        },
+        "author": "Harold Hisona",
+        "author_url": "https://unsplash.com/@harold_angus",
+        "source": "https://unsplash.com/photos/VCC5Vc0X2F8",
+        "license": "Unsplash License",
+        "illustrative": false
+    },
+    "care-implant-model": {
+        "file": "care-implant-model.webp",
+        "alt": {
+            "fr": "Modèle pédagogique d'un implant dentaire entre deux dents",
+            "en": "Teaching model of a dental implant between two teeth"
+        },
+        "author": "Harold Hisona",
+        "author_url": "https://unsplash.com/@harold_angus",
+        "source": "https://unsplash.com/photos/IFL9Hj6os0U",
+        "license": "Unsplash License",
+        "illustrative": false
+    },
+    "care-aesthetic-smile": {
+        "file": "care-aesthetic-smile.webp",
+        "alt": {
+            "fr": "Gros plan de dents de face, lèvres écartées",
+            "en": "Close-up of front teeth with the lips held apart"
+        },
+        "author": "Ozkan Guner",
+        "author_url": "https://unsplash.com/@dentistozkanguner",
+        "source": "https://unsplash.com/photos/lilsT4lhaLQ",
+        "license": "Unsplash License",
+        "illustrative": true
+    },
+    "team-implant-demonstration": {
+        "file": "team-implant-demonstration.webp",
+        "alt": {
+            "fr": "Mains montrant des implants sur un modèle de prothèse dentaire",
+            "en": "Hands showing implants on a model of a dental prosthesis"
+        },
+        "author": "Harold Hisona",
+        "author_url": "https://unsplash.com/@harold_angus",
+        "source": "https://unsplash.com/photos/LOgBp87WzIk",
+        "license": "Unsplash License",
+        "illustrative": true
+    },
+    "clinic-violet-room": {
+        "file": "clinic-violet-room.webp",
+        "alt": {
+            "fr": "Salle de soins avec fauteuil et tabouret violets",
+            "en": "Treatment room with a violet dental chair and stool"
+        },
+        "author": "Ozkan Guner",
+        "author_url": "https://unsplash.com/@dentistozkanguner",
+        "source": "https://unsplash.com/photos/0gI0IXURDgo",
+        "license": "Unsplash License",
+        "illustrative": false
+    },
+    "geneva-lake-aerial": {
+        "file": "geneva-lake-aerial.webp",
+        "alt": {
+            "fr": "Genève et le lac vus d'en haut, avec les montagnes au loin",
+            "en": "Geneva and the lake seen from above, with mountains in the distance"
+        },
+        "author": "Xavier von Erlach",
+        "author_url": "https://unsplash.com/@xavier_von_erlach",
+        "source": "https://unsplash.com/photos/yEsQzAhDKQs",
+        "license": "Unsplash License",
+        "illustrative": false
+    }
+}

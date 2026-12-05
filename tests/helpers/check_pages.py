@@ -1,9 +1,10 @@
 """Facts about the rendered home pages (standard library only).
 
-Usage: python3 -I check_pages.py ORIGIN SITE_NAME
+Usage: python3 -I check_pages.py ORIGIN SITE_NAME [MEDIA_JSON]
 Fetches ORIGIN/ (French) and ORIGIN/en/ (English), prints one line per assertion: "PASS name" or "FAIL name".
 Exit status 0 always; the caller counts the lines.
 """
+import json
 import re
 import sys
 import urllib.request
@@ -87,6 +88,19 @@ FORBIDDEN = {
     "fr": r"meilleur|n°\s*1|num[ée]ro\s*1|sans douleur|indolore|garanti|100\s?%|leader|r[ée]sultats? (?:assur|certain)",
     "en": r"\bbest\b|no\.?\s*1\b|number one|\bpainless\b|guarantee|100\s?%|\bleading\b|\bperfect\b",
 }
+# Doctors are "demo profiles" only: no claim of a diploma, licence, certification or accreditation (any language).
+CREDENTIALS = (r"dipl[ôo]m|\blicen[cs]|\bcertifi|\bagréé|\baccredit|board-certified")
+# The privacy policy may legally mention a "licence" (for example of a software or a data licence).
+CREDENTIALS_EXEMPT_PATHS = {"/confidentialite/", "/en/privacy/"}
+
+
+def credential_claims(text, path):
+    """Return the credential words found in text (empty for the privacy-policy pages)."""
+    if path in CREDENTIALS_EXEMPT_PATHS:
+        return []
+    return [m.group(0) for m in re.finditer(CREDENTIALS, text, re.I)]
+
+
 SYMPTOMS = {
     "fr": r"sympt[ôo]m|diagnostic|d[ée]crivez|douleur",
     "en": r"symptom|diagnos|describe your|\bpain\b",
@@ -109,7 +123,13 @@ def next_element(node):
     return sib[i + 1] if i + 1 < len(sib) else None
 
 
-def main(origin, site_name):
+def main(origin, site_name, media_path=None):
+    media = {}
+    if media_path:
+        try:
+            media = json.load(open(media_path, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            media = {}
     spec = {
         "fr": dict(path="/", lang=r"^fr-FR$", other="en", other_path="/en/", demo="Démo",
                    rdemo="démo", appt="Prendre rendez-vous",
@@ -206,8 +226,27 @@ def main(origin, site_name):
         report("%s the hero has a tel: link to +41 22 000 00 00" % tag,
                any(n.attrs.get("href") == "tel:+41220000000" for n in (main_el[0].walk() if main_el else []) if n.tag == "a"))
         report("%s the four services are listed" % tag, all(x in mtext for x in s["services"]))
-        report("%s no photo or image in the main content (3a uses colour blocks)" % tag,
-               not any(n.tag in ("img", "picture", "video") for n in (main_el[0].walk() if main_el else [])))
+        imgs = [n for n in (main_el[0].walk() if main_el else []) if n.tag == "img"]
+        report("%s every image in the page content has a non-empty alt (%d images, at least 1)" % (tag, len(imgs)),
+               len(imgs) >= 1 and all(n.attrs.get("alt", "").strip() for n in imgs))
+        report("%s no video or picture element in the main content" % tag,
+               not any(n.tag in ("picture", "video") for n in (main_el[0].walk() if main_el else [])))
+        hero_imgs = [n for n in (hero[0].walk() if hero else []) if n.tag == "img"]
+        want = media.get("clinic-treatment-room", {}).get("alt", {}).get(lang, "")
+        report("%s the hero has exactly one photo with the %s alt text from media.json" % (tag, lang),
+               len(hero_imgs) == 1 and bool(want) and hero_imgs[0].attrs.get("alt") == want)
+        himg = hero_imgs[0] if len(hero_imgs) == 1 else None
+        src = himg.attrs.get("src", "") if himg else ""
+        report("%s the hero photo comes from this site's uploads and is a .webp file (%s)" % (tag, src[-40:]),
+               src.startswith(origin + "/wp-content/uploads/") and re.search(r"\.webp$", src) is not None)
+        report("%s the hero photo has width and height attributes" % tag,
+               bool(himg) and himg.attrs.get("width", "").isdigit() and himg.attrs.get("height", "").isdigit())
+        cands = [int(m) for m in re.findall(r"\s(\d+)w\b", (himg.attrs.get("srcset", "") if himg else ""))]
+        report("%s the hero photo has a srcset with a candidate of 800w or less (%s)" % (tag, " ".join(map(str, cands))),
+               bool(cands) and min(cands) <= 800)
+        first = imgs[0] if imgs else None
+        report("%s the first content image is not lazy-loaded" % tag,
+               first is not None and first.attrs.get("loading", "").lower() != "lazy")
         ftext = visible_text(footer[0]) if footer else ""
         phones = re.findall(r"\+?\d[\d ]{7,}\d", ftext)
         report("%s the footer shows only the fictional phone +41 22 000 00 00" % tag, bool(phones) and all(p == "+41 22 000 00 00" for p in phones))
@@ -216,10 +255,12 @@ def main(origin, site_name):
         report("%s the footer has a fictional Geneva address and a copyright line" % tag, "Genève" in ftext and "©" in ftext)
         all_text = visible_text(body)
         report("%s no forbidden claim (best, No. 1, painless, guarantee ...)" % tag, re.search(FORBIDDEN[lang], all_text, re.I) is None)
+        report("%s no claim of a diploma, licence, certification or accreditation" % tag,
+               not credential_claims(all_text, s["path"]))
         report("%s no request for symptoms or a diagnosis" % tag, re.search(SYMPTOMS[lang], all_text, re.I) is None)
         report("%s the page says it is a fictional demo" % tag, bool(re.search(r"fictif|fictional", all_text, re.I)))
         report("%s no HTML comment of the editor leaks a path" % tag, "/Users/" not in html)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)

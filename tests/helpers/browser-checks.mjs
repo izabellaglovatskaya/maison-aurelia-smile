@@ -246,6 +246,61 @@ async function goldChecks(page, tag, width) {
     g.decorations.length >= 13 && bad.length === 0);
 }
 
+// Phase 3b-1 (photos): every photo in the page content really loaded, has an alt, never lies under or over a text,
+// sits below the hero text on a phone and to its right on a wide screen, and stays light on a phone.
+async function mediaChecks(page, tag, width) {
+  // Lazy images load when they come near the viewport: walk down the page once, then back up.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
+    window.scrollTo(0, 0);
+  });
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(300);
+  const g = await page.evaluate(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top + window.scrollY, b: r.bottom + window.scrollY, w: r.width, h: r.height }; };
+    const imgs = [...document.querySelectorAll('main#content img, #content img')];
+    const uniq = [...new Set(imgs)];
+    const TEXT = 'h1, h2, h3, h4, h5, h6, p, li, a, button, label, figcaption, blockquote, span';
+    const texts = [...document.querySelectorAll('main#content, #content')].flatMap((m) => [...m.querySelectorAll(TEXT)])
+      .filter((e) => !e.closest('.mas-sr-only') && !uniq.some((i) => e.contains(i)))
+      .filter((e) => e.tagName !== 'SPAN' || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+      .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || e.textContent.trim())
+      .map((e) => ({ e, b: box(e) })).filter((x) => x.b.w > 1 && x.b.h > 1 && getComputedStyle(x.e).visibility !== 'hidden');
+    const hit = (a, b) => a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5;
+    const images = uniq.map((i) => ({
+      src: i.currentSrc || i.src, alt: i.getAttribute('alt') || '', complete: i.complete, nw: i.naturalWidth,
+      overlaps: texts.filter((x) => hit(box(i), x.b)).map((x) => x.e.tagName.toLowerCase() + ':' + x.e.textContent.trim().slice(0, 20)),
+    }));
+    const heroImg = document.querySelector('.mas-hero img');
+    const heroText = [...document.querySelectorAll('.mas-hero h1, .mas-hero p, .mas-hero .elementor-button')].map((e) => box(e));
+    const hb = heroImg ? box(heroImg) : null;
+    const res = performance.getEntriesByType('resource')
+      .filter((x) => /\.(webp|jpe?g|png|gif|avif)(\?|$)/i.test(x.name))
+      .map((x) => ({ name: x.name, bytes: Math.max(x.transferSize || 0, x.encodedBodySize || 0) }));
+    return {
+      images, res,
+      below: !!hb && heroText.length > 0 && hb.t >= Math.max(...heroText.map((x) => x.b)) - 0.5,
+      right: !!hb && heroText.length > 0 && hb.l >= Math.max(...heroText.map((x) => x.r)) - 0.5,
+      heroInfo: hb ? `img ${Math.round(hb.l)},${Math.round(hb.t)} text bottom ${Math.round(Math.max(...heroText.map((x) => x.b)))} right ${Math.round(Math.max(...heroText.map((x) => x.r)))}` : 'no hero image',
+    };
+  });
+  check(`${tag} the page content has at least one photo, each loaded (complete, naturalWidth > 0) with a non-empty alt (${g.images.length})`,
+    g.images.length >= 1 && g.images.every((i) => i.complete && i.nw > 0 && i.alt.trim() !== ''));
+  check(`${tag} no photo touches any text element (${g.images.flatMap((i) => i.overlaps).join(' | ') || 'none'})`,
+    g.images.length >= 1 && g.images.every((i) => i.overlaps.length === 0));
+  if (width < 768) {
+    check(`${tag} the hero photo is below the hero text (${g.heroInfo})`, g.below);
+    const bytesOf = (src) => (g.res.find((r) => r.name === src) || { bytes: 0 }).bytes;
+    check(`${tag} every photo is at most 800 px wide (${g.images.map((i) => i.nw).join(' ')})`, g.images.length >= 1 && g.images.every((i) => i.nw > 0 && i.nw <= 800));
+    check(`${tag} every photo transfers at most 120 KB (${g.images.map((i) => Math.round(bytesOf(i.src) / 1024)).join(' ')} KB)`,
+      g.images.length >= 1 && g.images.every((i) => bytesOf(i.src) > 0 && bytesOf(i.src) <= 120 * 1024));
+    const total = g.res.reduce((n, r) => n + r.bytes, 0);
+    check(`${tag} all image bytes on the page are at most 500 KB (${Math.round(total / 1024)} KB in ${g.res.length} files)`, g.res.length >= 1 && total <= 500 * 1024);
+  } else {
+    check(`${tag} the hero photo is to the right of the hero text (${g.heroInfo})`, g.right);
+  }
+}
+
 // Interaction states of the call button with the gold rim (run after the screenshot): the keyboard focus is a 3 px
 // violet outline with at least 3:1 against the hero background (WCAG 2.4.7, 1.4.11), and on hover the pill turns
 // lavender while the text keeps at least 4.5:1.
@@ -471,6 +526,7 @@ async function publicChecks(shots) {
         check(`${tag} language link "${visible}": its accessible name "${name}" starts with the visible text and contains "${full}"`,
           visible !== '' && name.startsWith(visible) && name.includes(full));
       }
+      await mediaChecks(page, tag, width);
       // The screenshot is checked at the moment it is taken: nothing focused and the skip link out of view.
       const shoot = async () => {
         const clean = await page.evaluate(() => {

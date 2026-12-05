@@ -7,11 +7,13 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 3a and the new design: installed on the working site** (2026-12-05). The home page (fr `/`, en `/en/`) with the gold finish runs on `127.0.0.1:8090`; the working Caddy sends the three security headers. Details, counts and the rollback in "Install on the working site (2026-12-05)" under Phase 3 |
-| Next step | Photo sources (described and shown to the owner before any import), then Phase 3b (R46 first). Only after the owner's go-ahead |
-| Blocked on | The owner's go-ahead for photo sources and Phase 3b |
+| Current phase | **Phase 3b-1 (photos): committed** (2026-12-05), tested in the isolated copy only. 9 Unsplash photos in `content/media/` with alt texts fr/en and credits; `content.sh` puts them into the media library (fr + en); the home page shows photo 1 next to the hero text. The working site still has the 3a home page without the photo. Details in "Phase 3b-1 result" under Phase 3 |
+| Next step | Phase 3b-2 (Services and About pages, R46, `aria-current`), only after the owner's go-ahead. Then 3b-3 (Contact, Privacy), 3b-4 (install on the working site: dump, `polylang-setup.php` once for `media_support`, import) |
+| Blocked on | The owner's go-ahead for Phase 3b-2 |
 | Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
-| Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R47 (`aria-current` part only), R48–R62 |
+| Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R47 (`aria-current` part only), R48–R62; deferred from the Phase 3b-1 review: R64, R65, R70, R73 (rare cases), R74 (Phase 5) |
+| Decided (2026-12-05, Phase 3b) | Plan of 3b approved: four steps 3b-1…3b-4, one commit each; page addresses `/soins/`, `/la-clinique/`, `/contact/`, `/confidentialite/` and `/en/services/`, `/en/about/`, `/en/contact/`, `/en/privacy/`. Photos chosen by the owner (the 8 recommended ones, Geneva: `yEsQzAhDKQs`). Photo 1 in the hero next to the text, inside the gold frame, not lazy. "Photo d'illustration / Illustrative photo" under photos 6 and 7. Doctors: demo profile only, no diploma, licence or certification words (CLAUDE.md rule 11, tested). Photos in the media library with Polylang media translations (`media_support` on) |
+| Tests (2026-12-05, Phase 3b-1) | `content-isolated` 602, `install-isolated` 176, `scaffold` 131, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed. `local-env` not run (it checks the working site, unchanged) |
 | Decided (2026-12-05, home page move) | Moved with the owner's go-ahead after a verified dump (`~/Backups/maison-aurelia-before-home-20261205-115249/`). A working site installed before Phase 3a must run `scripts/wp/polylang-setup.php` once (`redirect_lang`: `/en/`, not `/en/home/`); done on 8090. `tests/local-env.test.sh` accepts for localhost only 200, or a 301 to exactly `http://127.0.0.1:8090/`. CSP and `Permissions-Policy` wait for Phase 7. Rollback only on a separate go-ahead. New CLAUDE.md rule 9a: test runs in temporary copies never call the working `start.sh` / `stop.sh` and never touch the working pid files or `run/`; no links from a copy to project folders; checked by `tests/scaffold.test.sh` (R60–R62 skipped by the owner) |
 | Decided (2026-12-05, after the design commit) | Review findings D1, D2, D4, D5 fixed: CLAUDE.md says the gold colours are written only once in the theme's CSS; a forced-colors fallback (system-colour outline on the gold frames, system-colour fill on the masked icons); the README points to the list of the 10 gold elements; the Caddy template also sends `X-Frame-Options: SAMEORIGIN` (not DENY: the Elementor editor uses a same-origin frame) and `Referrer-Policy: strict-origin-when-cross-origin`, each once. Skipped by the owner: D3 (a test that the first divider is the page wrapper's first child) and D6 (validating `MAS_SHOTS_DIR`, create-only). The working Caddy gets the new headers at the one restart planned with the home page move |
 | Tests (2026-12-05, home page move) | `local-env` 47, `scaffold` 110, `env` 545 — all passed. On the working site: pages 76/76, browser 282/282, editor 5/5, no external requests. The isolated suites were not re-run (no theme, content or script change) |
@@ -695,9 +697,82 @@ Agents: `code-reviewer` on the test change: approved, no important findings. Min
 | R61 | `tests/local-env.test.sh` | The two-`Location` self-test is a multi-line literal inside single quotes; `$'…\n…'` would read better |
 | R62 | `tests/local-env.test.sh` | The header comment says the test starts the site with `start.sh` (it does; the reviewer finds the wording unclear); the `localhost_answer_ok` comment is long. Wording only |
 
-#### Phase 3b — plan
+#### Phase 3b — plan (approved by the owner 2026-12-05)
 
-- **R46 first:** the appointment button links to the appointment page (fr and en), tested; no link to `#`.
+Four steps, one commit each: **3b-1** photos; **3b-2** Services (`/soins/`, `/en/services/`) and About the clinic and
+doctors (`/la-clinique/`, `/en/about/`), R46, `aria-current="page"` (R47); **3b-3** Contact and booking (`/contact/`,
+`/en/contact/`, booking block `#rendez-vous` / `#appointment`, form in Phase 4) and Privacy policy
+(`/confidentialite/`, `/en/privacy/`), own drawn static map, FAQ with `<details>`, cookie decision; **3b-4** install
+on the working site (dump first, separate go-ahead). Each step: tests first, red run, code, browser check at 375 and
+1440 px, `code-reviewer` (+ `security-reviewer` for 3b-1 and 3b-3), report, Status, commit, stop.
+
+- Photos (owner's choice): 1 `clinic-treatment-room` (home, first block, text left and photo right inside the gold
+  frame, photo under the text on phones, not lazy), 2 `clinic-reception`, 8 `clinic-violet-room` (About), 3–6
+  `care-*` (Services), 7 `team-implant-demonstration` (About, team), 9 `geneva-lake-aerial` (Contact). Under photos 6
+  and 7: "Photo d'illustration" / "Illustrative photo".
+- Doctors: "demo profile" only; no diploma, licence, certification or accreditation words (CLAUDE.md rule 11, tested).
+- Limits: a file in `content/media/` ≤ 250 KB; at 375 px each photo ≤ 800 px wide and ≤ 120 KB transferred, all photos
+  of a page ≤ 500 KB; no photo box meets a text box at 375 and 1440 px.
+
+#### Phase 3b-1 result (2026-12-05, isolated copy only; not yet on the working site)
+
+- Photos: the 9 chosen Unsplash photos, downloaded by their "Download" link into a folder outside the repository,
+  checked by eye (brand engraving on the mirror of photo 3 cropped out; on photo 9 only the road marking "LAUSANNE"
+  is readable, no shop sign; no face on any photo), cropped to 3:2 (Geneva 16:9) and saved by `cwebp` as WebP,
+  1440 px wide, no metadata (18–211 KB). Contact sheet shown to the owner before the commit. On the owner's request
+  photo 8 was cropped tightly to the chair and the stool and its white balance corrected (background neutral to
+  slightly cool; only low-saturation pixels changed, the violet pixels checked unchanged): 87 KB. Contact sheet v2.
+- `content/media/media.json`: alt texts fr/en, author, source, licence, `illustrative` (photos 6 and 7).
+  `CREDITS.md`: one row per photo with author, link and Unsplash License.
+- `scripts/wp/content.php`: photos go into the media library once (French attachment + English Polylang media
+  translation, alt per language) and are reused; page files name photos by key with an empty image (Elementor's
+  importer never downloads); export maps them back. Checked before any change: `media.json`, Polylang
+  `media_support`, the sha1 of existing photos (a changed file under a key stops the import), the photo keys of the
+  pages. Photos created by a run whose page import then fails are deleted again (a file shared with a reused French
+  photo stays: Polylang keeps files still in use).
+- `scripts/wp/polylang-setup.php`: `media_support` on. **A working site installed before 3b-1 runs
+  `polylang-setup.php` once** (done in 3b-4 together with the import).
+- Home page: the hero box is a row (text 54 %, photo 40 %), a column on phones; the photo is a normal `<img>` with
+  `srcset` (WordPress makes 300/768/1024 px WebP copies), width and height, not lazy.
+- Tests written first by `tdd-guide`: red 101 failed (all photo checks), then green. One Phase 3a check ("no image
+  widget") was removed: image widgets are allowed now and `check_media.py` checks each names a photo of
+  `content/media/`. After review: rollback tests (a page import failing after the photo step) were green at once,
+  so no bug; a mutation (no photo rollback) makes 3 of them fail.
+- Minor findings fixed on the owner's request, tests first (`tdd-guide`; red 4 failed: R63, R66 ×2, R69; R67, R68
+  and R72 passed at once, a mutation run made the R67 and R68 checks fail): R63 temp file removed when the copy
+  fails; R66 a page whose content is not a list stops with "Nothing was changed"; R67 tests for a missing
+  `media.json`, an unknown photo key and the alt refresh; R68 the credential-words check skips the privacy-policy
+  pages (`credential_claims()`); R69 CREDITS.md says the "Photo d'illustration" captions come in 3b-2; R72 a photo
+  entry that is not an object stops with a clear message. Deferred by the owner: R64, R65, R70, R73 (rare cases),
+  R71 (in the Status), R74 (Phase 5).
+- Note: the R63 test looks for leftover `unreadable-test*` files in WordPress's temp dir, which is the shared
+  `/var/tmp` here; it removes only files with that name.
+- Tests: `content-isolated` 602, `install-isolated` 176, `scaffold` 131, `env` 545, `wp-cli` 138, `rebuild-isolated` 15
+  — all passed.
+
+Agents: `tdd-guide` (tests, red run); `code-reviewer`: one important finding (photo rollback untested, possible loss of a
+shared file) — answered with tests and a mutation, no code change needed; minor R63–R71. `security-reviewer`: no
+critical, high or medium; low R72–R74.
+
+**Phase 3b-1 review: minor findings** (fixed: R63, R66, R67, R68, R69, R72; deferred by the owner: R64, R65, R70, R71, R73, R74):
+
+| # | File | Finding |
+|---|---|---|
+| R63 | `scripts/wp/content.php` | If `wp_tempnam` works but `copy` fails, the temp file is not removed before the abort |
+| R64 | `scripts/wp/content.php` | A French photo deleted by hand while its English one stays: the import makes a new French and a second English attachment for the key (only French is sha1-checked) |
+| R65 | `scripts/wp/content.php` | The alt texts of reused photos are rewritten on every import, also by a run that then fails (not rolled back); the header only says "reused" |
+| R66 | `scripts/wp/content.php` | A page file whose `content` is not an array gives a PHP TypeError instead of a clean "Nothing was changed" message |
+| R67 | `tests/` | No test for: `media.json` missing while a page names a photo; an unknown photo key; alt refresh on reuse |
+| R68 | `tests/helpers/check_pages.py` | The credential words (`licen[cs]`, `certifi`) run on every public page: a future privacy or credits page mentioning "licence" would fail; scope it to the doctors and team content |
+| R69 | `CREDITS.md` | "Pages that show people say 'Photo d'illustration'…" describes 3b-2, not yet built |
+| R70 | `tests/content-isolated.test.sh` | The WebP sub-size check depends on the server's WebP support; its message should say so |
+| R71 | `docs/PLAN.md` | Existing installs need `polylang-setup.php` again for `media_support` (recorded above and in the Status) |
+| R72 | `scripts/wp/content.php` | `media.json` entries are not type-checked (a string or null entry gives a PHP warning or TypeError, still before any change) |
+| R73 | `scripts/wp/content.php` | A crash (not `WP_CLI::error`) between the upload and the key meta would leave an attachment without its key; a rerun would upload it again |
+| R74 | `scripts/wp/polylang-setup.php` | With `media_support`, attachment pages stay public and now exist in fr and en; redirect or noindex them later (Rank Math, Phase 5) |
+
+#### Phase 3b — remaining plan
+
 - 5 pages × 2 languages, menus and footer.
 - FAQ, demo reviews, "dental emergency" block, static map image, site-wide demo notice.
 - **Cookie notice decision:** check for analytics, third-party scripts and non-essential cookies. Record the decision

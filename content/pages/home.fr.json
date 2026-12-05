@@ -58,12 +58,12 @@
                                     "size": 1140,
                                     "sizes": []
                                 },
-                                "flex_direction": "column",
+                                "flex_direction": "row",
                                 "background_background": "classic",
                                 "flex_gap": {
                                     "unit": "px",
-                                    "column": "20",
-                                    "row": "20",
+                                    "column": "40",
+                                    "row": "40",
                                     "isLinked": true
                                 },
                                 "padding": {
@@ -84,74 +84,40 @@
                                 },
                                 "__globals__": {
                                     "background_color": "globals/colors?id=masl002"
+                                },
+                                "flex_direction_mobile": "column",
+                                "flex_align_items": "center",
+                                "flex_align_items_mobile": "stretch",
+                                "flex_gap_mobile": {
+                                    "unit": "px",
+                                    "column": "32",
+                                    "row": "32",
+                                    "isLinked": true
                                 }
                             },
                             "elements": [
                                 {
-                                    "id": "346b81a",
-                                    "elType": "widget",
-                                    "widgetType": "heading",
-                                    "settings": {
-                                        "title": "Des soins dentaires dans un cadre calme, à Genève",
-                                        "header_size": "h1",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "700",
-                                        "typography_font_size": {
-                                            "unit": "px",
-                                            "size": 52,
-                                            "sizes": []
-                                        },
-                                        "typography_font_size_mobile": {
-                                            "unit": "px",
-                                            "size": 34,
-                                            "sizes": []
-                                        },
-                                        "typography_line_height": {
-                                            "unit": "em",
-                                            "size": 1.15,
-                                            "sizes": []
-                                        },
-                                        "__globals__": {
-                                            "title_color": "globals/colors?id=secondary"
-                                        }
-                                    },
-                                    "elements": []
-                                },
-                                {
-                                    "id": "0f826a8",
-                                    "elType": "widget",
-                                    "widgetType": "text-editor",
-                                    "settings": {
-                                        "editor": "<p>Maison Aurelia Smile est une clinique dentaire fictive, imaginée pour cette démonstration. Prenez rendez-vous ou appelez-nous : nous répondons volontiers à vos questions.</p>",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "400",
-                                        "typography_font_size": {
-                                            "unit": "px",
-                                            "size": 19,
-                                            "sizes": []
-                                        },
-                                        "__globals__": {
-                                            "text_color": "globals/colors?id=text"
-                                        }
-                                    },
-                                    "elements": []
-                                },
-                                {
-                                    "id": "25ea168",
+                                    "id": "a70011",
                                     "elType": "container",
+                                    "isInner": true,
                                     "settings": {
                                         "content_width": "full",
-                                        "boxed_width": {
-                                            "unit": "px",
-                                            "size": 1140,
+                                        "flex_direction": "column",
+                                        "css_classes": "mas-hero__text",
+                                        "width": {
+                                            "unit": "%",
+                                            "size": 54,
                                             "sizes": []
                                         },
-                                        "flex_direction": "row",
-                                        "flex_wrap": "wrap",
+                                        "width_mobile": {
+                                            "unit": "%",
+                                            "size": 100,
+                                            "sizes": []
+                                        },
                                         "flex_gap": {
                                             "unit": "px",
-                                            "column": "16",
-                                            "row": "16",
+                                            "column": "20",
+                                            "row": "20",
                                             "isLinked": true
                                         },
                                         "padding": {
@@ -160,111 +126,229 @@
                                             "right": "0",
                                             "bottom": "0",
                                             "left": "0",
-                                            "isLinked": false
+                                            "isLinked": true
                                         }
                                     },
                                     "elements": [
                                         {
-                                            "id": "7a6f150",
+                                            "id": "346b81a",
                                             "elType": "widget",
-                                            "widgetType": "button",
+                                            "widgetType": "heading",
                                             "settings": {
-                                                "text": "Prendre rendez-vous",
-                                                "link": {
-                                                    "url": "#",
-                                                    "is_external": "",
-                                                    "nofollow": "",
-                                                    "custom_attributes": ""
-                                                },
-                                                "border_border": "solid",
-                                                "border_width": {
-                                                    "unit": "px",
-                                                    "top": "1",
-                                                    "right": "1",
-                                                    "bottom": "1",
-                                                    "left": "1",
-                                                    "isLinked": true
-                                                },
-                                                "border_radius": {
-                                                    "unit": "px",
-                                                    "top": "999",
-                                                    "right": "999",
-                                                    "bottom": "999",
-                                                    "left": "999",
-                                                    "isLinked": true
-                                                },
-                                                "text_padding": {
-                                                    "unit": "px",
-                                                    "top": "15",
-                                                    "right": "30",
-                                                    "bottom": "15",
-                                                    "left": "30",
-                                                    "isLinked": false
-                                                },
+                                                "title": "Des soins dentaires dans un cadre calme, à Genève",
+                                                "header_size": "h1",
                                                 "typography_typography": "custom",
-                                                "typography_font_weight": "600",
+                                                "typography_font_weight": "700",
                                                 "typography_font_size": {
                                                     "unit": "px",
-                                                    "size": 16,
+                                                    "size": 52,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 34,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
                                                     "sizes": []
                                                 },
                                                 "__globals__": {
-                                                    "button_text_color": "globals/colors?id=masw001",
-                                                    "background_color": "globals/colors?id=primary",
-                                                    "hover_color": "globals/colors?id=masw001",
-                                                    "button_background_hover_color": "globals/colors?id=secondary",
-                                                    "border_color": "globals/colors?id=primary"
+                                                    "title_color": "globals/colors?id=secondary"
                                                 }
                                             },
                                             "elements": []
                                         },
                                         {
-                                            "id": "3dfe563",
+                                            "id": "0f826a8",
                                             "elType": "widget",
-                                            "widgetType": "button",
+                                            "widgetType": "text-editor",
                                             "settings": {
-                                                "text": "Appeler le +41 22 000 00 00",
-                                                "link": {
-                                                    "url": "tel:+41220000000",
-                                                    "is_external": "",
-                                                    "nofollow": "",
-                                                    "custom_attributes": ""
-                                                },
-                                                "border_radius": {
-                                                    "unit": "px",
-                                                    "top": "999",
-                                                    "right": "999",
-                                                    "bottom": "999",
-                                                    "left": "999",
-                                                    "isLinked": true
-                                                },
-                                                "text_padding": {
-                                                    "unit": "px",
-                                                    "top": "2",
-                                                    "right": "2",
-                                                    "bottom": "2",
-                                                    "left": "2",
-                                                    "isLinked": false
-                                                },
+                                                "editor": "<p>Maison Aurelia Smile est une clinique dentaire fictive, imaginée pour cette démonstration. Prenez rendez-vous ou appelez-nous : nous répondons volontiers à vos questions.</p>",
                                                 "typography_typography": "custom",
-                                                "typography_font_weight": "600",
+                                                "typography_font_weight": "400",
                                                 "typography_font_size": {
                                                     "unit": "px",
-                                                    "size": 16,
+                                                    "size": 19,
                                                     "sizes": []
                                                 },
                                                 "__globals__": {
-                                                    "button_text_color": "globals/colors?id=primary",
-                                                    "background_color": "globals/colors?id=masw001",
-                                                    "hover_color": "globals/colors?id=primary",
-                                                    "button_background_hover_color": "globals/colors?id=accent"
-                                                },
-                                                "_css_classes": "mas-btn-gold"
+                                                    "text_color": "globals/colors?id=text"
+                                                }
                                             },
                                             "elements": []
+                                        },
+                                        {
+                                            "id": "25ea168",
+                                            "elType": "container",
+                                            "settings": {
+                                                "content_width": "full",
+                                                "boxed_width": {
+                                                    "unit": "px",
+                                                    "size": 1140,
+                                                    "sizes": []
+                                                },
+                                                "flex_direction": "row",
+                                                "flex_wrap": "wrap",
+                                                "flex_gap": {
+                                                    "unit": "px",
+                                                    "column": "16",
+                                                    "row": "16",
+                                                    "isLinked": true
+                                                },
+                                                "padding": {
+                                                    "unit": "px",
+                                                    "top": "0",
+                                                    "right": "0",
+                                                    "bottom": "0",
+                                                    "left": "0",
+                                                    "isLinked": false
+                                                }
+                                            },
+                                            "elements": [
+                                                {
+                                                    "id": "7a6f150",
+                                                    "elType": "widget",
+                                                    "widgetType": "button",
+                                                    "settings": {
+                                                        "text": "Prendre rendez-vous",
+                                                        "link": {
+                                                            "url": "#",
+                                                            "is_external": "",
+                                                            "nofollow": "",
+                                                            "custom_attributes": ""
+                                                        },
+                                                        "border_border": "solid",
+                                                        "border_width": {
+                                                            "unit": "px",
+                                                            "top": "1",
+                                                            "right": "1",
+                                                            "bottom": "1",
+                                                            "left": "1",
+                                                            "isLinked": true
+                                                        },
+                                                        "border_radius": {
+                                                            "unit": "px",
+                                                            "top": "999",
+                                                            "right": "999",
+                                                            "bottom": "999",
+                                                            "left": "999",
+                                                            "isLinked": true
+                                                        },
+                                                        "text_padding": {
+                                                            "unit": "px",
+                                                            "top": "15",
+                                                            "right": "30",
+                                                            "bottom": "15",
+                                                            "left": "30",
+                                                            "isLinked": false
+                                                        },
+                                                        "typography_typography": "custom",
+                                                        "typography_font_weight": "600",
+                                                        "typography_font_size": {
+                                                            "unit": "px",
+                                                            "size": 16,
+                                                            "sizes": []
+                                                        },
+                                                        "__globals__": {
+                                                            "button_text_color": "globals/colors?id=masw001",
+                                                            "background_color": "globals/colors?id=primary",
+                                                            "hover_color": "globals/colors?id=masw001",
+                                                            "button_background_hover_color": "globals/colors?id=secondary",
+                                                            "border_color": "globals/colors?id=primary"
+                                                        }
+                                                    },
+                                                    "elements": []
+                                                },
+                                                {
+                                                    "id": "3dfe563",
+                                                    "elType": "widget",
+                                                    "widgetType": "button",
+                                                    "settings": {
+                                                        "text": "Appeler le +41 22 000 00 00",
+                                                        "link": {
+                                                            "url": "tel:+41220000000",
+                                                            "is_external": "",
+                                                            "nofollow": "",
+                                                            "custom_attributes": ""
+                                                        },
+                                                        "border_radius": {
+                                                            "unit": "px",
+                                                            "top": "999",
+                                                            "right": "999",
+                                                            "bottom": "999",
+                                                            "left": "999",
+                                                            "isLinked": true
+                                                        },
+                                                        "text_padding": {
+                                                            "unit": "px",
+                                                            "top": "2",
+                                                            "right": "2",
+                                                            "bottom": "2",
+                                                            "left": "2",
+                                                            "isLinked": false
+                                                        },
+                                                        "typography_typography": "custom",
+                                                        "typography_font_weight": "600",
+                                                        "typography_font_size": {
+                                                            "unit": "px",
+                                                            "size": 16,
+                                                            "sizes": []
+                                                        },
+                                                        "__globals__": {
+                                                            "button_text_color": "globals/colors?id=primary",
+                                                            "background_color": "globals/colors?id=masw001",
+                                                            "hover_color": "globals/colors?id=primary",
+                                                            "button_background_hover_color": "globals/colors?id=accent"
+                                                        },
+                                                        "_css_classes": "mas-btn-gold"
+                                                    },
+                                                    "elements": []
+                                                }
+                                            ],
+                                            "isInner": true
                                         }
-                                    ],
-                                    "isInner": true
+                                    ]
+                                },
+                                {
+                                    "id": "a70012",
+                                    "elType": "widget",
+                                    "widgetType": "image",
+                                    "settings": {
+                                        "mas_media": "clinic-treatment-room",
+                                        "image": {
+                                            "id": "",
+                                            "url": ""
+                                        },
+                                        "image_size": "full",
+                                        "width": {
+                                            "unit": "%",
+                                            "size": 100,
+                                            "sizes": []
+                                        },
+                                        "image_border_radius": {
+                                            "unit": "px",
+                                            "top": "16",
+                                            "right": "16",
+                                            "bottom": "16",
+                                            "left": "16",
+                                            "isLinked": true
+                                        },
+                                        "_css_classes": "mas-hero__photo",
+                                        "_element_width": "initial",
+                                        "_element_custom_width": {
+                                            "unit": "%",
+                                            "size": 40,
+                                            "sizes": []
+                                        },
+                                        "_element_custom_width_mobile": {
+                                            "unit": "%",
+                                            "size": 100,
+                                            "sizes": []
+                                        }
+                                    },
+                                    "elements": []
                                 }
                             ]
                         }
