@@ -33,7 +33,7 @@ MAS_MAILPIT_UI_PORT=8025
 
 # The only keys .env.local may contain (each exactly once). Keep .env.local.example in sync.
 MAS_ENV_KEYS="SITE_URL SITE_TITLE WP_ADMIN_USER WP_ADMIN_PASSWORD WP_ADMIN_EMAIL
-  DB_NAME DB_USER DB_PASSWORD DB_HOST SMTP_HOST SMTP_PORT BOOKING_TO_EMAIL"
+  DB_NAME DB_USER DB_PASSWORD DB_HOST SMTP_HOST SMTP_PORT BOOKING_TO_EMAIL FORM_HMAC_KEY"
 
 mas_die() { echo "Error: $*" >&2; exit 1; }
 mas_info() { echo "$*"; }
@@ -97,6 +97,15 @@ mas_load_env() {
     [ "$value" = "change-me" ] && placeholders="$placeholders $key"
     export "$key=$value"
   done < "$MAS_ENV_FILE"
+
+  # FORM_HMAC_KEY (Phase 4b, the booking form's secret key) is optional here: older files work for the scripts that do
+  # not need it (install.sh and set-form-key.sh require it). When present it must be 64 lowercase hex characters; the
+  # value is never shown.
+  case "$seen" in
+    *" FORM_HMAC_KEY "*)
+      printf '%s' "${FORM_HMAC_KEY:-}" | LC_ALL=C grep -qE '^[a-f0-9]{64}$' \
+        || mas_die ".env.local: FORM_HMAC_KEY has an invalid format (allowed: exactly 64 lowercase hex characters 0-9 a-f; delete the line and run: bash scripts/init-env.sh --add-missing)" ;;
+  esac
 
   [ -z "$placeholders" ] || mas_die ".env.local still has the change-me placeholder in:$placeholders"
 
@@ -207,7 +216,7 @@ mas_wp() {
         | --password | --password=*)
         mas_die "mas_wp: a password option is not allowed; pass the password on stdin with --prompt" ;;
     esac
-    for secret in DB_PASSWORD WP_ADMIN_PASSWORD; do
+    for secret in DB_PASSWORD WP_ADMIN_PASSWORD FORM_HMAC_KEY; do
       # In-process comparison: the secret is never an argument of another command.
       [ -n "${!secret:-}" ] || continue
       case "$arg" in *"${!secret}"*) mas_die "mas_wp: an argument contains a secret; use stdin with --prompt" ;; esac

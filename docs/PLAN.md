@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 4a done, minor fixes R88–R95 done** (2026-12-05, isolated copy only). Details in "Phase 4a result" and "Fixes R88–R95" under Phase 4. The working site is unchanged |
-| Next step | Phase 4b (spam protection: honeypot, minimum fill time, rate limit 5 per hour per address with the IP kept only as an HMAC with a secret key from `.env.local`, at most one hour, link check in the message, described in the policy), started on the owner's go-ahead. Then 4c (working site, fresh dump, owner's separate go-ahead) |
-| Blocked on | Nothing for 4b. Open minor findings for the owner: R96–R99 |
+| Current phase | **Phase 4b done** (2026-12-06, isolated copy only): spam protection of the booking form. Details in "Phase 4b result" under Phase 4. The working site and its database are unchanged |
+| Next step | Phase 4c, only on the owner's separate go-ahead: fresh verified dump of the working site, then `bash scripts/init-env.sh --add-missing` (adds `FORM_HMAC_KEY` to the working `.env.local`), `bash scripts/set-form-key.sh` (writes `MAS_FORM_HMAC_KEY` into the working `wp-config.php`), `bash scripts/content.sh import --force` (forms and privacy page), then the checks on 8090 |
+| Blocked on | The owner's go-ahead for 4c. **Note:** the working site uses the project's own theme files, so it already runs the 4b code but has no form key yet: until 4c its booking form refuses every submission (fail closed, by design). Open minor findings for the owner: R96–R99, R100–R107 |
+| Decided (2026-12-06, Phase 4b) | Honeypot field `mas-website` (hidden off-screen, `aria-hidden`, `tabindex="-1"`); signed time field `_mas_ts` (HMAC of form id and time; refused under 3 s or over 2 h, or from the other form); 5 accepted submissions per hour per client address (`REMOTE_ADDR` only), kept as a transient named by an HMAC of the address with the secret `FORM_HMAC_KEY` (64 hex, `.env.local`, never in git, never shown; copied into `wp-config.php` as `MAS_FORM_HMAC_KEY` through standard input only), value = count and start, expiry at most one hour; expired entries removed on each valid booking request and by an hourly WP-cron event (WP-cron needs a visit: strict removal without visitors needs a system scheduler, Phase 7); `MAS_FORM_RATE_LIMIT` in `wp-config.php` overrides 5 (test copies only). Links in the message refused (`http://`, `https://`, `ftp://`, `www.`, `<a `, `[url`). No valid key: every submission refused (fail closed). One generic spam message per language (reload, try later, or call). Policy (fr, en) and README describe it |
+| Tests (2026-12-06, Phase 4b) | `content-isolated` 2626, `install-isolated` 205, `env` 603, `scaffold` 143, `wp-cli` 138, `rebuild-isolated` 15 — all passed (red run before the code: `content-isolated` 121 failed, `install-isolated` 19, `env` 28, `scaffold` 1). `local-env` not run (working site unchanged) |
 | Decided (2026-12-05, R88–R95) | Fixed (tests first): R88, R89, R90, R91, R93, R95. R92: Contact Form 7 stays pinned (`MAS_CF7_VERSION` in `config/versions.sh`, already 6.2.6); rule: after any CF7 update, run the form's browser tests (`content-isolated`) before using it (README, `versions.sh`). R94: rule: the forms are edited in the repository (`content/forms/*.json`, then `import --force`), not in the CF7 screen, or `import --force` overwrites the change (README; client guide in Phase 7) |
 | Tests (2026-12-05, R88–R95) | `content-isolated` 2456, `scaffold` 138 — all passed (red run: 22 failed in `content-isolated` and 1 in `scaffold`, all new checks; R90 and R95 green from the start as expected, R95 with a self-test on the old layout) |
 | Decided (2026-12-05, Phase 4a) | Phone optional, email required (owner). Phone: 6–15 digits, only digits, spaces and `+ ( ) . / -` (owner accepted 15, the limit of Contact Form 7's own rule and of international numbers). The language radio group is plain `[radio]` (Contact Form 7 has no `radio*`; a radio group is always required; empty, unknown and label values refused on the server, tested). Policy: a request goes by email to the clinic only and is not stored in the database; health information written in the message is only in that email; the email is kept by the clinic; periods for a lawyer. The only database change caused by a submission is WordPress core's option `secret_key` (see "Phase 4a result"), named in the policy and the README. README: a real client site needs a real SMTP service instead of Mailpit (Phase 7). R87 resolved (the privacy text about the form is rewritten) |
@@ -30,7 +32,7 @@ It is the single source of truth for continuing the work in a new session.
 | Tests (2026-12-05, home page move) | `local-env` 47, `scaffold` 110, `env` 545 — all passed. On the working site: pages 76/76, browser 282/282, editor 5/5, no external requests. The isolated suites were not re-run (no theme, content or script change) |
 | Tests (2026-12-05, after the fixes) | `content-isolated` 460, `install-isolated` 176, `scaffold` 110 — all passed. With the design commit: `content-isolated` 450, `install-isolated` 176, `scaffold` 108, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed; `local-env` not run (it checks the working site) |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Not yet done | Phase 4b, 4c. Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
+| Not yet done | Phase 4c. Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
 
@@ -1047,6 +1049,47 @@ Tests first (`tdd-guide`), red run, then the fix:
 | R97 | `inc/booking-form.php` | `\p{Cf}` also refuses ZWJ / ZWNJ (U+200D, U+200C), used in some Persian and Indic names; fine for a French / English demo, could be noted in the README |
 | R98 | `inc/booking-form.php` | Some invisible or blank-looking characters are not `Cf` and still pass in the name (U+034F, Hangul fillers U+115F / U+1160 / U+3164 / U+FFA0, variation selectors, U+2800, wide spaces); no header path, only a blank-looking name in the mail |
 | R99 | `content/forms/*.json` | In the consent line the text comes before the checkbox in the HTML (so an error message follows the text), while the checkbox is shown first: Tab reaches the privacy link before the checkbox, against the visual order (WCAG 2.4.3, minor) |
+
+#### Phase 4b result (2026-12-06, isolated copy only)
+
+- **Code:** `inc/booking-form.php` (token, honeypot, rate limit, cleanup, link check, fail closed), `inc/i18n.php`
+  (texts), `style.css` (honeypot off-screen); forms `content/forms/*.json` (spam message fr, en); privacy page (fr, en).
+- **Key plumbing:** `FORM_HMAC_KEY` in `.env.local` (format checked by `mas_load_env`, refused as a WP-CLI argument by
+  `mas_wp`); `scripts/init-env.sh --add-missing` adds it to an existing `.env.local` without printing it;
+  `scripts/install.sh` and the new `scripts/set-form-key.sh` write `MAS_FORM_HMAC_KEY` into `wp-config.php` through
+  `scripts/wp/set-form-key.php`, which reads the key from standard input (WP-CLI's `--prompt` does not work for the
+  positional arguments of `wp config set`).
+- **Test changes after the red run** (`code-reviewer` checked each one: none weakens a check):
+  1. `env.test.sh`: the "all placeholders filled" case also fills `FORM_HMAC_KEY` (the format check now runs first;
+     `change-me` stays refused in its own case); the umask leftover check leaves out `.env.local.example`.
+  2. `install-isolated.test.sh`: the static checks expect the standard-input helper instead of `--prompt`.
+  3. `content-isolated.test.sh`: `restore_key` uses the same helper.
+  4. `content-isolated.test.sh`: the setup check of `MAS_FORM_RATE_LIMIT` had quoting that could never pass; fixed.
+  5. `content-isolated.test.sh`: the token-format check ended in `\\` instead of `\`, so its condition never ran (it
+     passed for nothing); fixed, the check is real now.
+  6. `content-isolated.test.sh`: `fpm_settle` (3 s) after every change to the copy's `wp-config.php`: PHP-FPM's
+     opcache looks at a changed file again only after 2 s, so the next request could still see the old key.
+- Screenshots: `~/Desktop/screens-4/4b/` (20 files, 375 and 1440 px); the honeypot is not visible.
+- Agents: `tdd-guide` (tests, red run); `code-reviewer`: no critical, high or medium, low R106, R107 (and R100, R103
+  also found by the security review); `security-reviewer`: no critical or high, medium R100, low R101–R105.
+
+**Phase 4b review: minor findings** (open for the owner):
+
+| # | File | Finding |
+|---|---|---|
+| R100 | `inc/booking-form.php` | Medium. The time token can be used again and again for 2 hours and from any address (bound to the form, not single-use): the 3-second check only stops naive bots; the per-address limit is the real control. Fix: single-use token (a 2-hour transient of the token's HMAC, no personal data) |
+| R101 | `inc/booking-form.php` | The rate counter is read, then written, without a lock: parallel requests can pass the limit by a few |
+| R102 | `inc/booking-form.php` | An IPv6 client can change its address inside its /64 and get a new counter each time (fix: hash the /64 prefix) |
+| R103 | `inc/booking-form.php`, privacy page | An expired fingerprint is unused at once, but its row stays in `wp_options` until the next valid booking request or WP-cron run (which needs a visit); the policy says "deleted automatically" (true, but not at the hour) |
+| R104 | `inc/booking-form.php` | The link check is a heuristic: bare domains (`example.com/x`) and disguised links (`hxxp`, `example[.]com`) pass |
+| R105 | `scripts/wp/set-form-key.php` | `wp-config.php` is rewritten in place, not atomically: a crash or a full disk could leave it cut (fix: backup copy with mode 600, or temp file and `mv`) |
+| R106 | `inc/booking-form.php`, README | The cleanup runs on every *valid* booking request (inside `wpcf7_spam`), while the comment and README say "every booking request" |
+| R107 | `tests/install-isolated.test.sh` | The static check `no_key_on_cmdline` looks only at lines with `config set`, so it passes trivially for the helper call (the `ps` sampler is the real proof) |
+
+Notes from the reviews, not findings: the honeypot is read through `get_posted_data()` (fails closed if a CF7 update
+changes that; the tests would show it); a page cache would serve old tokens (keep the form pages out of any cache);
+behind a reverse proxy all visitors would share one limit (`REMOTE_ADDR`); `mas_load_env` exports the key to child
+processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 
 ### Phase 5 — SEO
 

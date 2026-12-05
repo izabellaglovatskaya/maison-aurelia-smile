@@ -274,6 +274,27 @@ P4 = {
                kept=(r"e-?mail", r"\bkept\b", r"clinic"), periods=(r"periods?", r"lawyer"),
                gone=r"no active form|added later|preferred time"),
 }
+# Phase 4b: what the privacy policy says about the IP address (rate limit, 5 requests per hour). Each tuple is a list of
+# patterns that must all match in ONE sentence of the page's main text.
+#   ip_hash    the IP address is kept only as a keyed hash (HMAC / empreinte / hachage with a secret key), at most one hour,
+#              together with the number of requests, for protection against abuse
+#   ip_not_raw the IP address itself is not stored
+P4B = {
+    "fr": dict(ip_hash=(r"adresse IP|\bIP\b", r"empreinte|hachage|hach[\u00e9e]|HMAC", r"cl[\u00e9e] secr[\u00e8e]te",
+                        r"(?:une|1) heure|60 minutes", r"au plus|au maximum|maximum|maximale|pas plus|jusqu|ne d[\u00e9e]passe",
+                        r"nombre|compteur|compt", r"abus|prot[\u00e9e]ger|protection"),
+               ip_not_raw=(r"adresse IP|\bIP\b", r"\bpas\b|\bjamais\b|\baucun", r"enregistr|conserv|stock",
+                           r"elle-m[\u00ea]me|elle m[\u00ea]me|en clair|brute?\b|telle quelle|comme telle")),
+    "en": dict(ip_hash=(r"IP address|\bIP\b", r"hash|HMAC|fingerprint", r"secret key", r"(?:one|1) hour|60 minutes",
+                        r"at most|maximum|up to|no longer than|no more than|not (?:more|longer)",
+                        r"count|number of|counter", r"abuse|protect"),
+               ip_not_raw=(r"IP address|\bIP\b", r"\bnot\b|\bnever\b|\bnor\b", r"stored|saved|kept|recorded",
+                           r"itself|raw|plain|as such|in clear")),
+}
+# The honeypot and the signed time token of the booking form (Phase 4b).
+HP_NAME = "mas-website"
+TS_NAME = "_mas_ts"
+TS_VALUE = r"^[0-9]{10}\.[a-f0-9]{64}$"
 # The booking form on the contact page (Phase 4a): the fixed field names, the hint without health words, the consent.
 FORM_FIELDS = ["your-name", "your-email", "your-phone", "contact-language", "service", "your-message", "consent"]
 FORM_SERVICES = {
@@ -585,7 +606,9 @@ def check_page(origin, site_name, media, lang, s):
         report("%s the form posts to this site (its action is a relative address or starts with %s)" % (tag, origin),
                len(forms) == 1 and (fm.attrs.get("action", "").startswith(("/", "#", origin))))
         report("%s the old sentence that a form will be added soon is gone" % tag, re.search(fs["old"], btext, re.I) is None)
-        fields = [n for n in fm.walk() if n.tag in ("input", "select", "textarea") and n.attrs.get("type") not in ("hidden", "submit", "button")]
+        # The honeypot (Phase 4b, by name) and hidden inputs (CF7's own and _mas_ts) are not fields of the visitor.
+        fields = [n for n in fm.walk() if n.tag in ("input", "select", "textarea") and n.attrs.get("type") not in ("hidden", "submit", "button")
+                  and n.attrs.get("name") != HP_NAME]
         names = []
         for n in fields:
             if n.attrs.get("name") not in names:
@@ -597,6 +620,22 @@ def check_page(origin, site_name, media, lang, s):
             return [n for n in fields if n.attrs.get("name") == name]
         kinds = {"your-name": ("input", "text"), "your-email": ("input", "email"), "your-phone": ("input", "tel"),
                  "your-message": ("textarea", None), "service": ("select", None), "consent": ("input", "checkbox")}
+        # Phase 4b: the honeypot and the signed time token.
+        wraps = [n for n in fm.walk() if "mas-hp" in n.classes()]
+        hp_inputs = [n for n in fm.walk() if n.tag == "input" and n.attrs.get("name") == HP_NAME]
+        w0 = wraps[0] if len(wraps) == 1 else None
+        inner = [n for n in (w0.walk() if w0 else []) if n.tag == "input" and n.attrs.get("name") == HP_NAME]
+        labs = [n for n in (w0.walk() if w0 else []) if n.tag == "label" and visible_text(n).strip()]
+        i0 = inner[0] if len(inner) == 1 else Node("#none", [], None)
+        report("%s the form has exactly one honeypot wrapper .mas-hp (aria-hidden=\"true\") holding one text input %s (tabindex -1, autocomplete off, empty value) and a label (wrappers %d, inputs %d)"
+               % (tag, HP_NAME, len(wraps), len(hp_inputs)),
+               len(forms) == 1 and w0 is not None and w0.attrs.get("aria-hidden") == "true" and len(inner) == 1 and len(hp_inputs) == 1
+               and i0.attrs.get("type") == "text" and i0.attrs.get("tabindex") == "-1" and i0.attrs.get("autocomplete") == "off"
+               and i0.attrs.get("value", "") == "" and bool(labs))
+        ts_inputs = [n for n in fm.walk() if n.tag == "input" and n.attrs.get("name") == TS_NAME]
+        report("%s the form has exactly one hidden %s input whose value is TIMESTAMP.SIGNATURE (10 digits, a dot, 64 lowercase hex characters; found %d)" % (tag, TS_NAME, len(ts_inputs)),
+               len(forms) == 1 and len(ts_inputs) == 1 and ts_inputs[0].attrs.get("type") == "hidden"
+               and re.match(TS_VALUE, ts_inputs[0].attrs.get("value", "")) is not None)
         report("%s the field types are: text, email, tel, textarea, select, checkbox, and radio buttons for the language" % tag,
                all(len(of(k)) == 1 and of(k)[0].tag == t and (ty is None or of(k)[0].attrs.get("type") == ty) for k, (t, ty) in kinds.items())
                and len(of("contact-language")) == 2 and all(n.attrs.get("type") == "radio" for n in of("contact-language")))
@@ -763,6 +802,10 @@ def check_page(origin, site_name, media, lang, s):
                has_sentence(data, *p4["health"]))
         report("%s the page no longer says there is no active form, or promises a preferred time (R87)" % tag,
                re.search(p4["gone"], n_text, re.I) is None)
+        p4b = P4B[lang]
+        report("%s says the IP address is kept only as a keyed hash (HMAC with a secret key), at most one hour, with the number of requests, for protection against abuse (Phase 4b)" % tag,
+               has_sentence(mtext, *p4b["ip_hash"]))
+        report("%s says the IP address itself is not stored (Phase 4b)" % tag, has_sentence(mtext, *p4b["ip_not_raw"]))
         report("%s says there is no analytics" % tag, re.search(t3["no_analytics"], n_text, re.I) is not None)
         report("%s has no image and no form" % tag, not imgs and not any(n.tag in ("form", "input", "textarea") for n in mwalk))
 

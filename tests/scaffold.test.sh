@@ -212,6 +212,25 @@ printf 'short\n| a table row %0200d |\n```\n%0200d\n```\n  ```ini\n%0200d\n  ```
 check "the README line check flags a prose line of 121 characters and skips table rows and fenced code" \
   '[ "$(readme_long_prose "$FX/readme-long.md" | wc -l | tr -d " ")" = 1 ] && readme_long_prose "$FX/readme-long.md" | grep -q "^9:"'
 
+echo "Form key (Phase 4b)"
+check ".env.local.example has the line FORM_HMAC_KEY=change-me, once" \
+  '[ "$(grep -c "^FORM_HMAC_KEY=" "$ROOT/.env.local.example")" = 1 ] && grep -qx "FORM_HMAC_KEY=change-me" "$ROOT/.env.local.example"'
+# hex64_literals FILE...: files that hold a literal of 64 lowercase hex characters (the format of the key).
+hex64_literals() { grep -lE '(^|[^a-f0-9])[a-f0-9]{64}([^a-f0-9]|$)' "$@" 2>/dev/null; }
+printf 'KEY=%s\n' "$(printf 'cd%.0s' $(seq 1 32))" > "$FX/hex64.txt"
+printf 'KEY=%s\n' "$(printf 'cd%.0s' $(seq 1 31))" > "$FX/hex63.txt"
+printf 'KEY=%s\n' "$(printf 'cd%.0s' $(seq 1 32))e" > "$FX/hex65.txt"
+check "the 64-hex scan flags a literal of 64 hex characters and ignores 63 and 65" \
+  '[ "$(hex64_literals "$FX/hex64.txt" "$FX/hex63.txt" "$FX/hex65.txt")" = "$FX/hex64.txt" ]'
+# Every file git tracks or would add (not the ignored ones: .env.local, public/, .cache/). Obviously fake fixtures built
+# from a repeated pattern ("ab" * 32) are produced at run time and so never sit in a file as a literal.
+check "no 64-hex literal (a form key) is committed anywhere in the repository" \
+  '[ -z "$(git -C "$ROOT" ls-files -co --exclude-standard -z | (cd "$ROOT" && xargs -0 grep -lE "(^|[^a-f0-9])[a-f0-9]{64}([^a-f0-9]|$)" 2>/dev/null))" ]'
+check "tests build fake keys from a repeated pattern, never from a literal" \
+  '! grep -rEl "(^|[^a-f0-9])[a-f0-9]{64}([^a-f0-9]|$)" "$ROOT/tests" 2>/dev/null | grep -q .'
+check "no script prints FORM_HMAC_KEY (no echo, printf to stdout or mas_info of its value)" \
+  '! grep -hvE "^[[:space:]]*#" "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/common.sh | grep -E "(echo|mas_info|mas_die)[^|>]*[$][{]?(FORM_HMAC_KEY|KEY_VALUE)" | grep -q .'
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

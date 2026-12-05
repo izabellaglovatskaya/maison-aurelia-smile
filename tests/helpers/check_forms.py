@@ -9,7 +9,10 @@ Covers (all from the files of the repository, no site needed):
     French typography, the mail (recipient, sender, Reply-To, subject, body, plain text) and the messages;
   - content/pages/contact.{fr,en}.json: [mas_booking_form] inside the booking block, the old sentence gone;
   - content/pages/privacy.{fr,en}.json: the wording about the form (R87), with the patterns of check_pages.P4;
-  - README.md: the sentence that a real client needs a real SMTP service instead of Mailpit (Phase 7).
+  - README.md: the sentence that a real client needs a real SMTP service instead of Mailpit (Phase 7), and (Phase 4b) the
+    spam protection, the form key and set-form-key.sh;
+  - Phase 4b: the "spam" message of each form, the privacy wording about the IP address, the theme code (the honeypot
+    style, the checks the server runs, no client address from a header, the link message in both languages).
 """
 import json
 import os
@@ -40,6 +43,11 @@ LAST_LINE = {"fr": r"envoy[ée].*d[ée]mo", "en": r"sent .*demo"}
 OTHER_LANG = {"fr": r"\b(?:the|your|please|field|sent|and)\b", "en": r"\b(?:veuillez|champ|votre|vous|merci|envoyé)\b"}
 OWN_LANG = {"fr": r"champ|erreur|vérif|corrig", "en": r"field|error|check|correct"}
 README_SENTENCE = r"real[^.]{0,80}SMTP|SMTP[^.]{0,120}real"
+# Phase 4b: the "spam" message of each form (the server answers it for the honeypot, the time token and the rate limit).
+SPAM_MESSAGE = {"fr": "L\u2019envoi n\u2019a pas pu \u00eatre accept\u00e9. Veuillez recharger la page et r\u00e9essayer plus tard, ou appeler la clinique.",
+                "en": "Your request could not be accepted. Please reload the page and try again later, or call the clinic."}
+LINK_MESSAGE = {"fr": "Merci de ne pas mettre de lien dans le message.", "en": "Please do not put links in the message."}
+THEME = ("wp-content", "themes", "maison-aurelia-child")
 
 
 def report(name, ok):
@@ -222,6 +230,7 @@ def field_checks(root, lang):
     allm = " ".join(str(v) for v in msgs.values())
     report("%s the messages are in the page language (no %s words)" % (tag, "English" if lang == "fr" else "French"),
            bool(allm) and re.search(OTHER_LANG[lang], allm, re.I) is None and re.search(OWN_LANG[lang], str(msgs.get("validation_error", "")), re.I) is not None)
+    report("%s the \"spam\" message is exactly %r" % (tag, SPAM_MESSAGE[lang]), msgs.get("spam") == SPAM_MESSAGE[lang])
 
 
 def contact_checks(root):
@@ -272,6 +281,10 @@ def privacy_checks(root):
         report("%s: the lawyer notice, no cookie, no analytics and the law names stay" % name,
                all(re.search(r, whole, re.I) for r in cp.P3[lang]["notice"]) and re.search(cp.P3[lang]["no_cookie"], n, re.I) is not None
                and re.search(cp.P3[lang]["no_analytics"], n, re.I) is not None and all(re.search(r, whole) for r in cp.P3[lang]["law"]))
+        p4b = cp.P4B[lang]
+        report("%s: one sentence says the IP address is kept only as a keyed hash (HMAC, secret key), at most one hour, with the number of requests, against abuse" % name,
+               cp.has_sentence(whole, *p4b["ip_hash"]))
+        report("%s: one sentence says the IP address itself is not stored" % name, cp.has_sentence(whole, *p4b["ip_not_raw"]))
     # The patterns take the wording they are meant for and refuse looser texts.
     fr = cp.P4["fr"]
     good = "Si vous écrivez des informations sur votre santé dans le message, elles figurent seulement dans cet e-mail et ne sont pas enregistrées dans la base de données."
@@ -285,6 +298,85 @@ def privacy_checks(root):
            re.search(fr["gone"], "Ce site n’a aucun formulaire actif.", re.I) is not None
            and re.search(en["gone"], "For now this demo site has no active form.", re.I) is not None
            and re.search(fr["gone"], "Le formulaire envoie un e-mail.", re.I) is None)
+
+
+def p4b_selftests():
+    fr, en = cp.P4B["fr"], cp.P4B["en"]
+    good_fr = ("Pour limiter les abus, l\u2019adresse IP n\u2019est gard\u00e9e que sous la forme d\u2019une empreinte (HMAC avec une cl\u00e9 secr\u00e8te), "
+               "avec le nombre de demandes, pendant une heure au plus.")
+    good_en = ("To protect against abuse, the IP address is kept only as a keyed hash (HMAC with a secret key), with the number of requests, "
+               "for at most one hour.")
+    report("privacy self-test (4b): the IP wording patterns take the real sentences (fr and en)",
+           cp.has_sentence(good_fr, *fr["ip_hash"]) and cp.has_sentence(good_en, *en["ip_hash"]))
+    report("privacy self-test (4b): they refuse a sentence with no key, no time limit or no counter",
+           not cp.has_sentence("L\u2019adresse IP est gard\u00e9e sous forme d\u2019empreinte pendant une heure au plus, contre les abus.", *fr["ip_hash"])
+           and not cp.has_sentence("The IP address is kept as a keyed hash (HMAC with a secret key) with the number of requests, against abuse.", *en["ip_hash"])
+           and not cp.has_sentence("The IP address is kept as a hash with a secret key for at most one hour, against abuse.", *en["ip_hash"]))
+    report("privacy self-test (4b): the 'IP itself is not stored' patterns take the real sentences and refuse 'the IP is stored'",
+           cp.has_sentence("L\u2019adresse IP elle-m\u00eame n\u2019est pas enregistr\u00e9e.", *fr["ip_not_raw"])
+           and cp.has_sentence("The IP address itself is not stored.", *en["ip_not_raw"])
+           and not cp.has_sentence("The IP address is stored for an hour.", *en["ip_not_raw"]))
+
+
+def theme_checks(root):
+    """Phase 4b: what the theme code and style must contain (static; the behaviour is tested on the running copy)."""
+    base = os.path.join(root, *THEME)
+
+    def read(*parts):
+        try:
+            return open(os.path.join(base, *parts), encoding="utf-8").read()
+        except OSError:
+            return ""
+    code = "".join(read("inc", f) for f in ("booking-form.php", "i18n.php", "shortcodes.php"))
+    bf = read("inc", "booking-form.php")
+    nocomment = re.sub(r"/\*.*?\*/|(?m:^\s*//.*$)", "", bf, flags=re.S)
+    css = read("style.css")
+    rules = re.findall(r"([^{}]*\.mas-hp\b[^{}]*)\{([^}]*)\}", css)
+    body = " ".join(b for _, b in rules)
+    report("style.css: the honeypot (.mas-hp) is hidden off-screen or clipped (position: absolute and a negative offset or clip), never with display: none or visibility: hidden",
+           bool(rules) and re.search(r"position\s*:\s*absolute", body) is not None
+           and re.search(r"(?:left|inset-inline-start|top)\s*:\s*-\d{3,}|clip(?:-path)?\s*:|width\s*:\s*1px|height\s*:\s*1px", body) is not None
+           and re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", body) is None)
+    report("booking-form.php adds the honeypot through wpcf7_form_elements and checks spam through wpcf7_spam",
+           "wpcf7_form_elements" in nocomment and "wpcf7_spam" in nocomment and "mas-website" in nocomment and "mas-hp" in nocomment)
+    report("booking-form.php signs the time token with HMAC-SHA256, compares with hash_equals, and names _mas_ts and the 3 s / 7200 s limits",
+           "hash_hmac" in nocomment and "hash_equals" in nocomment and "_mas_ts" in nocomment and "mas-form-time|" in nocomment
+           and re.search(r"\b7200\b", nocomment) is not None and re.search(r"\b3\b", nocomment) is not None)
+    report("booking-form.php: the rate limit uses MAS_FORM_RATE_LIMIT (default 5), REMOTE_ADDR, the mas_rl_ prefix and the mas_rl_cleanup hourly event",
+           "MAS_FORM_RATE_LIMIT" in nocomment and "REMOTE_ADDR" in nocomment and "mas_rl_" in nocomment and "mas_rl_cleanup" in nocomment
+           and "hourly" in nocomment and "mas-rate|" in nocomment and "MAS_FORM_HMAC_KEY" in nocomment)
+    report("booking-form.php never reads a client address from a header (no HTTP_X_FORWARDED_FOR, HTTP_CLIENT_IP, X-Real-IP, Forwarded, getallheaders)",
+           "REMOTE_ADDR" in nocomment
+           and re.search(r"X_FORWARDED|CLIENT_IP|X_REAL_IP|HTTP_FORWARDED|getallheaders|apache_request_headers|X-Forwarded|HTTP_TRUE_CLIENT", nocomment, re.I) is None)
+    report("booking-form.php never logs: no error_log, no file_put_contents, no var_dump / print_r",
+           "wpcf7_spam" in nocomment and re.search(r"\b(?:error_log|file_put_contents|var_dump|print_r)\s*\(", nocomment) is None)
+    report("the theme checks the key format before using it: a 64 hex character test and fail-closed wording",
+           re.search(r"\{64\}", bf) is not None and re.search(r"a-f0-9|a-f\\d|0-9a-f", bf) is not None)
+    for lang in LANGS:
+        report("the theme holds the link message of the %s form exactly: %r" % (lang, LINK_MESSAGE[lang]), LINK_MESSAGE[lang] in code)
+    report("the theme looks for the six link forms (http://, https://, ftp://, www., '<a ', '[url') case-insensitively",
+           all(x in bf.lower() for x in ("http://", "https://", "ftp://", "www.", "<a ", "[url")) and re.search(r"stripos|/i['\"]|mb_stripos|strtolower|mb_strtolower", bf) is not None)
+
+
+def readme_phase4b(root):
+    try:
+        text = re.sub(r"\s+", " ", open(os.path.join(root, "README.md"), encoding="utf-8").read())
+    except OSError:
+        text = ""
+    sents = re.split(r"(?<=[.!?])\s+", text)
+
+    def one(*pats):
+        return any(all(re.search(p, x, re.I) for p in pats) for x in sents)
+    report("README: a sentence describes the honeypot (a hidden field that real visitors never fill in)", one(r"honeypot", r"hidden|invisible", r"form"))
+    report("README: a sentence says a form sent less than 3 seconds after the page was shown (or more than 2 hours) is refused",
+           one(r"(?:3|three) seconds", r"refus|reject|not accept|spam", r"2 hours|two hours|7200"))
+    report("README: a sentence says at most 5 requests per hour per address, the address kept only as an HMAC with a secret key, for at most one hour",
+           one(r"\b(?:5|five)\b", r"per hour|an hour|each hour", r"HMAC", r"\bIP\b|address", r"at most (?:one|1) hour|no longer than (?:one|1) hour|up to (?:one|1) hour|(?:one|1) hour at most"))
+    report("README: a sentence says a message with a link is refused", one(r"\blinks?\b", r"message", r"refus|reject|not accept|not allowed|are not"))
+    report("README: a sentence says FORM_HMAC_KEY is in .env.local and never in git", one(r"FORM_HMAC_KEY", r"\.env\.local", r"\bgit\b", r"never|not"))
+    report("README: a sentence says init-env.sh --add-missing adds the key to an older .env.local", one(r"--add-missing", r"FORM_HMAC_KEY|key", r"\.env\.local"))
+    report("README: a sentence says set-form-key.sh puts the key into wp-config.php of an installed site", one(r"set-form-key\.sh", r"installed|existing|already", r"wp-config"))
+    report("README: a sentence names MAS_FORM_RATE_LIMIT as the way to change the limit of 5", one(r"MAS_FORM_RATE_LIMIT", r"limit"))
 
 
 def readme_checks(root):
@@ -341,6 +433,9 @@ def main(root):
     contact_checks(root)
     privacy_checks(root)
     readme_checks(root)
+    readme_phase4b(root)
+    theme_checks(root)
+    p4b_selftests()
     i18n_checks(root)
     # Self-tests of the readers.
     t = parse_tags('<label>Nom [text* your-name minlength:2 maxlength:80]</label> [radio* contact-language use_label_element "Français|fr" "English|en"] [submit "Envoyer"]')

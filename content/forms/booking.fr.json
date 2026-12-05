@@ -13,7 +13,7 @@
         "mail_sent_ok": "Merci, votre demande a été envoyée à la clinique. Ceci est un site de démonstration.",
         "mail_sent_ng": "L’envoi a échoué. Veuillez réessayer plus tard ou appeler la clinique.",
         "validation_error": "Un ou plusieurs champs contiennent une erreur. Veuillez vérifier et corriger.",
-        "spam": "L’envoi a échoué. Veuillez réessayer plus tard.",
+        "spam": "L’envoi n’a pas pu être accepté. Veuillez recharger la page et réessayer plus tard, ou appeler la clinique.",
         "accept_terms": "Veuillez accepter l’envoi de votre demande pour continuer.",
         "invalid_required": "Veuillez remplir ce champ.",
         "invalid_too_long": "Ce champ est trop long.",

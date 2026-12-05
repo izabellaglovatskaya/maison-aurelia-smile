@@ -13,7 +13,7 @@
         "mail_sent_ok": "Thank you, your request was sent to the clinic. This is a demo website.",
         "mail_sent_ng": "Sending failed. Please try again later or call the clinic.",
         "validation_error": "One or more fields have an error. Please check and correct them.",
-        "spam": "Sending failed. Please try again later.",
+        "spam": "Your request could not be accepted. Please reload the page and try again later, or call the clinic.",
         "accept_terms": "Please accept that your request is sent, to continue.",
         "invalid_required": "Please fill in this field.",
         "invalid_too_long": "This field is too long.",

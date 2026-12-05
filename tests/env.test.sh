@@ -383,6 +383,8 @@ check "MAS_ENV_KEYS is not empty" '[ -n "$LIB_KEYS" ]'
 check ".env.local.example lists exactly the keys in MAS_ENV_KEYS" '[ "$EXAMPLE_KEYS" = "$LIB_KEYS" ]'
 cp "$TMP/p/.env.local.example" "$TMP/p/.env.local"
 set_env DB_PASSWORD "$PW_DB"; set_env WP_ADMIN_PASSWORD "$PW_WP"; set_env WP_ADMIN_USER aurelia-admin
+# Phase 4b: the form key is a placeholder too (64 lowercase hex characters).
+set_env FORM_HMAC_KEY "$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 64)"
 check ".env.local.example with placeholders filled in passes the loader" 'load'
 
 echo "Mailpit UI Host header guard (fake curl)"
@@ -454,6 +456,127 @@ new_project
 (cd "$TMP/p" && bash scripts/init-env.sh) >/dev/null 2>&1
 check "each run generates a new database password" \
   '[ "$(sed -n "s/^DB_PASSWORD=//p" "$TMP/p/.env.local")" != "$GEN_DB" ]'
+
+echo "FORM_HMAC_KEY in .env.local (Phase 4b)"
+# The key is a secret: the tests keep it in 600 files and compare with grep -F -f, never as an argument.
+# Keys are random at run time; a value to hide is always written to a 600 file first.
+new_key() { LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 64; }
+KEY_OK=$(new_key)
+hide_file() { ( umask 077; printf '%s\n' "$1" > "$TMP/hide.txt" ); }
+# load_key: load the env file and say only whether FORM_HMAC_KEY is set, and whether it equals $EXPECT_KEY.
+load_key() {
+  (cd "$TMP/p" && EXPECT_KEY="$1" bash -c '. scripts/lib/common.sh && mas_load_env && { [ -z "${FORM_HMAC_KEY+x}" ] && echo KEY=unset; } || { [ "$FORM_HMAC_KEY" = "$EXPECT_KEY" ] && echo KEY=same || echo KEY=other; }') \
+    > "$TMP/loadkey.txt" 2>&1
+}
+check "FORM_HMAC_KEY is in the list of accepted keys" \
+  'grep -A3 "^MAS_ENV_KEYS=" "$ROOT/scripts/lib/common.sh" | grep -q "FORM_HMAC_KEY"'
+write_env
+check "an .env.local without FORM_HMAC_KEY still loads (the key is optional in the loader)" 'load_key "" && grep -q "KEY=unset" "$TMP/loadkey.txt"'
+write_env; echo "FORM_HMAC_KEY=$KEY_OK" >> "$TMP/p/.env.local"
+check "a valid key (64 lowercase hex characters) loads and is exported unchanged" 'load_key "$KEY_OK" && grep -q "KEY=same" "$TMP/loadkey.txt"'
+write_env; echo "FORM_HMAC_KEY=\"$KEY_OK\"" >> "$TMP/p/.env.local"
+check "a valid key in quotes loads too (like the other values)" 'load_key "$KEY_OK" && grep -q "KEY=same" "$TMP/loadkey.txt"'
+write_env
+check "a key exported by the caller is ignored when the file has none" \
+  '(cd "$TMP/p" && FORM_HMAC_KEY="$KEY_OK" EXPECT_KEY=x bash -c ". scripts/lib/common.sh && mas_load_env && [ -z \"\${FORM_HMAC_KEY+x}\" ] && echo KEY=unset") 2>&1 | grep -q "KEY=unset"'
+write_env; echo "FORM_HMAC_KEY=$KEY_OK" >> "$TMP/p/.env.local"; echo "FORM_HMAC_KEY=$KEY_OK" >> "$TMP/p/.env.local"
+check "a duplicate FORM_HMAC_KEY is refused and named" '! load && grep -q "FORM_HMAC_KEY" "$TMP/load.txt"'
+
+# Invalid values: each is refused, the error names the key and the format, and never shows the value.
+SHORT=$(printf '%s' "$KEY_OK" | cut -c1-63)
+LONG="${KEY_OK}a"
+UPPER=$(printf '%s' "$KEY_OK" | tr 'a-f' 'A-F')
+NONHEX="g$(printf '%s' "$KEY_OK" | cut -c2-64)"
+SPACED="$(printf '%s' "$KEY_OK" | cut -c1-32) $(printf '%s' "$KEY_OK" | cut -c34-64)"
+for v in "$SHORT" "$LONG" "$NONHEX" "$SPACED" "change-me" "" "0x$(printf '%s' "$KEY_OK" | cut -c3-64)"; do
+  label=$(printf '%s' "$v" | cut -c1-6)
+  write_env; echo "FORM_HMAC_KEY=$v" >> "$TMP/p/.env.local"
+  hide_file "$v"
+  check "FORM_HMAC_KEY of ${#v} characters (starts \"$label\") is refused" '! load'
+  check "...the error names FORM_HMAC_KEY and the format (64, hex)" \
+    'grep -q "FORM_HMAC_KEY" "$TMP/load.txt" && grep -q "64" "$TMP/load.txt" && grep -qi "hex" "$TMP/load.txt"'
+  [ -n "$v" ] && check "...the error does not show the value" '! grep -qF -f "$TMP/hide.txt" "$TMP/load.txt"'
+done
+write_env; echo "FORM_HMAC_KEY=$UPPER" >> "$TMP/p/.env.local"; hide_file "$UPPER"
+check "uppercase hex is refused (lowercase only)" '! load && grep -q "FORM_HMAC_KEY" "$TMP/load.txt"'
+check "...and the uppercase value is not shown" '! grep -qF -f "$TMP/hide.txt" "$TMP/load.txt"'
+write_env; echo "FORM_HMAC_KEY=$KEY_OK" >> "$TMP/p/.env.local"; hide_file "$KEY_OK"
+check "a valid key is not printed by the loader either" 'load && ! grep -qF -f "$TMP/hide.txt" "$TMP/load.txt"'
+rm -f "$TMP/hide.txt"
+
+echo "init-env.sh creates a form key"
+new_project
+(cd "$TMP/p" && bash scripts/init-env.sh) > "$TMP/init-key.txt" 2>&1
+check ".env.local.example has FORM_HMAC_KEY=change-me" 'grep -qx "FORM_HMAC_KEY=change-me" "$ROOT/.env.local.example"'
+check ".env.local.example has a comment line above the key (what it is, never in git)" \
+  'grep -B3 "^FORM_HMAC_KEY=" "$ROOT/.env.local.example" | grep -q "^#"'
+check "a new .env.local has exactly one FORM_HMAC_KEY of 64 lowercase hex characters" \
+  '[ "$(grep -c "^FORM_HMAC_KEY=" "$TMP/p/.env.local")" = 1 ] && grep -qE "^FORM_HMAC_KEY=[a-f0-9]{64}$" "$TMP/p/.env.local"'
+( umask 077; sed -n 's/^FORM_HMAC_KEY=//p' "$TMP/p/.env.local" > "$TMP/hide.txt" )
+check "init-env.sh does not print the key" '! grep -qF -f "$TMP/hide.txt" "$TMP/init-key.txt"'
+check "the generated file with the key passes the loader and the key loads" \
+  'load_key "$(cat "$TMP/hide.txt")" && grep -q "KEY=same" "$TMP/loadkey.txt"'
+new_project
+(cd "$TMP/p" && bash scripts/init-env.sh) >/dev/null 2>&1
+check "each run generates a new key" '! grep -qxF -f "$TMP/hide.txt" <(sed -n "s/^FORM_HMAC_KEY=//p" "$TMP/p/.env.local")'
+check "an unknown option of init-env.sh is refused and creates no file" \
+  'new_project; ! (cd "$TMP/p" && bash scripts/init-env.sh --bogus) >/dev/null 2>&1 && [ ! -e "$TMP/p/.env.local" ]'
+
+echo "init-env.sh --add-missing (older .env.local without the key)"
+add_missing() { (cd "$TMP/p" && bash scripts/init-env.sh --add-missing) > "$TMP/add.txt" 2>&1; }
+new_project
+check "--add-missing refuses when .env.local does not exist" '! add_missing && [ ! -e "$TMP/p/.env.local" ]'
+check "...and says so" 'grep -q "\.env\.local" "$TMP/add.txt"'
+new_project; write_env
+chmod 600 "$TMP/p/.env.local"
+cp -p "$TMP/p/.env.local" "$TMP/env.old"
+check "(setup) the old file has no FORM_HMAC_KEY" '! grep -q "FORM_HMAC_KEY" "$TMP/p/.env.local"'
+check "--add-missing succeeds on the old file" 'add_missing'
+check "the output names FORM_HMAC_KEY as added" 'grep -q "FORM_HMAC_KEY" "$TMP/add.txt"'
+check "the file now has exactly one FORM_HMAC_KEY of 64 lowercase hex characters" \
+  '[ "$(grep -c "^FORM_HMAC_KEY=" "$TMP/p/.env.local")" = 1 ] && grep -qE "^FORM_HMAC_KEY=[a-f0-9]{64}$" "$TMP/p/.env.local"'
+check "every other line is byte-identical and in the same order" \
+  'grep -v "^FORM_HMAC_KEY=" "$TMP/p/.env.local" > "$TMP/env.rest" && cmp -s "$TMP/env.rest" "$TMP/env.old"'
+check "the old lines are still the first lines of the file (the key is appended)" \
+  'head -c "$(wc -c < "$TMP/env.old" | tr -d " ")" "$TMP/p/.env.local" | cmp -s - "$TMP/env.old"'
+check "the file keeps mode 600" '[ "$(stat -f %Lp "$TMP/p/.env.local")" = 600 ]'
+( umask 077; sed -n 's/^FORM_HMAC_KEY=//p' "$TMP/p/.env.local" > "$TMP/hide.txt" )
+check "the output shows no key value and no password" \
+  '! grep -qF -f "$TMP/hide.txt" "$TMP/add.txt" && ! grep -qE "$PW_DB|$PW_WP" "$TMP/add.txt"'
+check "the result passes the loader and the key loads" 'load_key "$(cat "$TMP/hide.txt")" && grep -q "KEY=same" "$TMP/loadkey.txt"'
+cp -p "$TMP/p/.env.local" "$TMP/env.once"
+check "a second run succeeds" 'add_missing'
+check "...adds nothing: the file is byte-identical, mode 600, the key is the same" \
+  'cmp -s "$TMP/p/.env.local" "$TMP/env.once" && [ "$(stat -f %Lp "$TMP/p/.env.local")" = 600 ] && [ "$(grep -c "^FORM_HMAC_KEY=" "$TMP/p/.env.local")" = 1 ]'
+check "...and does not name the key as added again" '! grep -q "FORM_HMAC_KEY" "$TMP/add.txt" || grep -qiE "nothing|already|no missing" "$TMP/add.txt"'
+check "...no key value in its output" '! grep -qF -f "$TMP/hide.txt" "$TMP/add.txt"'
+# An existing key line is never touched, even a placeholder (the loader then reports it).
+new_project; write_env; echo "FORM_HMAC_KEY=$KEY_OK" >> "$TMP/p/.env.local"; chmod 600 "$TMP/p/.env.local"
+cp -p "$TMP/p/.env.local" "$TMP/env.old"
+check "--add-missing keeps an existing valid key: file unchanged" 'add_missing && cmp -s "$TMP/p/.env.local" "$TMP/env.old"'
+new_project; write_env; echo "FORM_HMAC_KEY=change-me" >> "$TMP/p/.env.local"; chmod 600 "$TMP/p/.env.local"
+cp -p "$TMP/p/.env.local" "$TMP/env.old"
+add_missing
+check "--add-missing never rewrites an existing key line (not even a placeholder): no second line" \
+  '[ "$(grep -c "^FORM_HMAC_KEY=" "$TMP/p/.env.local")" = 1 ] && cmp -s "$TMP/p/.env.local" "$TMP/env.old"'
+# An old file whose last line has no line feed: the key must still get a line of its own.
+new_project; write_env; chmod 600 "$TMP/p/.env.local"
+printf '%s' "$(cat "$TMP/p/.env.local")" > "$TMP/env.nonl" && cp "$TMP/env.nonl" "$TMP/p/.env.local" && chmod 600 "$TMP/p/.env.local"
+check "(setup) the old file does not end with a line feed" '[ "$(tail -c1 "$TMP/p/.env.local" | wc -l | tr -d " ")" = 0 ]'
+check "--add-missing works without a final line feed: BOOKING_TO_EMAIL stays intact and the key is on its own line" \
+  'add_missing && grep -qx "BOOKING_TO_EMAIL=reception@example.com" "$TMP/p/.env.local" && grep -qE "^FORM_HMAC_KEY=[a-f0-9]{64}$" "$TMP/p/.env.local"'
+check "...and the file loads" 'load'
+# Mode: an existing 600 stays 600 even when the umask is permissive.
+new_project; write_env; chmod 600 "$TMP/p/.env.local"
+check "with umask 022 the file stays 600 and no temporary file is left behind" \
+  '(umask 022; cd "$TMP/p" && bash scripts/init-env.sh --add-missing) >/dev/null 2>&1 && [ "$(stat -f %Lp "$TMP/p/.env.local")" = 600 ] && [ "$(ls -A "$TMP/p" | grep "^\.env\.local\." | grep -vcx "\.env\.local\.example")" = 0 ]'
+# A file that the loader rejects for another reason is not repaired or hidden: --add-missing only adds.
+new_project; write_env; echo "UNKNOWN_KEY=x" >> "$TMP/p/.env.local"; chmod 600 "$TMP/p/.env.local"
+cp -p "$TMP/p/.env.local" "$TMP/env.old"
+add_missing
+check "--add-missing adds the key and does not touch the unknown line (the loader still reports it later)" \
+  'grep -qE "^FORM_HMAC_KEY=[a-f0-9]{64}$" "$TMP/p/.env.local" && grep -v "^FORM_HMAC_KEY=" "$TMP/p/.env.local" | cmp -s - "$TMP/env.old"'
+rm -f "$TMP/hide.txt"
 
 echo "Rebuild confirmation (fake mariadb, no real database)"
 # rebuild ANSWER: run rebuild.sh with ANSWER on stdin and the fake mariadb first on PATH.

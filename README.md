@@ -69,7 +69,7 @@ Everything listens on `127.0.0.1` only.
 
 | Command | What it does |
 |---|---|
-| `bash scripts/init-env.sh` | Once: creates `.env.local` (mode 600) from the template with new random passwords. Never overwrites an existing file and never prints a password |
+| `bash scripts/init-env.sh` | Once: creates `.env.local` (mode 600) from the template with new random passwords and a new form key. Never overwrites an existing file and never prints a password or key. `--add-missing` adds a key an older file lacks |
 | `bash scripts/start.sh` | Creates the database `maison_aurelia` and its user if missing, then starts PHP-FPM (`127.0.0.1:9090`) and Caddy (`127.0.0.1:8090`). Safe to run again |
 | `bash scripts/stop.sh` | Stops this project's Caddy and PHP-FPM. MariaDB and Mailpit keep running |
 | `bash scripts/install.sh` | Once, after `start.sh`: installs WordPress (pinned versions in `config/versions.sh`, French) into the database, with Hello Elementor, the child theme, Elementor, Contact Form 7, Polylang (fr / en) and Rank Math; removes the default content; switches off tracking, Google Fonts and the set-up wizards. Refuses, and changes nothing, if WordPress is already installed. Passwords reach WP-CLI on standard input only. Downloads are cached in `.cache/` (git-ignored) |
@@ -139,6 +139,21 @@ The Contact page has a booking form (Contact Form 7). Its two forms are kept in 
   it holds no data from a request (tested).
 - Locally every mail goes to Mailpit (<http://127.0.0.1:8025/>), which keeps it on this computer. For a real client
   site, mail must go through a real SMTP service instead of Mailpit, with a real sender domain (Phase 7).
+- **Spam protection (Phase 4b, no CAPTCHA, no cookie).** A request that fails one of these checks gets Contact Form
+  7's "spam" answer and sends no mail:
+  - The form has a honeypot: a hidden field that real visitors never see or fill in.
+  - A form sent less than 3 seconds after the page was shown, or more than 2 hours after, is refused (the page
+    carries a signed time; nothing is stored for it).
+  - At most 5 requests per hour are accepted from one IP address; the address is kept only as an HMAC with a secret
+    key, with a counter, for at most one hour. Expired entries are deleted by the next request and by an hourly
+    WordPress cron job (WP-cron runs when the site is visited).
+  - The limit of 5 can be changed with the constant MAS_FORM_RATE_LIMIT in `wp-config.php` (the tests use it).
+  - A message with a link (`http://`, `https://`, `ftp://`, `www`, HTML or BBCode links) is refused with a message.
+- **The form's secret key:** the key FORM_HMAC_KEY lives in `.env.local` and never in git; `init-env.sh` creates it
+  and `install.sh` writes it into `wp-config.php` as `MAS_FORM_HMAC_KEY` (through standard input, never shown).
+  For an older `.env.local`, `bash scripts/init-env.sh --add-missing` adds the key (FORM_HMAC_KEY) and changes no
+  other line. On an already installed site, `bash scripts/set-form-key.sh` then puts the key into `wp-config.php`.
+  Without a valid key the form refuses every request.
 - **Edit the forms in the repository, not in the Contact Form 7 screen.** Change `content/forms/*.json` and run
   `scripts/content.sh import --force`: the import puts back what the files say, so a change made in the WordPress
   admin is overwritten by the next `import --force` (`export` does not write the forms back).

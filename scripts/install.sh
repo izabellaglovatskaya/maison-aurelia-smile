@@ -12,6 +12,7 @@
 #   - removes WordPress's default content;
 #   - switches off tracking, Google Fonts and the set-up wizards;
 #   - sets the Elementor kit (palette, fonts) and switches off four Elementor experiments (Phase 3a).
+# The booking form's secret key FORM_HMAC_KEY becomes the constant MAS_FORM_HMAC_KEY (stdin, scripts/wp/set-form-key.php).
 # Pinned versions: config/versions.sh. Passwords reach WP-CLI on standard input (--prompt) only, and
 # WP-CLI's echo of the equivalent command (which contains the password) is thrown away.
 set -euo pipefail
@@ -22,6 +23,9 @@ for cmd in mariadb curl; do
   command -v "$cmd" >/dev/null 2>&1 || mas_die "$cmd is not installed (see README: Requirements)"
 done
 mas_load_env
+# The booking form's secret key (Phase 4b) must be there before anything changes (the loader checked its format).
+[ -n "${FORM_HMAC_KEY:-}" ] \
+  || mas_die ".env.local has no FORM_HMAC_KEY (the booking form's secret key). Nothing was changed. Add it with: bash scripts/init-env.sh --add-missing"
 
 CONFIG="$MAS_ROOT/wp-config.php"
 CHILD="$MAS_ROOT/wp-content/themes/maison-aurelia-child"
@@ -95,6 +99,9 @@ mas_info "Creating wp-config.php ..."
   # No cookie: Polylang's language cookie (pll_language) is not needed, the language is in the URL and the browser
   # language is not used. With it off, public pages set no cookie at all (README, "Cookies").
   set_const PLL_COOKIE false raw
+  # The booking form's secret key (Phase 4b): read from standard input by a PHP helper, never a command-line argument.
+  printf '%s\n' "$FORM_HMAC_KEY" \
+    | mas_wp eval-file "$MAS_ROOT/scripts/wp/set-form-key.php" "$CONFIG" --skip-wordpress > /dev/null
   set_const WP_ACCESSIBLE_HOSTS "( defined( 'WP_CLI' ) && WP_CLI ) ? 'api.wordpress.org,downloads.wordpress.org,translate.wordpress.org' : ''" raw
 )
 chmod 600 "$CONFIG"

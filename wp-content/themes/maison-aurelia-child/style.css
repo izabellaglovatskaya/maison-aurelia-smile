@@ -792,6 +792,16 @@ textarea:focus-visible {
 	resize: vertical;
 }
 
+/* The honeypot (Phase 4b): moved off-screen, never display: none (some bots skip hidden fields). */
+.mas-booking-form .mas-hp {
+	position: absolute;
+	left: -10000px;
+	top: auto;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
 /* The privacy link in the consent text is underlined, not told apart by its colour only (axe link-in-text-block). */
 .mas-booking-form a {
 	text-decoration: underline;

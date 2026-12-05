@@ -54,6 +54,8 @@ function mas_t( $key, $lang = null ) {
 				'privacy_link'        => 'Politique de confidentialité',
 				'form_invalid_choice' => 'Veuillez choisir une option de la liste.',
 				'form_invalid_text'   => 'Ce champ contient des caractères non autorisés.',
+				'form_no_links'       => 'Merci de ne pas mettre de lien dans le message.',
+				'form_hp_label'       => 'Ne pas remplir ce champ',
 			),
 			'en' => array(
 				'skip'                => 'Skip to content',
@@ -81,6 +83,8 @@ function mas_t( $key, $lang = null ) {
 				'privacy_link'        => 'Privacy policy',
 				'form_invalid_choice' => 'Please choose an option from the list.',
 				'form_invalid_text'   => 'This field contains characters that are not allowed.',
+				'form_no_links'       => 'Please do not put links in the message.',
+				'form_hp_label'       => 'Leave this field empty',
 			),
 		);
 	}

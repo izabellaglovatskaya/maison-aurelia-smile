@@ -13,7 +13,19 @@
  *     Contact Form 7's own phone rule, in the browser and on the server, has the same limit);
  *   - service: one of the four services of the form's language; contact language: fr or en;
  *   - the lengths and required fields are Contact Form 7's own rules (minlength, maxlength, the * marker).
- * Nothing is stored: Contact Form 7 only sends the mail (Flamingo is not installed).
+ * Nothing from a request is stored: Contact Form 7 only sends the mail (Flamingo is not installed).
+ *
+ * Spam protection (Phase 4b), no CAPTCHA, no cookie; a refused request gets CF7's status "spam" and no mail:
+ *   - honeypot: a hidden text field mas-website that real visitors never see or fill in;
+ *   - minimum time: a signed time token _mas_ts ("TIME.HMAC-SHA256" over "mas-form-time|FORM_ID|TIME"); a request
+ *     sent less than 3 seconds or more than 7200 seconds (2 hours) after the form was shown is refused;
+ *   - rate limit: at most MAS_FORM_RATE_LIMIT (default 5) accepted requests per hour per client address, taken only
+ *     from REMOTE_ADDR. The address is kept only as an HMAC with the secret key, in the transient mas_rl_ + 40 hex
+ *     characters, with the count and the start of a fixed one-hour window; expired entries are deleted by every
+ *     booking request and by the hourly WP-cron event mas_rl_cleanup;
+ *   - links in the message are refused with a validation message.
+ * The secret key is the constant MAS_FORM_HMAC_KEY (64 lowercase hex characters, from FORM_HMAC_KEY in .env.local).
+ * Without a valid key every booking request is refused (fail closed).
  *
  * @package maison-aurelia-child
  */
@@ -54,6 +66,57 @@ function mas_booking_form_id( $lang ) {
 		)
 	);
 	return $ids ? (int) $ids[0] : 0;
+}
+
+/** Seconds: the shortest and the longest time between showing the form and sending it; the rate-limit window. */
+const MAS_FORM_MIN_SECONDS = 3;
+const MAS_FORM_MAX_SECONDS = 7200;
+const MAS_RL_WINDOW        = 3600;
+
+/**
+ * The secret key of the booking forms, or '' when it is missing or not 64 lowercase hex characters (fail closed).
+ *
+ * @return string
+ */
+function mas_form_key() {
+	if ( ! defined( 'MAS_FORM_HMAC_KEY' ) || ! is_string( MAS_FORM_HMAC_KEY ) ) {
+		return '';
+	}
+	return preg_match( '/^[a-f0-9]{64}$/', MAS_FORM_HMAC_KEY ) ? MAS_FORM_HMAC_KEY : '';
+}
+
+/**
+ * A signed time token for FORM_ID: "TIME.SIGNATURE" ('' without a valid key).
+ *
+ * @param int $form_id The form.
+ * @return string
+ */
+function mas_form_token( $form_id ) {
+	$key = mas_form_key();
+	if ( '' === $key ) {
+		return '';
+	}
+	$time = (string) time();
+	return $time . '.' . hash_hmac( 'sha256', 'mas-form-time|' . (int) $form_id . '|' . $time, $key );
+}
+
+/**
+ * Whether TOKEN is a valid time token of FORM_ID, sent between 3 seconds and 2 hours after it was made.
+ *
+ * @param mixed $token   The posted token.
+ * @param int   $form_id The submitted form.
+ * @return bool
+ */
+function mas_form_token_ok( $token, $form_id ) {
+	$key = mas_form_key();
+	if ( '' === $key || ! is_string( $token ) || ! preg_match( '/^([0-9]{10})\.([a-f0-9]{64})$/', $token, $m ) ) {
+		return false;
+	}
+	$age = time() - (int) $m[1];
+	if ( $age < MAS_FORM_MIN_SECONDS || $age > MAS_FORM_MAX_SECONDS ) {
+		return false;
+	}
+	return hash_equals( hash_hmac( 'sha256', 'mas-form-time|' . (int) $form_id . '|' . $m[1], $key ), $m[2] );
 }
 
 /**
@@ -110,6 +173,117 @@ function mas_booking_radio_invalid( $html ) {
 	);
 }
 add_filter( 'wpcf7_form_elements', 'mas_booking_radio_invalid' );
+
+/**
+ * The honeypot and the signed time token, added to the booking forms only. The honeypot is hidden off-screen by the
+ * stylesheet (.mas-hp), hidden from assistive technology and out of the Tab order.
+ *
+ * @param string $html The form's fields.
+ * @return string
+ */
+function mas_booking_spam_fields( $html ) {
+	$form = wpcf7_get_current_contact_form();
+	$lang = mas_booking_lang( $form );
+	if ( ! $lang ) {
+		return $html;
+	}
+	$id = 'mas-website-' . $lang;
+	return $html
+		. '<div class="mas-hp" aria-hidden="true"><label for="' . esc_attr( $id ) . '">' . esc_html( mas_t( 'form_hp_label', $lang ) ) . '</label>'
+		. '<input type="text" id="' . esc_attr( $id ) . '" name="mas-website" value="" tabindex="-1" autocomplete="off"></div>'
+		. '<input type="hidden" name="_mas_ts" value="' . esc_attr( mas_form_token( $form->id() ) ) . '">';
+}
+add_filter( 'wpcf7_form_elements', 'mas_booking_spam_fields', 20 );
+
+/**
+ * The rate-limit entry of the client address: the transient name mas_rl_ + 40 hex characters of an HMAC of the
+ * address with the secret key ('' without a key or an address). The address itself is never stored.
+ *
+ * @return string
+ */
+function mas_rl_name() {
+	$key = mas_form_key();
+	$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	if ( '' === $key || '' === $ip ) {
+		return '';
+	}
+	return 'mas_rl_' . substr( hash_hmac( 'sha256', 'mas-rate|' . $ip, $key ), 0, 40 );
+}
+
+/** Deletes the expired rate-limit entries (WordPress itself only deletes expired transients once a day). */
+function mas_rl_cleanup() {
+	global $wpdb;
+	$prefix = '_transient_timeout_mas_rl_';
+	$names  = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->prepare(
+			"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST( option_value AS UNSIGNED ) < %d",
+			$wpdb->esc_like( $prefix ) . '%',
+			time()
+		)
+	);
+	foreach ( (array) $names as $name ) {
+		delete_transient( substr( $name, strlen( '_transient_timeout_' ) ) );
+	}
+}
+add_action( 'mas_rl_cleanup', 'mas_rl_cleanup' );
+
+/** The hourly cleanup event. */
+function mas_rl_schedule() {
+	if ( ! wp_next_scheduled( 'mas_rl_cleanup' ) ) {
+		wp_schedule_event( time() + MAS_RL_WINDOW, 'hourly', 'mas_rl_cleanup' );
+	}
+}
+add_action( 'init', 'mas_rl_schedule' );
+
+/**
+ * Spam checks of the booking forms (they run only after the fields were valid): the key, the honeypot, the time
+ * token, then the rate limit, which counts only requests that passed the other checks.
+ *
+ * @param bool             $spam       Whether an earlier check found spam.
+ * @param WPCF7_Submission $submission The submission.
+ * @return bool
+ */
+function mas_booking_spam( $spam, $submission ) {
+	if ( $spam || ! $submission ) {
+		return $spam;
+	}
+	$form = $submission->get_contact_form();
+	if ( ! mas_booking_lang( $form ) ) {
+		return $spam;
+	}
+	mas_rl_cleanup();
+	if ( '' === mas_form_key() ) {
+		return true;
+	}
+	$honeypot = $submission->get_posted_data( 'mas-website' );
+	if ( null === $honeypot || '' !== trim( is_array( $honeypot ) ? implode( '', $honeypot ) : (string) $honeypot ) ) {
+		return true;
+	}
+	$token = isset( $_POST['_mas_ts'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_mas_ts'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+	if ( ! mas_form_token_ok( $token, $form->id() ) ) {
+		return true;
+	}
+	$name = mas_rl_name();
+	if ( '' === $name ) {
+		return true;
+	}
+	$limit = ( defined( 'MAS_FORM_RATE_LIMIT' ) && (int) MAS_FORM_RATE_LIMIT > 0 ) ? (int) MAS_FORM_RATE_LIMIT : 5;
+	$now   = time();
+	$entry = get_transient( $name );
+	if ( ! is_array( $entry ) || ! isset( $entry['count'], $entry['start'] ) || $now >= (int) $entry['start'] + MAS_RL_WINDOW ) {
+		$entry = array(
+			'count' => 0,
+			'start' => $now,
+		);
+	}
+	if ( (int) $entry['count'] >= $limit ) {
+		return true;
+	}
+	$entry['count'] = (int) $entry['count'] + 1;
+	set_transient( $name, $entry, max( 1, (int) $entry['start'] + MAS_RL_WINDOW - $now ) );
+	return false;
+}
+add_filter( 'wpcf7_spam', 'mas_booking_spam', 20, 2 );
 
 /**
  * Contact Form 7's message for a value that is not in a list is a plugin text in the site language; the booking
@@ -187,6 +361,15 @@ function mas_booking_validate( $result, $tags ) {
 		$service = $value( 'service' );
 		if ( '' !== $service && ! in_array( $service, $allowed, true ) ) {
 			$fail( 'service', mas_t( 'form_invalid_choice', $lang ) );
+		}
+	}
+
+	// Links in the message are refused (Phase 4b).
+	$message = $value( 'your-message' );
+	foreach ( array( 'http://', 'https://', 'ftp://', 'www.', '<a ', '[url' ) as $needle ) {
+		if ( false !== stripos( $message, $needle ) ) {
+			$fail( 'your-message', mas_t( 'form_no_links', $lang ) );
+			break;
 		}
 	}
 

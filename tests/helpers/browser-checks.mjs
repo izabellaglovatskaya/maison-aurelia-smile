@@ -2,11 +2,12 @@
 // axe-core for contrast. Every request to a host other than the site is aborted and counted, so the test itself
 // never reaches the network. Prints "PASS name", "FAIL name" or "INFO text" lines; always exits 0.
 //
-//   node browser-checks.mjs public ORIGIN SHOTS_DIR
+//   node browser-checks.mjs public ORIGIN SHOTS_DIR     (env MAIL_MARK: the run marker of the real booking submissions, Phase 4b)
 //   node browser-checks.mjs editor ORIGIN USER PAGE_ID...      (the password is read from standard input)
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 
 const [mode, origin, ...rest] = process.argv.slice(2);
@@ -467,6 +468,7 @@ async function formChecks(page, context, tag, width, lang) {
       out.fields[name] = { n: els.length, visible: els.length > 0 && els.every((e) => e.getClientRects().length > 0 || e.type === 'radio' || e.type === 'checkbox') };
     }
     for (const e of f.querySelectorAll('input, select, textarea, label, button, .wpcf7-form-control-wrap')) {
+      if (e.closest('.mas-hp')) continue; // the honeypot is off-screen on purpose (checked below)
       const r = e.getBoundingClientRect();
       if (r.width > 0 && (r.left < -0.5 || r.right > vw + 0.5)) out.outside.push(`${e.tagName.toLowerCase()}[${e.getAttribute('name') || ''}]`);
     }
@@ -484,6 +486,34 @@ async function formChecks(page, context, tag, width, lang) {
     !!look && !!look.submit && look.submit.bg === 'rgb(109, 74, 168)' && look.submit.color === 'rgb(255, 255, 255)' && look.submit.pill && /Inter/.test(look.submit.font));
   check(`${tag} the form fits the screen: no horizontal overflow, no field outside the viewport (scrollWidth ${look ? look.scrollWidth : '?'} <= ${width}; outside: ${look ? look.outside.join(' ') || 'none' : '?'})`,
     !!look && look.scrollWidth <= look.innerWidth && look.outside.length === 0);
+
+  // Phase 4b: the honeypot. Exactly one wrapper .mas-hp (aria-hidden) holds a text input named mas-website (empty, tabindex -1,
+  // autocomplete off) and a label. It is hidden by moving it off-screen or giving it no area, not by display:none or
+  // visibility:hidden (a bot that skips those would not see it), it adds no horizontal scroll, and Tab never reaches it
+  // (the exact Tab order further down proves it too).
+  const hp = await page.evaluate(({ form, vw }) => {
+    const f = document.querySelector(form);
+    if (!f) return null;
+    const wraps = [...f.querySelectorAll('.mas-hp')];
+    const w = wraps[0];
+    const i = w ? w.querySelector('input[name="mas-website"]') : null;
+    const l = w ? w.querySelector('label') : null;
+    if (!w || !i) return { wraps: wraps.length, input: false };
+    const r = w.getBoundingClientRect(); const ri = i.getBoundingClientRect();
+    const cw = getComputedStyle(w); const ci = getComputedStyle(i);
+    const away = (b) => b.width * b.height === 0 || b.right <= 0 || b.bottom <= 0 || b.left >= vw || b.top >= document.documentElement.scrollHeight + 5000;
+    return {
+      wraps: wraps.length, input: true, ariaHidden: w.getAttribute('aria-hidden'), type: i.getAttribute('type'), tabindex: i.getAttribute('tabindex'),
+      autocomplete: i.getAttribute('autocomplete'), value: i.value, valueAttr: i.getAttribute('value'), label: !!l && l.textContent.trim() !== '',
+      inputsNamed: f.querySelectorAll('[name="mas-website"]').length,
+      away: away(r) && away(ri), display: cw.display + '/' + ci.display, visibility: cw.visibility + '/' + ci.visibility,
+      area: Math.round(ri.width * ri.height), left: Math.round(ri.left),
+    };
+  }, { form, vw: width });
+  check(`${tag} the form has exactly one honeypot wrapper .mas-hp, aria-hidden="true", with one text input mas-website (tabindex -1, autocomplete off, empty) and a label`,
+    !!hp && hp.wraps === 1 && hp.input && hp.inputsNamed === 1 && hp.ariaHidden === 'true' && hp.type === 'text' && hp.tabindex === '-1' && hp.autocomplete === 'off' && hp.value === '' && hp.label);
+  check(`${tag} the honeypot is not visible: off-screen or without area (left ${hp ? hp.left : '?'}, area ${hp ? hp.area : '?'}), and not hidden with display:none or visibility:hidden (${hp ? hp.display + ' ' + hp.visibility : '?'})`,
+    !!hp && hp.input && hp.away && !/none/.test(hp.display) && !/hidden|collapse/.test(hp.visibility));
 
   // axe on the form as it is first shown (colour contrast and every other WCAG A/AA rule; nothing undecided).
   const axeForm = async (label) => {
@@ -521,6 +551,7 @@ async function formChecks(page, context, tag, width, lang) {
   // The privacy link inside the consent text is a tab stop of its own; it is not a field and is left out of the order.
   const order = [...seq.map((s) => s.name)].filter((n) => n !== 'a').filter((n, i, a) => i === 0 || n !== a[i - 1]);
   check(`${tag} Tab reaches the seven fields and the submit button in this order (${order.join(' ') || 'none'})`, exists && order.join(' ') === [...FORM_FIELDS, 'submit'].join(' '));
+  check(`${tag} Tab never lands on the honeypot (no stop named mas-website among ${seq.length} stops)`, exists && seq.length > 0 && !seq.some((s) => s.name === 'mas-website'));
   for (const name of [...FORM_FIELDS, 'submit']) {
     const stops = seq.filter((s) => s.name === name);
     check(`${tag} the keyboard focus on ${name} is visible (an outline of 2 px or more${stops.length ? '' : '; the field was not reached'})`, stops.length > 0 && stops.every((s) => s.outline));
@@ -603,10 +634,62 @@ async function formChecks(page, context, tag, width, lang) {
   const a2 = await axeForm('errors');
   check(`${tag} axe on the form with its error messages: 0 violations and 0 undecided elements (${a2.v} violations, ${a2.u} undecided)`, exists && a2.v === 0 && a2.u === 0 && a2.checked >= 5);
   check(`${tag} with the error messages there is still no horizontal overflow (scrollWidth ${err ? err.scrollWidth : '?'} <= ${width})`, !!err && err.scrollWidth <= err.innerWidth);
+  if (width === 1440) await realSubmission(page, tag, lang, form, exists);
   const st = await page.evaluate(() => ({ local: Object.keys(window.localStorage), session: Object.keys(window.sessionStorage) }));
   const cookies = await context.cookies();
   check(`${tag} after the form was submitted there is still no cookie and no storage key (cookies ${cookies.length}, local ${st.local.length}, session ${st.session.length})`,
     clicked && cookies.length === 0 && st.local.length === 0 && st.session.length === 0);
+}
+
+// Phase 4b: one real submission per language (1440 px only), through the browser: every required field is filled with
+// fictional data that holds the run marker (env MAIL_MARK), the 3 seconds of the minimum time are waited, the form is sent,
+// and Contact Form 7 must answer "sent" with the form's own success message. Mailpit must then hold exactly one message
+// for that token (the shell deletes everything found by the marker afterwards). The rate limit constant is high then.
+const SERVICE_LABEL = { fr: 'Soins généraux', en: 'General care' };
+const mailCount = (token) => new Promise((resolve) => {
+  const req = http.get({ host: '127.0.0.1', port: 8025, path: `/api/v1/search?query=${encodeURIComponent(`"${token}"`)}`, headers: { Host: '127.0.0.1:8025' }, timeout: 5000 }, (res) => {
+    let body = '';
+    res.on('data', (c) => { body += c; });
+    res.on('end', () => { try { resolve(JSON.parse(body).messages_count); } catch (e) { resolve(-1); } });
+  });
+  req.on('error', () => resolve(-1));
+  req.on('timeout', () => { req.destroy(); resolve(-1); });
+});
+async function realSubmission(page, tag, lang, form, exists) {
+  const mark = process.env.MAIL_MARK || '';
+  const token = `browser-${lang}-${mark}`;
+  let expected = '';
+  try { expected = JSON.parse(fs.readFileSync(`content/forms/booking.${lang}.json`, 'utf8')).messages.mail_sent_ok; } catch (e) { expected = ''; }
+  let sent = false;
+  if (exists && /^mas-test-[a-z0-9]{16}$/.test(mark)) {
+    try {
+      await page.fill(`${form} [name="your-name"]`, `Browser Visitor ${token}`);
+      await page.fill(`${form} [name="your-email"]`, `${token}@example.com`);
+      await page.fill(`${form} [name="your-phone"]`, '+41 22 000 00 00');
+      await page.locator(`${form} input[name="contact-language"][value="${lang}"]`).check({ force: true });
+      await page.selectOption(`${form} select[name="service"]`, { label: SERVICE_LABEL[lang] });
+      await page.fill(`${form} [name="your-message"]`, `Test request ${token} sent by the browser test.`);
+      await page.locator(`${form} input[name="consent"]`).check({ force: true });
+      await page.waitForTimeout(3500); // the server refuses a form sent less than 3 seconds after it was shown
+      await page.click(`${form} [type="submit"]`, { timeout: 5000 });
+      await page.waitForSelector(`${form}[data-status="sent"], ${form}[data-status="spam"], ${form}[data-status="invalid"], ${form}[data-status="failed"]`, { timeout: 20000 });
+      sent = true;
+    } catch (e) { sent = false; }
+  }
+  const after = exists ? await page.evaluate((form) => {
+    const f = document.querySelector(form);
+    const r = f && f.querySelector('.wpcf7-response-output');
+    return f ? { status: f.getAttribute('data-status'), text: r ? r.textContent.trim() : '' } : null;
+  }, form) : null;
+  check(`${tag} real submission (${lang}): the browser form is sent after the 3 seconds and Contact Form 7 answers data-status "sent" (${after ? after.status : 'no form'}${/^mas-test-[a-z0-9]{16}$/.test(mark) ? '' : '; MAIL_MARK is not set'})`,
+    sent && !!after && after.status === 'sent');
+  check(`${tag} real submission (${lang}): the success message of the form is shown (${after ? JSON.stringify(after.text.slice(0, 40)) : 'none'})`,
+    expected !== '' && !!after && after.text === expected);
+  let n = -1;
+  for (let i = 0; i < 20 && n < 1; i += 1) { n = await mailCount(token); if (n < 1) await page.waitForTimeout(400); }
+  await page.waitForTimeout(500);
+  n = await mailCount(token);
+  check(`${tag} real submission (${lang}): Mailpit holds exactly one message for ${token} (${n})`, /^mas-test-[a-z0-9]{16}$/.test(mark) && n === 1);
 }
 
 // Phase 3b-3 (D): without the pll_language cookie nothing is stored in the browser. A fresh context visits each page
