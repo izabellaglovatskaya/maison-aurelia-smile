@@ -3,7 +3,7 @@
  * Maison Aurelia Smile: child theme of Hello Elementor.
  *
  * header.php and footer.php replace Hello Elementor's. Texts and the language switcher: inc/i18n.php.
- * Blocks for the Elementor Shortcode widget: inc/shortcodes.php.
+ * Blocks for the Elementor Shortcode widget: inc/shortcodes.php. The booking form: inc/booking-form.php.
  *
  * @package maison-aurelia-child
  */
@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/inc/i18n.php';
 require_once __DIR__ . '/inc/shortcodes.php';
+require_once __DIR__ . '/inc/booking-form.php';
 
 /**
  * A gold divider between two sections: an empty, hidden span printed before every top-level container with the CSS

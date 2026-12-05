@@ -237,6 +237,121 @@ P3 = {
                login_cookies=r"login cookies?", retention_h="How long we keep data",
                no_keep=r"keeps? no data|no data is kept"),
 }
+def sentences(text):
+    """Split text (HTML tags are dropped) into sentences at . ! ? followed by a space."""
+    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
+    return [x.strip() for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]
+
+
+def has_sentence(text, *patterns):
+    """True when ONE sentence of text matches every pattern (case-insensitive)."""
+    return any(all(re.search(p, s, re.I) for p in patterns) for s in sentences(text))
+
+
+# Phase 4a (R87, owner's decisions): what the privacy policy says now that the booking form exists. Each tuple is a list
+# of patterns that must all match in ONE sentence of the section (fields: each pattern anywhere in the section).
+#   fields     the form's fields are named: name, email, phone, language, service, message
+#   sent       a submission is sent by email to the clinic's mailbox ONLY
+#   not_stored the submission is NOT stored in the site's database
+#   health     health information written in the message goes only into that email and is not stored in the database
+#   kept       (retention) the email is kept by the clinic
+#   periods    (retention) the real periods are for a lawyer
+#   gone       wording that must be gone from the whole page (the old "no active form" text and the invented "preferred time")
+# The IP-address and rate-limit wording comes in Phase 4b, not here.
+P4 = {
+    "fr": dict(data_h="Donn\u00e9es collect\u00e9es", retention_h="Dur\u00e9e de conservation",
+               fields=(r"\bnom\b", r"e-?mail|courriel", r"t[\u00e9e]l[\u00e9e]phone", r"langue", r"soin|service", r"message"),
+               sent=(r"envoy[\u00e9e]", r"e-?mail|courriel", r"clinique", r"uniquement|seulement|exclusivement"),
+               not_stored=(r"\bpas\b|\baucun", r"enregistr|conserv|stock", r"base de donn[\u00e9e]es"),
+               health=(r"sant[\u00e9e]", r"e-?mail|courriel", r"base de donn[\u00e9e]es", r"\bpas\b|\baucun"),
+               kept=(r"e-?mail|courriel", r"conserv", r"clinique"), periods=(r"dur[\u00e9e]es?", r"juriste"),
+               gone=r"aucun formulaire actif|aucun formulaire\b|ajout[\u00e9e] plus tard|moment souhait[\u00e9e]|pas de formulaire actif"),
+    "en": dict(data_h="Data we collect", retention_h="How long we keep data",
+               fields=(r"\bname\b", r"e-?mail", r"phone", r"language", r"service", r"message"),
+               sent=(r"\bsent\b", r"e-?mail", r"clinic", r"\bonly\b"),
+               not_stored=(r"\bnot\b|\bnever\b|\bno\b", r"stored|saved|kept", r"database"),
+               health=(r"health", r"e-?mail", r"database", r"\bnot\b"),
+               kept=(r"e-?mail", r"\bkept\b", r"clinic"), periods=(r"periods?", r"lawyer"),
+               gone=r"no active form|added later|preferred time"),
+}
+# The booking form on the contact page (Phase 4a): the fixed field names, the hint without health words, the consent.
+FORM_FIELDS = ["your-name", "your-email", "your-phone", "contact-language", "service", "your-message", "consent"]
+FORM_SERVICES = {
+    "fr": ["Soins g\u00e9n\u00e9raux", "Hygi\u00e8ne", "Implants", "Dentisterie esth\u00e9tique"],
+    "en": ["General care", "Hygiene", "Implants", "Aesthetic dentistry"],
+}
+FORM_SPEC = {
+    "fr": dict(privacy="/confidentialite/", hint=r"ne pas (?:indiquer|donner|mentionner)[^.;]*sant[\u00e9e]", radio_labels=["Fran\u00e7ais", "English"],
+               old=r"formulaire de rendez-vous en ligne sera ajout"),
+    "en": dict(privacy="/en/privacy/", hint=r"do not (?:include|give|provide|share)[^.;]*health", radio_labels=["Fran\u00e7ais", "English"],
+               old=r"online appointment form will be added"),
+}
+HIDDEN_LABEL_CLASSES = {"screen-reader-text", "sr-only", "mas-sr-only", "visually-hidden", "wpcf7-screen-reader-response"}
+LABEL_SKIP = {"select", "option", "textarea", "input", "script", "style"}
+
+
+def label_own_text(label):
+    """The text of a <label> without the controls inside it (a select's options are not the label)."""
+    out = []
+
+    def go(n):
+        for part in n.parts:
+            if isinstance(part, str):
+                out.append(part)
+            elif part.tag not in LABEL_SKIP:
+                go(part)
+
+    go(label)
+    return re.sub(r"\s+", " ", "".join(out).replace("\u00a0", " ")).strip()
+
+
+def visible_label(label):
+    """True for a label with text that is not hidden from sighted users by a known class or an inline style."""
+    chain = [label] + list(ancestors(label))
+    for n in chain:
+        if set(n.classes()) & HIDDEN_LABEL_CLASSES or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", n.attrs.get("style", ""), re.I):
+            return False
+        if "hidden" in n.attrs:
+            return False
+    return bool(label_own_text(label))
+
+
+def control_labelled(ctl, root):
+    """True when the form control has a visible <label>: a wrapping label, or label[for=id]."""
+    for a in ancestors(ctl):
+        if a.tag == "label" and visible_label(a):
+            return True
+    cid = ctl.attrs.get("id")
+    return bool(cid) and any(n.tag == "label" and n.attrs.get("for") == cid and visible_label(n) for n in root.walk())
+
+
+def group_labelled(ctl, root):
+    """A radio group is named by a fieldset with a legend, or by role=radiogroup with aria-labelledby to visible text."""
+    for a in ancestors(ctl):
+        if a.tag == "fieldset":
+            lg = [n for n in a.children if n.tag == "legend"]
+            if lg and visible_label(lg[0]):
+                return True
+        if a.attrs.get("role") == "radiogroup" and a.attrs.get("aria-labelledby"):
+            ids = a.attrs["aria-labelledby"].split()
+            tgt = [n for n in root.walk() if n.attrs.get("id") in ids]
+            if tgt and all(visible_text(t) for t in tgt):
+                return True
+    return False
+
+
+def form_text_and_attrs(form):
+    """Everything a visitor reads in the form: text (NBSP kept), option texts, and placeholder/value/title/aria-label."""
+    parts = [form.text()]
+    for n in form.walk():
+        for a in ("placeholder", "title", "aria-label"):
+            if n.attrs.get(a):
+                parts.append(n.attrs[a])
+        if n.tag == "input" and n.attrs.get("type") in ("submit", "button") and n.attrs.get("value"):
+            parts.append(n.attrs["value"])
+    return "\n".join(parts)
+
+
 CARE = ["care-dental-instruments", "care-hygiene-toothbrushes", "care-implant-model", "care-aesthetic-smile"]
 DOCTORS = ["\u00c9lise Varenne", "Mathieu Delorme", "In\u00e8s Fontanel"]
 LANG_SPEC = {
@@ -459,6 +574,75 @@ def check_page(origin, site_name, media, lang, s):
         report("%s the booking block shows the fictional address Rue de l’Exemple 1, 1200 Genève (R79)" % tag,
                "Rue de l’Exemple 1" in btext and "1200 Genève" in btext)
 
+        # Phase 4a: the booking form (Contact Form 7), rendered by [mas_booking_form] inside the booking block.
+        fs = FORM_SPEC[lang]
+        all_forms = [n for n in body.walk() if n.tag == "form"]
+        forms = [n for n in all_forms if "wpcf7-form" in n.classes()]
+        report("%s the page has exactly one <form> and it is a Contact Form 7 form (%d forms)" % (tag, len(all_forms)),
+               len(all_forms) == 1 and len(forms) == 1)
+        fm = forms[0] if len(forms) == 1 else Node("#none", [], None)
+        report("%s the form is inside the booking block (id %s)" % (tag, s["booking_id"]), len(forms) == 1 and fm in list(bl.walk()))
+        report("%s the form posts to this site (its action is a relative address or starts with %s)" % (tag, origin),
+               len(forms) == 1 and (fm.attrs.get("action", "").startswith(("/", "#", origin))))
+        report("%s the old sentence that a form will be added soon is gone" % tag, re.search(fs["old"], btext, re.I) is None)
+        fields = [n for n in fm.walk() if n.tag in ("input", "select", "textarea") and n.attrs.get("type") not in ("hidden", "submit", "button")]
+        names = []
+        for n in fields:
+            if n.attrs.get("name") not in names:
+                names.append(n.attrs.get("name"))
+        report("%s the form has exactly the fields %s, in this order (found: %s)" % (tag, " ".join(FORM_FIELDS), " ".join(map(str, names))),
+               names == FORM_FIELDS)
+
+        def of(name):
+            return [n for n in fields if n.attrs.get("name") == name]
+        kinds = {"your-name": ("input", "text"), "your-email": ("input", "email"), "your-phone": ("input", "tel"),
+                 "your-message": ("textarea", None), "service": ("select", None), "consent": ("input", "checkbox")}
+        report("%s the field types are: text, email, tel, textarea, select, checkbox, and radio buttons for the language" % tag,
+               all(len(of(k)) == 1 and of(k)[0].tag == t and (ty is None or of(k)[0].attrs.get("type") == ty) for k, (t, ty) in kinds.items())
+               and len(of("contact-language")) == 2 and all(n.attrs.get("type") == "radio" for n in of("contact-language")))
+        radios = of("contact-language")
+        rlabels = []
+        for r in radios:
+            labs = [a for a in ancestors(r) if a.tag == "label"]
+            rlabels.append(label_own_text(labs[0]) if labs else "")
+        report("%s the language radio buttons are fr and en, shown as Français / English (%s)" % (tag, " ".join(r.attrs.get("value", "") for r in radios)),
+               [r.attrs.get("value") for r in radios] == ["fr", "en"] and rlabels == fs["radio_labels"])
+        opts = [(o.attrs.get("value", ""), visible_text(o).replace("\u00a0", " ")) for n in of("service") for o in n.walk() if o.tag == "option"]
+        real = [o for o in opts if o[0] != ""]
+        report("%s the service select offers exactly %s, after one empty first choice (%d options)" % (tag, " | ".join(FORM_SERVICES[lang]), len(opts)),
+               [o[0] for o in real] == FORM_SERVICES[lang] and [o[1] for o in real] == FORM_SERVICES[lang]
+               and len(opts) == 5 and opts[0][0] == "")
+        bad = [str(n.attrs.get("name")) for n in fields if n.attrs.get("name") != "contact-language" and not control_labelled(n, fm)]
+        report("%s every field has a visible label (without a label: %s)" % (tag, " ".join(bad) or "none"), bool(fields) and not bad)
+        report("%s the language radio group has a visible group label (fieldset with legend, or role=radiogroup with aria-labelledby)" % tag,
+               len(radios) == 2 and all(control_labelled(r, fm) and group_labelled(r, fm) for r in radios))
+        req = [bool(of(k)) and of(k)[0].attrs.get("aria-required") == "true" for k in ("your-name", "your-email", "service")]
+        opt = [bool(of(k)) and of(k)[0].attrs.get("aria-required") != "true" and "required" not in of(k)[0].attrs for k in ("your-phone", "your-message")]
+        report("%s the required fields (name, email, service) are marked aria-required, the optional ones (phone, message) are not" % tag,
+               len(forms) == 1 and all(req) and all(opt))
+        cons = of("consent")
+        cl = [a for c in cons for a in ancestors(c) if a.tag == "label"]
+        links = [n for n in (cl[0].walk() if cl else []) if n.tag == "a"]
+        report("%s the consent text has one link to the privacy page %s" % (tag, fs["privacy"]),
+               len(links) == 1 and rel(links[0].attrs.get("href", "")) == fs["privacy"])
+        sub = [n for n in fm.walk() if (n.tag == "input" and n.attrs.get("type") == "submit") or (n.tag == "button" and n.attrs.get("type", "submit") == "submit")]
+        report("%s the form has exactly one submit button with a text" % tag,
+               len(sub) == 1 and bool(((sub[0].attrs.get("value") if sub[0].tag == "input" else visible_text(sub[0])) or "").strip()))
+        ftxt = form_text_and_attrs(fm)
+        report("%s the message hint asks not to give health information" % tag, re.search(fs["hint"], ftxt.replace("\u00a0", " "), re.I) is not None)
+        report("%s the form (text, options, placeholders, labels) has no request for symptoms or a diagnosis" % tag,
+               len(forms) == 1 and re.search(SYMPTOMS[lang], ftxt, re.I) is None)
+        if lang == "fr":
+            badf = french_spacing_problems(ftxt)
+            report("%s French typography in the form: only a non-breaking space stands before : ; ? ! (%d found: %s)" % (tag, len(badf), " | ".join(badf[:3]) or "none"),
+                   len(forms) == 1 and not badf)
+            report("%s the form has no straight apostrophe in its French text" % tag, len(forms) == 1 and "'" not in ftxt)
+
+    # Phase 4a: the form is rendered on the contact page only.
+    if key != "contact":
+        report("%s no booking form and no Contact Form 7 element on this page" % tag,
+               not any(n.tag == "form" or "wpcf7" in n.classes() or n.attrs.get("name", "").startswith("_wpcf7") for n in body.walk()))
+
     # Phase 3b-2: photos with captions.
     def caption_of(img):
         for a in ancestors(img):
@@ -564,10 +748,21 @@ def check_page(origin, site_name, media, lang, s):
         report("%s says it sets no cookie" % tag, re.search(t3["no_cookie"], n_text, re.I) is not None)
         report("%s says that only people who log in to manage the site get WordPress login cookies (R83)" % tag,
                re.search(t3["login_cookies"], n_text, re.I) is not None)
-        keep = text_between(main_el[0], t3["retention_h"]) if main_el else ""
-        report("%s the retention section says this demo site keeps no data and leaves real periods to a lawyer (R86)" % tag,
-               re.search(r"d[ée]mo", keep, re.I) is not None and re.search(t3["notice"][0], keep, re.I) is not None
-               and re.search(t3["no_keep"], keep, re.I) is not None)
+        p4 = P4[lang]
+        keep = text_between(main_el[0], p4["retention_h"]) if main_el else ""
+        report("%s the retention section says the email is kept by the clinic and that the real periods are for a lawyer (R86, R87)" % tag,
+               has_sentence(keep, *p4["kept"]) and has_sentence(keep, *p4["periods"]))
+        report("%s the retention section no longer says there is no active form or that no data is kept (R87)" % tag,
+               bool(keep) and re.search(p4["gone"], keep, re.I) is None and re.search(t3["no_keep"], keep, re.I) is None)
+        data = text_between(main_el[0], p4["data_h"]) if main_el else ""
+        report("%s the data section names the form's fields: name, email, phone, language, service, message (R87)" % tag,
+               bool(data) and all(re.search(r, data, re.I) for r in p4["fields"]))
+        report("%s the data section says a submission is sent by email to the clinic only (R87)" % tag, has_sentence(data, *p4["sent"]))
+        report("%s the data section says a submission is not stored in the site's database (R87)" % tag, has_sentence(data, *p4["not_stored"]))
+        report("%s the data section says health information in the message only goes into that email and is not stored in the database (R87)" % tag,
+               has_sentence(data, *p4["health"]))
+        report("%s the page no longer says there is no active form, or promises a preferred time (R87)" % tag,
+               re.search(p4["gone"], n_text, re.I) is None)
         report("%s says there is no analytics" % tag, re.search(t3["no_analytics"], n_text, re.I) is not None)
         report("%s has no image and no form" % tag, not imgs and not any(n.tag in ("form", "input", "textarea") for n in mwalk))
 

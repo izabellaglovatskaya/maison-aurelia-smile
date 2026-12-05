@@ -1,0 +1,25 @@
+{
+    "title": "Appointment request (English)",
+    "form": "<div class=\"mas-booking-form__fields\">\n<p><label>Full name (required)<br>[text* your-name autocomplete:name minlength:2 maxlength:80]</label></p>\n<p><label>Email (required)<br>[email* your-email autocomplete:email maxlength:120]</label></p>\n<p><label>Phone (optional)<br>[tel your-phone autocomplete:tel maxlength:30]</label></p>\n<fieldset class=\"mas-booking-form__group\"><legend>Contact language (required)</legend>[radio contact-language use_label_element \"Français|fr\" \"English|en\"]</fieldset>\n<p><label>Service (required)<br>[select* service first_as_label \"Choose a service\" \"General care\" \"Hygiene\" \"Implants\" \"Aesthetic dentistry\"]</label></p>\n<p><label>Message (optional)<span class=\"mas-booking-form__hint\">Please do not include health information here; it will be discussed at the appointment.</span>[textarea your-message x5 maxlength:1000]</label></p>\n<p class=\"mas-booking-form__consent\"><label><span class=\"mas-booking-form__consent-text\">I agree that my request is sent by email to the clinic, as described in the <a href=\"/en/privacy/\">privacy policy</a> (required).</span> [acceptance consent]</label></p>\n<p class=\"mas-booking-form__submit\">[submit \"Send the request\"]</p>\n</div>",
+    "mail": {
+        "subject": "Appointment request: [service]",
+        "sender": "[_site_title] <no-reply@example.com>",
+        "recipient": "rendez-vous@example.com",
+        "body": "New appointment request\n\nName: [your-name]\nEmail: [your-email]\nPhone: [your-phone]\nContact language: [contact-language]\nService: [service]\nMessage: [your-message]\n\n--\nSent from the demo website.",
+        "additional_headers": "Reply-To: [your-email]",
+        "use_html": false
+    },
+    "messages": {
+        "mail_sent_ok": "Thank you, your request was sent to the clinic. This is a demo website.",
+        "mail_sent_ng": "Sending failed. Please try again later or call the clinic.",
+        "validation_error": "One or more fields have an error. Please check and correct them.",
+        "spam": "Sending failed. Please try again later.",
+        "accept_terms": "Please accept that your request is sent, to continue.",
+        "invalid_required": "Please fill in this field.",
+        "invalid_too_long": "This field is too long.",
+        "invalid_too_short": "This field is too short.",
+        "invalid_email": "Please enter a valid email address.",
+        "invalid_tel": "Please enter a valid phone number (6 to 15 digits)."
+    },
+    "additional_settings": "acceptance_as_validation: on"
+}

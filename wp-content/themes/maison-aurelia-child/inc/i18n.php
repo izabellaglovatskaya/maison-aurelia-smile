@@ -52,6 +52,8 @@ function mas_t( $key, $lang = null ) {
 				'map_alt'        => 'Plan schématique d’un quartier au bord du lac, avec la clinique et un arrêt de transports publics ; plan fictif',
 				'map_caption'    => 'Plan schématique (fictif)',
 				'privacy_link'   => 'Politique de confidentialité',
+				'form_invalid_choice' => 'Veuillez choisir une option de la liste.',
+				'form_invalid_text' => 'Ce champ contient des caractères non autorisés.',
 			),
 			'en' => array(
 				'skip'           => 'Skip to content',
@@ -77,6 +79,8 @@ function mas_t( $key, $lang = null ) {
 				'map_alt'        => 'Schematic map of a lakeside neighbourhood with the clinic and a public transport stop; the map is fictional',
 				'map_caption'    => 'Schematic map (fictional)',
 				'privacy_link'   => 'Privacy policy',
+				'form_invalid_choice' => 'Please choose an option from the list.',
+				'form_invalid_text' => 'This field contains characters that are not allowed.',
 			),
 		);
 	}

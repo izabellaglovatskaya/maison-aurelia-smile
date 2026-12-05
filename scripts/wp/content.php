@@ -27,6 +27,11 @@
  * Elementor's importer never downloads anything); after the import of a page its widgets get the attachment of the
  * page's language. Export does the reverse: the attachment becomes "mas_media" again and the image id and url are
  * emptied. Photo attachments created by an import that then fails are deleted again.
+ *
+ * Forms: CONTENT_DIR/forms/NAME.LANG.json holds a Contact Form 7 form (title, form, mail, messages and optionally
+ * additional_settings). Every file is read and checked before anything changes. After the pages, each form is created
+ * once (post meta _mas_form_key = NAME.LANG, the locale of its Polylang language) and later updated in place, so it
+ * keeps its ID. Any other form (such as Contact Form 7's own "Contact form 1") is never touched.
  */
 
 use Elementor\Plugin;
@@ -34,6 +39,7 @@ use Elementor\Plugin;
 const MAS_CONTENT_KEY = '_mas_content_key';
 const MAS_MEDIA_KEY   = '_mas_media_key';
 const MAS_MEDIA_SHA1  = '_mas_media_sha1';
+const MAS_FORM_KEY    = '_mas_form_key';
 
 if ( ! class_exists( '\Elementor\Plugin' ) || ! function_exists( 'pll_languages_list' ) ) {
 	WP_CLI::error( 'Elementor and Polylang must be active (run scripts/install.sh first).' );
@@ -252,6 +258,48 @@ foreach ( $items as $item ) {
 	);
 }
 
+// forms/NAME.LANG.json (Contact Form 7 forms) are read and checked now too, before anything is changed.
+$forms = array();
+foreach ( (array) glob( "$dir/forms/*.json" ) as $form_file ) {
+	$base = basename( $form_file );
+	if ( ! preg_match( '/^([a-z0-9-]+)\.([a-z]{2})\.json$/', $base, $m ) || ! in_array( $m[2], $known_langs, true ) ) {
+		WP_CLI::error( "forms/$base: expected NAME.LANG.json with a language of Polylang. Nothing was changed." );
+	}
+	if ( ! class_exists( 'WPCF7_ContactForm' ) ) {
+		WP_CLI::error( "forms/$base: Contact Form 7 must be active. Nothing was changed." );
+	}
+	$form_data = json_decode( (string) file_get_contents( $form_file ), true );
+	$problem   = '';
+	if ( ! is_array( $form_data ) || array_is_list( $form_data ) ) {
+		$problem = 'is not a JSON object';
+	} elseif ( ! is_string( $form_data['title'] ?? null ) || '' === trim( $form_data['title'] ) || ! is_string( $form_data['form'] ?? null ) || '' === trim( $form_data['form'] ) ) {
+		$problem = 'needs a title and a form (non-empty texts)';
+	} elseif ( ! is_array( $form_data['mail'] ?? null ) || ! is_array( $form_data['messages'] ?? null ) ) {
+		$problem = 'needs a mail object and a messages object';
+	} elseif ( isset( $form_data['additional_settings'] ) && ! is_string( $form_data['additional_settings'] ) ) {
+		$problem = 'additional_settings must be a text';
+	} else {
+		foreach ( array( 'subject', 'sender', 'recipient', 'body', 'additional_headers' ) as $mail_key ) {
+			if ( ! is_string( $form_data['mail'][ $mail_key ] ?? null ) ) {
+				$problem = "mail.$mail_key must be a text";
+			}
+		}
+		foreach ( $form_data['messages'] as $message_key => $message ) {
+			if ( ! is_string( $message ) ) {
+				$problem = "messages.$message_key must be a text";
+			}
+		}
+	}
+	if ( $problem ) {
+		WP_CLI::error( "forms/$base $problem. Nothing was changed." );
+	}
+	$forms[] = array(
+		'key'  => $m[1] . '.' . $m[2],
+		'lang' => $m[2],
+		'data' => $form_data,
+	);
+}
+
 // Look for existing pages first: without --force nothing at all is changed.
 $by_key   = mas_content_pages_by_key();
 $existing = array();
@@ -449,6 +497,48 @@ if ( $config ) {
 		WP_CLI::error( 'Polylang did not accept the menu locations: ' . $result->get_error_message() );
 	}
 	PLL()->options->save();
+}
+
+// Forms: created once, then updated in place (same ID). Only the forms with a _mas_form_key are ever looked at.
+foreach ( $forms as $entry ) {
+	$found  = get_posts(
+		array(
+			'post_type'      => 'wpcf7_contact_form',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'meta_key'       => MAS_FORM_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_value'     => $entry['key'], // phpcs:ignore WordPress.DB.SlowDBQuery
+			'lang'           => '',
+		)
+	);
+	$locale = (string) ( PLL()->model->get_language( $entry['lang'] )->locale ?? '' );
+	$data   = $entry['data'];
+	$form   = $found ? WPCF7_ContactForm::get_instance( (int) $found[0] ) : WPCF7_ContactForm::get_template( array( 'title' => $data['title'], 'locale' => $locale ) );
+	if ( ! $form ) {
+		WP_CLI::error( 'Form ' . $entry['key'] . ': Contact Form 7 could not open form ' . (int) $found[0] . '.' );
+	}
+	$props                        = $form->get_properties();
+	$props['form']                = $data['form'];
+	$props['mail']                = array_merge(
+		(array) $props['mail'],
+		$data['mail'],
+		array(
+			'active'   => true,
+			'use_html' => ! empty( $data['mail']['use_html'] ),
+		)
+	);
+	$props['messages']            = array_merge( (array) $props['messages'], $data['messages'] );
+	$props['additional_settings'] = (string) ( $data['additional_settings'] ?? '' );
+	$form->set_title( $data['title'] );
+	$form->set_locale( $locale );
+	$form->set_properties( $props );
+	$form_id = (int) $form->save();
+	if ( ! $form_id ) {
+		WP_CLI::error( 'Form ' . $entry['key'] . ': Contact Form 7 could not save it.' );
+	}
+	update_post_meta( $form_id, MAS_FORM_KEY, $entry['key'] );
+	WP_CLI::log( ( $found ? 'Updated' : 'Created' ) . ' the form ' . $entry['key'] . " (form $form_id)." );
 }
 
 Plugin::$instance->files_manager->clear_cache();

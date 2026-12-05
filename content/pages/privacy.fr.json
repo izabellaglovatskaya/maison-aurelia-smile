@@ -211,7 +211,7 @@
                     "id": "24e2ba8",
                     "elType": "widget",
                     "settings": {
-                        "editor": "<p>Ce site de démonstration n’a pour le moment aucun formulaire actif. Le formulaire de rendez-vous, ajouté plus tard, demandera seulement les informations utiles pour vous recontacter (nom, téléphone ou email, moment souhaité), jamais d’informations sur votre santé.</p><p>Comme tout serveur web, celui qui héberge le site peut enregistrer des données techniques, par exemple l’adresse IP, dans ses journaux d’erreurs, pour son fonctionnement et sa sécurité. L’adresse IP est une donnée personnelle. Les journaux réellement tenus sont à confirmer avec l’hébergeur.</p>",
+                        "editor": "<p>Le formulaire de rendez-vous de la page Contact demande votre nom, votre e-mail, votre téléphone (facultatif), la langue de contact, le soin souhaité et un message (facultatif). Il ne demande jamais d’informations sur votre santé.</p><p>Une demande est envoyée par e-mail uniquement à la boîte de réception de la clinique. Elle n’est pas enregistrée dans la base de données du site. Si vous écrivez des informations sur votre santé dans le message, elles figurent seulement dans cet e-mail et ne sont pas enregistrées dans la base de données.</p><p>Lors du premier envoi, WordPress crée une seule clé technique aléatoire (secret_key), qu’il garde pour ses calculs de contrôle ; elle ne contient aucune donnée d’une demande.</p><p>Comme tout serveur web, celui qui héberge le site peut enregistrer des données techniques, par exemple l’adresse IP, dans ses journaux d’erreurs, pour son fonctionnement et sa sécurité. L’adresse IP est une donnée personnelle. Les journaux réellement tenus sont à confirmer avec l’hébergeur.</p>",
                         "typography_typography": "custom",
                         "typography_font_weight": "400",
                         "typography_font_size": {
@@ -309,7 +309,7 @@
                     "id": "cd609c3",
                     "elType": "widget",
                     "settings": {
-                        "editor": "<p>Ce site de démonstration n’a pas de formulaire actif : aucune donnée n’est conservée à ce titre. Pour un site réel, les durées de conservation sont à fixer avec un juriste.</p>",
+                        "editor": "<p>Le site ne conserve pas les demandes envoyées avec le formulaire. L’e-mail reçu est conservé par la clinique dans sa messagerie. Pour un site réel, les durées de conservation sont à fixer avec un juriste.</p>",
                         "typography_typography": "custom",
                         "typography_font_weight": "400",
                         "typography_font_size": {

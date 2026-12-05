@@ -428,6 +428,143 @@ async function mapChecks(page, tag, width) {
   check(`${tag} no iframe, embed or object on the page (${m.frames})`, m.frames === 0);
 }
 
+// Phase 4a: the booking form on the contact page, at 375 and 1440 px. Runs after the screenshot and the keyboard
+// check (it changes the page: the empty form is submitted once). The empty submit is stopped by the server-side
+// validation (Contact Form 7 answers validation_failed), so it sends no mail. Every check is printed whether the form
+// exists or not, so a missing form fails many checks instead of crashing the script.
+const FORM_FIELDS = ['your-name', 'your-email', 'your-phone', 'contact-language', 'service', 'your-message', 'consent'];
+const FORM_REQUIRED = ['your-name', 'your-email', 'contact-language', 'service', 'consent'];
+const FORM_OPTIONAL = ['your-phone', 'your-message'];
+
+async function formChecks(page, context, tag, width, lang) {
+  const block = lang === 'fr' ? '#rendez-vous' : '#appointment';
+  const form = `${block} form.wpcf7-form`;
+  const exists = (await page.locator(form).count()) === 1;
+  check(`${tag} the booking block holds exactly one Contact Form 7 form`, exists && (await page.locator('form').count()) === 1);
+
+  // Layout and look, before anything is typed or sent.
+  const look = await page.evaluate(({ form, fields, vw }) => {
+    const f = document.querySelector(form);
+    if (!f) return null;
+    const out = { fields: {}, outside: [], submit: null };
+    for (const name of fields) {
+      const els = [...f.querySelectorAll(`[name="${name}"]`)];
+      out.fields[name] = { n: els.length, visible: els.length > 0 && els.every((e) => e.getClientRects().length > 0 || e.type === 'radio' || e.type === 'checkbox') };
+    }
+    for (const e of f.querySelectorAll('input, select, textarea, label, button, .wpcf7-form-control-wrap')) {
+      const r = e.getBoundingClientRect();
+      if (r.width > 0 && (r.left < -0.5 || r.right > vw + 0.5)) out.outside.push(`${e.tagName.toLowerCase()}[${e.getAttribute('name') || ''}]`);
+    }
+    const b = f.querySelector('input[type="submit"], button[type="submit"]');
+    if (b) {
+      const s = getComputedStyle(b); const r = b.getBoundingClientRect();
+      out.submit = { bg: s.backgroundColor, color: s.color, pill: parseFloat(s.borderTopLeftRadius) >= r.height / 2 - 0.5, h: Math.round(r.height), w: Math.round(r.width), font: s.fontFamily };
+    }
+    out.scrollWidth = document.documentElement.scrollWidth; out.innerWidth = window.innerWidth;
+    return out;
+  }, { form, fields: FORM_FIELDS, vw: width });
+  check(`${tag} the form has the seven fields, each found on the page (${look ? FORM_FIELDS.map((n) => `${n}:${look.fields[n].n}`).join(' ') : 'no form'})`,
+    !!look && FORM_FIELDS.every((n) => look.fields[n].n >= 1 && look.fields[n].visible) && look.fields['contact-language'].n === 2);
+  check(`${tag} the submit button is a violet pill with white text: ${look && look.submit ? `${look.submit.bg} on ${look.submit.color}, pill ${look.submit.pill}, ${look.submit.w}x${look.submit.h}` : 'no button'}`,
+    !!look && !!look.submit && look.submit.bg === 'rgb(109, 74, 168)' && look.submit.color === 'rgb(255, 255, 255)' && look.submit.pill && /Inter/.test(look.submit.font));
+  check(`${tag} the form fits the screen: no horizontal overflow, no field outside the viewport (scrollWidth ${look ? look.scrollWidth : '?'} <= ${width}; outside: ${look ? look.outside.join(' ') || 'none' : '?'})`,
+    !!look && look.scrollWidth <= look.innerWidth && look.outside.length === 0);
+
+  // axe on the form as it is first shown (colour contrast and every other WCAG A/AA rule; nothing undecided).
+  const axeForm = async (label) => {
+    try {
+      const c = await new AxeBuilder({ page }).include(form).withRules(['color-contrast']).analyze();
+      const w = await new AxeBuilder({ page }).include(form).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).disableRules(['color-contrast']).analyze();
+      const v = c.violations.length + w.violations.length;
+      const u = c.incomplete.length + w.incomplete.length;
+      for (const x of [...c.violations, ...w.violations]) info(`${tag} form ${label} axe ${x.id}: ${x.nodes.length} node(s), e.g. ${x.nodes[0].target.join(' ')}`.slice(0, 240));
+      for (const x of [...c.incomplete, ...w.incomplete]) for (const n of x.nodes) info(`${tag} form ${label} undecided: ${x.id} ${n.target.join(' ')}`.slice(0, 240));
+      return { v, u, checked: c.passes.reduce((n, x) => n + x.nodes.length, 0) };
+    } catch (e) { return { v: -1, u: -1, checked: 0 }; }
+  };
+  const a1 = await axeForm('first');
+  check(`${tag} axe on the form: 0 violations (contrast and WCAG A/AA) and 0 undecided elements (${a1.v} violations, ${a1.u} undecided, ${a1.checked} texts checked)`,
+    exists && a1.v === 0 && a1.u === 0 && a1.checked >= 5);
+
+  // Keyboard: Tab from the top of the page reaches every field in order, and each shows a visible outline of at least 2 px
+  // (on the field itself or on the label that wraps it).
+  const seq = [];
+  if (exists) {
+    await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); window.scrollTo(0, 0); });
+    for (let i = 0; i < 150; i += 1) {
+      await page.keyboard.press('Tab');
+      const s = await page.evaluate((form) => {
+        const e = document.activeElement;
+        if (!e || e === document.body || !e.closest || !e.closest(form)) return null;
+        const o = (el) => { const c = getComputedStyle(el); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 2 && c.outlineStyle !== 'hidden'; };
+        const lab = e.closest('label');
+        return { name: e.getAttribute('name') || (e.type === 'submit' ? 'submit' : e.tagName.toLowerCase()), type: e.getAttribute('type'), outline: o(e) || (!!lab && o(lab)) };
+      }, form);
+      if (s) { seq.push(s); if (s.name === 'submit') break; }
+    }
+  }
+  // The privacy link inside the consent text is a tab stop of its own; it is not a field and is left out of the order.
+  const order = [...seq.map((s) => s.name)].filter((n) => n !== 'a').filter((n, i, a) => i === 0 || n !== a[i - 1]);
+  check(`${tag} Tab reaches the seven fields and the submit button in this order (${order.join(' ') || 'none'})`, exists && order.join(' ') === [...FORM_FIELDS, 'submit'].join(' '));
+  for (const name of [...FORM_FIELDS, 'submit']) {
+    const stops = seq.filter((s) => s.name === name);
+    check(`${tag} the keyboard focus on ${name} is visible (an outline of 2 px or more${stops.length ? '' : '; the field was not reached'})`, stops.length > 0 && stops.every((s) => s.outline));
+  }
+
+  // The empty form: the server answers validation_failed, no mail is sent.
+  let clicked = false;
+  if (exists) {
+    try { await page.click(`${form} [type="submit"]`, { timeout: 5000 }); clicked = true; } catch (e) { clicked = false; }
+    await page.waitForSelector(`${form}.invalid, ${form}[data-status="invalid"]`, { timeout: 10000 }).catch(() => null);
+  }
+  const err = await page.evaluate(({ form, required, optional }) => {
+    const f = document.querySelector(form);
+    if (!f) return null;
+    const invalid = (name) => {
+      const ctl = [...f.querySelectorAll(`[name="${name}"]`)];
+      const wrap = ctl.length ? ctl[0].closest('.wpcf7-form-control-wrap') : null;
+      const holders = ctl.concat(wrap ? [...wrap.querySelectorAll('.wpcf7-form-control')] : []);
+      const marked = holders.some((e) => e.getAttribute('aria-invalid') === 'true');
+      const tip = wrap ? wrap.querySelector('.wpcf7-not-valid-tip') : null;
+      const tipText = tip ? tip.textContent.trim() : '';
+      const shown = !!tip && tip.getClientRects().length > 0;
+      // CF7 6 hides the visible tip from screen readers (aria-hidden) and points aria-describedby to the same message in
+      // its screen-reader list; either way the field must point to an element that holds the tip's text.
+      const refs = holders.flatMap((e) => (e.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+      const describedBy = !!tip && tipText !== '' && refs.some((id) => { const d = document.getElementById(id); return !!d && d.textContent.trim() === tipText; });
+      return { marked, tipText, shown, describedBy };
+    };
+    const live = [...document.querySelectorAll(`${form.split(' ')[0]} [aria-live], ${form.split(' ')[0]} [role="status"]`)];
+    const statusEl = live.find((e) => e.textContent.trim() !== '' && (e.getAttribute('role') === 'status' || e.closest('[aria-live]') || e.hasAttribute('aria-live')));
+    const resp = f.querySelector('.wpcf7-response-output');
+    return {
+      status: f.getAttribute('data-status'),
+      required: Object.fromEntries(required.map((n) => [n, invalid(n)])),
+      optional: Object.fromEntries(optional.map((n) => [n, invalid(n).marked])),
+      liveText: statusEl ? statusEl.textContent.trim() : '',
+      respText: resp ? resp.textContent.trim() : '',
+      respVisible: !!resp && resp.getClientRects().length > 0,
+      scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
+    };
+  }, { form, required: FORM_REQUIRED, optional: FORM_OPTIONAL });
+  check(`${tag} submitting the empty form shows the validation state (the form's data-status is invalid: ${err ? err.status : 'no form'})`, clicked && !!err && err.status === 'invalid');
+  for (const name of FORM_REQUIRED) {
+    const r = err && err.required[name];
+    check(`${tag} empty submit: ${name} is marked aria-invalid="true" and has an error message next to it that the field points to with aria-describedby (message: ${r ? JSON.stringify(r.tipText.slice(0, 40)) : 'none'})`,
+      !!r && r.marked && r.tipText !== '' && r.shown && r.describedBy);
+  }
+  check(`${tag} empty submit: the optional fields (phone, message) are not marked invalid`, !!err && FORM_OPTIONAL.every((n) => err.optional[n] === false));
+  check(`${tag} empty submit: a status message is announced in an aria-live region (${err ? JSON.stringify(err.liveText.slice(0, 50)) : 'none'}) and shown on the page (${err ? JSON.stringify(err.respText.slice(0, 50)) : 'none'})`,
+    !!err && err.liveText !== '' && err.respText !== '' && err.respVisible);
+  const a2 = await axeForm('errors');
+  check(`${tag} axe on the form with its error messages: 0 violations and 0 undecided elements (${a2.v} violations, ${a2.u} undecided)`, exists && a2.v === 0 && a2.u === 0 && a2.checked >= 5);
+  check(`${tag} with the error messages there is still no horizontal overflow (scrollWidth ${err ? err.scrollWidth : '?'} <= ${width})`, !!err && err.scrollWidth <= err.innerWidth);
+  const st = await page.evaluate(() => ({ local: Object.keys(window.localStorage), session: Object.keys(window.sessionStorage) }));
+  const cookies = await context.cookies();
+  check(`${tag} after the form was submitted there is still no cookie and no storage key (cookies ${cookies.length}, local ${st.local.length}, session ${st.session.length})`,
+    clicked && cookies.length === 0 && st.local.length === 0 && st.session.length === 0);
+}
+
 // Phase 3b-3 (D): without the pll_language cookie nothing is stored in the browser. A fresh context visits each page
 // and clicks the language switcher: no cookie, no localStorage key, no sessionStorage key, and the switcher leads to
 // the translation.
@@ -653,6 +790,7 @@ async function publicChecks(shots) {
       check(`${tag} the focus is visible (outline ${focus.outlineStyle} ${focus.outlineWidth}px)`, focus.outlineStyle !== 'none' && focus.outlineWidth >= 2);
       if (home) await goldButtonStates(page, tag);
       await forcedColorsChecks(page, tag, home);
+      if (key === 'contact') await formChecks(page, context, tag, width, lang);
       check(`${tag} no request left the site (${blocked.length} blocked: ${[...new Set(blocked)].join(' ') || 'none'})`, blocked.length === 0);
       await context.close();
     }

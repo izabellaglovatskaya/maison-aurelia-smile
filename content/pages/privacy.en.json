@@ -211,7 +211,7 @@
                     "id": "1f4ed3f",
                     "elType": "widget",
                     "settings": {
-                        "editor": "<p>For now this demo site has no active form. The appointment form, added later, will ask only for what is needed to contact you again (name, phone or email, preferred time), never for information about your health.</p><p>Like any web server, the server hosting the site may record technical data, such as the IP address, in its error logs for its operation and security. An IP address is personal data. The logs actually kept are to be confirmed with the hosting provider.</p>",
+                        "editor": "<p>The appointment form on the Contact page asks for your name, your email, your phone (optional), the contact language, the service you want and a message (optional). It never asks for information about your health.</p><p>A request is sent by email only to the clinic’s mailbox. It is not stored in the site’s database. If you write health information in the message, it only goes into that email and is not stored in the database.</p><p>On the first request, WordPress creates one random technical key (secret_key), which it keeps for its own checks; it holds no data from any request.</p><p>Like any web server, the server hosting the site may record technical data, such as the IP address, in its error logs for its operation and security. An IP address is personal data. The logs actually kept are to be confirmed with the hosting provider.</p>",
                         "typography_typography": "custom",
                         "typography_font_weight": "400",
                         "typography_font_size": {
@@ -309,7 +309,7 @@
                     "id": "f73fa6d",
                     "elType": "widget",
                     "settings": {
-                        "editor": "<p>This demo site has no active form, so it keeps no data from one. For a real site, the retention periods are to be set with a lawyer.</p>",
+                        "editor": "<p>The site does not keep the requests sent with the form. The email received is kept by the clinic in its mailbox. For a real site, the retention periods are to be set with a lawyer.</p>",
                         "typography_typography": "custom",
                         "typography_font_weight": "400",
                         "typography_font_size": {

@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 3b installed on the working site** (2026-12-05, owner's go-ahead): 10 pages, 18 photo attachments (9 × fr/en), menus with 4 items, no cookie (`PLL_COOKIE` false), all checks green on `127.0.0.1:8090`. Details in "Install Phase 3b on the working site" under Phase 3. Phase 3 is complete |
-| Next step | Phase 4 (booking form and spam protection, tests first), only after the owner's go-ahead; a short plan was given to the owner |
-| Blocked on | The owner's go-ahead for Phase 4. Open minor findings for the owner: R87 (rewrite the privacy "no active form" sentence in Phase 4), R88 (README line length) |
+| Current phase | **Phase 4a done** (2026-12-05, isolated copy only): the booking form on the Contact page (Contact Form 7, fr and en), server-side checks, plain-text mail to Mailpit, nothing stored; privacy policy and README updated. Details in "Phase 4a result" under Phase 4. The working site is unchanged (no form there yet) |
+| Next step | Phase 4b (spam protection: honeypot, minimum fill time, rate limit 5 per hour per address with the IP kept only as an HMAC with a secret salt from `.env.local`, at most one hour, described in the policy), only after the owner's go-ahead. Then 4c (install on the working site with a fresh dump, only on the owner's separate go-ahead) |
+| Blocked on | The owner's go-ahead for 4b and decisions on the minor findings R88–R95 |
+| Decided (2026-12-05, Phase 4a) | Phone optional, email required (owner). Phone: 6–15 digits, only digits, spaces and `+ ( ) . / -` (owner accepted 15, the limit of Contact Form 7's own rule and of international numbers). The language radio group is plain `[radio]` (Contact Form 7 has no `radio*`; a radio group is always required; empty, unknown and label values refused on the server, tested). Policy: a request goes by email to the clinic only and is not stored in the database; health information written in the message is only in that email; the email is kept by the clinic; periods for a lawyer. The only database change caused by a submission is WordPress core's option `secret_key` (see "Phase 4a result"), named in the policy and the README. README: a real client site needs a real SMTP service instead of Mailpit (Phase 7). R87 resolved (the privacy text about the form is rewritten) |
+| Tests (2026-12-05, Phase 4a) | `content-isolated` 2411, `install-isolated` 179, `scaffold` 136 — all passed (red run before the code: 2066 passed, 336 failed). `env`, `wp-cli`, `rebuild-isolated` not re-run (no change to what they test); `local-env` not run (working site unchanged) |
 | Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
 | Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R48–R62 (R46 and the `aria-current` part of R47 fixed in 3b-2); deferred from the Phase 3b-1 review: R64, R65, R70, R73 (rare cases), R74 (Phase 5). R75–R79 fixed (owner's decision); from the Phase 3b-3 reviews: R80, R82, R83, R84, R86 fixed, R81 skipped, R85 deferred to Phase 7 (CSP sandbox for SVG) |
 | Decided (2026-12-05, Phase 3b) | Plan of 3b approved: four steps 3b-1…3b-4, one commit each; page addresses `/soins/`, `/la-clinique/`, `/contact/`, `/confidentialite/` and `/en/services/`, `/en/about/`, `/en/contact/` (changed in 3b-2 to `/en/contact-us/`, see below), `/en/privacy/`. Photos chosen by the owner (the 8 recommended ones, Geneva: `yEsQzAhDKQs`). Photo 1 in the hero next to the text, inside the gold frame, not lazy. "Photo d’illustration / Illustrative photo" under photos 6 and 7. Doctors: demo profile only, no diploma, licence or certification words (CLAUDE.md rule 11, tested). Photos in the media library with Polylang media translations (`media_support` on) |
@@ -26,7 +28,7 @@ It is the single source of truth for continuing the work in a new session.
 | Tests (2026-12-05, home page move) | `local-env` 47, `scaffold` 110, `env` 545 — all passed. On the working site: pages 76/76, browser 282/282, editor 5/5, no external requests. The isolated suites were not re-run (no theme, content or script change) |
 | Tests (2026-12-05, after the fixes) | `content-isolated` 460, `install-isolated` 176, `scaffold` 110 — all passed. With the design commit: `content-isolated` 450, `install-isolated` 176, `scaffold` 108, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed; `local-env` not run (it checks the working site) |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
+| Not yet done | Phase 4b, 4c. Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
 
@@ -956,6 +958,65 @@ Phase 3b (photos, Services, About, Contact, Privacy, no cookie) moved to the wor
 - **Note (R19):** `SITE_TITLE` may contain `,` and `.`. Where it is used as a mail display name (`From`, `Reply-To`),
   it is always quoted (RFC 5322 quoted-string) and encoded (RFC 2047 for French letters), never placed raw. The
   same applies if it goes into `Subject` or any other header.
+
+#### Phase 4a result (2026-12-05)
+
+Done on the isolated copy only; the working site and its database were not touched.
+
+- **Forms:** `content/forms/booking.fr.json` and `booking.en.json` (title, form template, mail, messages,
+  `acceptance_as_validation: on`). `scripts/content.sh import` checks every form file before anything changes (a
+  broken file stops the import with "Nothing was changed."), creates each form once with the meta `_mas_form_key`
+  (`booking.fr`, `booking.en`) and the locale of its language, and updates it in place on `--force` (same ID). The
+  Contact Form 7 default form is never touched. `export` does not write the forms back (the files are the source).
+- **Fields:** name (2–80), email, phone (optional, 6–15 digits), contact language (Français / English, values `fr` /
+  `en`), service (the four services, an empty first choice), message (optional, at most 1000, hint not to write health
+  information), consent with a link to the privacy page. Labels for every field, a fieldset with a legend for the
+  language.
+- **Server-side checks** (`inc/booking-form.php` in the child theme, only for the two forms): no control character in
+  name, email or phone; phone characters and digit count; service and language only from the list; the language
+  radio buttons send `fr` / `en` (the pipe's second part) and get `aria-invalid`; Contact Form 7's message for an
+  unknown value is replaced by one in the form's language; an empty optional field is an em dash in the mail.
+- **Mail:** plain text to `rendez-vous@example.com`, `From: [_site_title] <no-reply@example.com>` (quoted or RFC 2047
+  encoded by PHPMailer, R19 tested with a comma, a dot and an accent), one `Reply-To: [your-email]` header, no Cc or
+  Bcc; header injection attempts in every field refused (tested).
+- **Nothing stored:** posts, post meta and options keep their row counts across 60+ submissions; a full dump of the test
+  database afterwards holds none of the submitted data (marker, names, messages). **The one new row is the option
+  `secret_key`**: WordPress core's `wp_salt()` (`wp-includes/pluggable.php`, branch for a scheme without its own key
+  constant) creates it once, with `wp_generate_password( 64 )`, the first time anything calls `wp_hash()` with such a
+  scheme. Contact Form 7 does so on the first submission (`create_posted_data_hash()`, scheme `wpcf7_submission`,
+  hashed in memory and only sent back in the answer). Its value is random, 64 characters, and unrelated to the
+  request (tested: one row, length 64, no marker; never printed). Named in the privacy policy and the README.
+- **Tests changed after the red run** (each checked by `code-reviewer`: none weakens a check):
+  1. `check_forms.py`: language tag `radio*` → `radio` (CF7 has no `radio*`); new check: no `default:` option.
+  2. `check_booking.py`: accepted phone 20 → 15 digits, refused 21 → 16 digits (owner accepted 6–15).
+  3. `check_booking.py`: new refused cases: empty language, the label "Français" instead of `fr`; counts 21 → 23
+     answers, 40 → 44 texts.
+  4. `browser-checks.mjs`: the Tab order of the seven fields and the button ignores the privacy link inside the
+     consent label.
+  5. `browser-checks.mjs`: an error message counts as linked when `aria-describedby` points to an element with the
+     same text (CF7 links the field to its screen-reader list, the visible tip is `aria-hidden`).
+  6. `content-isolated.test.sh`: `secret_key` left out of the options count; three new checks (only `secret_key` added,
+     its facts, no submitted data anywhere in a dump).
+- **Found in the screenshots after the reviews:** the consent checkbox stood after the text (CF7 gives the field
+  wrapper `position: relative`); fixed in `style.css`, suites re-run (2411 passed). No test caught it (R95).
+- Agents: `tdd-guide` (tests, red run); `code-reviewer`: no critical, high or medium, low R89–R92, all seven test
+  changes judged not weakening; `security-reviewer`: no critical, high or medium, low R93; notes for 4b recorded below.
+- **Notes for 4b (security review):** use the `wpcf7_spam` filter (status `spam`, the existing message); store only an
+  HMAC of the IP and a counter, never the email or message (transients live in `wp_options`); no cookie for the fill
+  time (a signed hidden field instead); the test client must not hit the rate limit (the suite sends 60+ requests);
+  the honeypot name must not clash with the field names.
+
+**Phase 4a review: minor findings** (open for the owner):
+
+| # | File | Finding |
+|---|---|---|
+| R89 | `inc/i18n.php` | The two new keys are not aligned with the other `=>` arrows (coding-standard nit) |
+| R90 | `tests/helpers/browser-checks.mjs` | The privacy link inside the consent label is no longer in the Tab-order check, and its focus outline is not checked |
+| R91 | `scripts/wp/content.php` | Form message keys are only checked to be texts, not against Contact Form 7's key list (a typo would be saved silently; `check_forms.py` covers the shipped files) |
+| R92 | `inc/booking-form.php` | The `aria-invalid` on the radio buttons is added with a regex that relies on CF7 6.2.6's attribute order (tested today; could break with a CF7 update) |
+| R93 | `inc/booking-form.php` | The control-character check does not cover Unicode line separators (U+2028, U+2029, U+0085) or format characters in name and phone; no header injection path (CF7 and PHPMailer cut headers at CR/LF), only cosmetic in the mail |
+| R94 | `scripts/content.sh` | `export` does not write the forms back: a change made in the Contact Form 7 screen is overwritten by the next `import --force` (README could say so) |
+| R95 | `tests/helpers/browser-checks.mjs` | No check that the consent checkbox stands before its text (the layout bug found in the screenshots) |
 
 ### Phase 5 — SEO
 

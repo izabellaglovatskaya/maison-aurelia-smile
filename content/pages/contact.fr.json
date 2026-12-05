@@ -250,7 +250,7 @@
                                     "id": "d965c01",
                                     "elType": "widget",
                                     "settings": {
-                                        "editor": "<p>Numéro, email et adresse fictifs, pour la démonstration. Un formulaire de rendez-vous en ligne sera ajouté prochainement.</p>",
+                                        "editor": "<p>Numéro, email et adresse fictifs, pour la démonstration. Vous pouvez aussi envoyer une demande avec le formulaire ci-dessous.</p>",
                                         "typography_typography": "custom",
                                         "typography_font_weight": "400",
                                         "typography_font_size": {
@@ -264,6 +264,15 @@
                                     },
                                     "elements": [],
                                     "widgetType": "text-editor"
+                                },
+                                {
+                                    "id": "61d22f2",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "shortcode": "[mas_booking_form]"
+                                    },
+                                    "elements": [],
+                                    "widgetType": "shortcode"
                                 }
                             ],
                             "isInner": true

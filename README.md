@@ -22,6 +22,7 @@ their credits in `CREDITS.md`) and the photo in the home page's first block. Pha
 Contact page (`/contact/`, `/en/contact-us/`: Polylang's free version cannot give two languages the same address).
 Phase 3b-3 completed Contact (opening hours, access, drawn map, photo, emergency block) and added the privacy
 policy template; the site sets no cookie (see "Cookies").
+Phase 4a added the booking form on the Contact page (Contact Form 7, one form per language, see "Booking form").
 
 ## Design rules for future edits
 
@@ -121,6 +122,22 @@ listen on localhost only:
 | `bash tests/install-isolated.test.sh` | the real `install.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): versions, plugins, Polylang, no default content, no tracking, no external requests on `/` and `/en/`, fonts (glyphs checked with fontTools), `.php` under `/wp-content/` refused, a test mail to Mailpit (deleted afterwards). The first run downloads WordPress and the plugins into `.cache/` | MariaDB, Caddy, PHP-FPM, Mailpit running, network on the first run |
 | `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the ten pages (home, services, about, contact, privacy × fr/en), menus, links, the drawn map, no cookie, and their import, export and rollback, the photos (files, `media.json`, credits, media library in both languages, alt texts, `srcset`), the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, photos (loaded, alt, never over text, hero layout, weight at 375 px), keyboard focus, the Elementor editor. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
 | `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
+
+## Booking form
+
+The Contact page has a booking form (Contact Form 7). Its two forms are kept in `content/forms/booking.fr.json` and
+`booking.en.json` and created by `scripts/content.sh import`, which updates them in place on `--force` (same IDs).
+
+- Fields: name, email, phone (optional), contact language, service, message (optional) and the consent to send the
+  request. The form never asks for symptoms or a diagnosis, and its hint asks not to write health information.
+- The server checks every field again (lengths, phone characters and digits, the list of services and languages, no
+  line break in a single-line field), whatever the browser sends.
+- A request is sent as a plain-text email to `rendez-vous@example.com` with `Reply-To` set to the visitor. Nothing is
+  stored in the database (no Flamingo). The only database change is WordPress's own: on the first request it creates
+  the option `secret_key`, a random 64-character key for `wp_hash()` (Contact Form 7 hashes each submission with it);
+  it holds no data from a request (tested).
+- Locally every mail goes to Mailpit (<http://127.0.0.1:8025/>), which keeps it on this computer. For a real client
+  site, mail must go through a real SMTP service instead of Mailpit, with a real sender domain (Phase 7).
 
 ## Privacy policy
 

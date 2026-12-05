@@ -3,7 +3,9 @@
 # checked (HTML facts, forbidden claims, external requests) and in headless Chromium (contrast with axe-core,
 # 375 px and 1440 px, keyboard focus, the Elementor editor). Everything is separate from the working site
 # (CLAUDE.md rule 9): own MariaDB (127.0.0.1:33308), own Caddy (8091) and PHP-FPM (9091), own .env.local with
-# random passwords, all removed on exit. Mailpit is not used. Shared on purpose: the git-ignored .cache/ and
+# random passwords, all removed on exit. Shared on purpose: the Mailpit on 127.0.0.1:1025/8025 (only the booking-form
+# submissions of Phase 4a send mail; every test mail carries a unique random marker, and only messages found by that
+# marker are ever read or deleted, also in the exit trap), and the git-ignored .cache/ and
 # node_modules/ of the real repository (downloads, Playwright, axe-core). Screenshots go to a fresh directory in
 # the test's own temp dir, or to MAS_SHOTS_DIR if set; that directory is only written to (created if missing), never
 # deleted or emptied. The suite deletes only the temp dir it created itself.
@@ -44,7 +46,19 @@ prepare_shots_dir() { mkdir -p "$1"; }
 SOCK="$TMP/mariadb.sock"
 P="$TMP/p"
 DB_PID=""
+# Mailpit is shared: the booking-form tests only search for, read and delete messages that contain this marker.
+MAIL_MARK="mas-test-$(LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 16)"
+MAILPIT="http://127.0.0.1:8025"
+mail_delete() {
+  curl -s -o /dev/null --noproxy '*' --max-time 5 -X DELETE -H "Host: 127.0.0.1:8025" \
+    "$MAILPIT/api/v1/search?query=%22$MAIL_MARK%22" 2>/dev/null
+}
+mail_count() {
+  curl -s --noproxy '*' --max-time 5 -H "Host: 127.0.0.1:8025" "$MAILPIT/api/v1/search?query=%22$MAIL_MARK%22" 2>/dev/null \
+    | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["messages_count"])' 2>/dev/null
+}
 cleanup() {
+  mail_delete
   [ -f "$P/scripts/stop.sh" ] && bash "$P/scripts/stop.sh" >/dev/null 2>&1
   if [ -n "$DB_PID" ]; then kill "$DB_PID" 2>/dev/null; wait "$DB_PID" 2>/dev/null; fi
   rm -rf "$TMP"
@@ -175,6 +189,11 @@ check "the project copy has content/media with media.json and the nine WebP file
 python3 -I "$ROOT/tests/helpers/check_media.py" "$ROOT" > "$TMP/media-static.txt" 2>&1
 tally "$TMP/media-static.txt"
 check "the media checker produced its checks (at least 50)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/media-static.txt")" -ge 50 ]'
+# Phase 4a: the form files, the contact and privacy JSON, the README sentence (tests/helpers/check_forms.py, static).
+echo "Booking form files, contact and privacy JSON, README (static)"
+python3 -I -B "$ROOT/tests/helpers/check_forms.py" "$ROOT" > "$TMP/forms-static.txt" 2>&1
+tally "$TMP/forms-static.txt"
+check "the forms checker produced its checks (at least 80)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/forms-static.txt")" -ge 80 ]'
 run_content() { (cd "$P" && bash scripts/content.sh "$@") > "$TMP/content-out.txt" 2>&1; }
 page_id() { wpx post list --post_type=page --name="$1" --lang="$2" --format=ids 2>/dev/null; }
 # The ten pages (Phase 3b-3): slug and language of each. load_ids sets one variable per page and ALL_IDS.
@@ -196,6 +215,8 @@ check "content.sh import succeeds" '[ "$RC1" = 0 ]'
 if [ "$RC1" != 0 ]; then tail -n 8 "$TMP/content-out.txt" | sed 's/^/    | /'; fi
 check "the import output shows no password" 'no_secret_in "$TMP/content-out.txt"'
 load_ids
+form_ids() { wpx post list --post_type=wpcf7_contact_form --post_status=any --meta_key=_mas_form_key --meta_value="$1" --format=ids 2>/dev/null; }
+FORM_FR_FIRST=$(form_ids booking.fr); FORM_EN_FIRST=$(form_ids booking.en)
 check "the French home page exists (slug accueil, language fr)" '[ -n "$FR_ID" ]'
 check "the English home page exists (slug home, language en)" '[ -n "$EN_ID" ]'
 check "both are published and built with Elementor" \
@@ -298,6 +319,41 @@ check "a normal import afterwards brings the English photo back (18 attachments,
 NEW_FR=$(page_id accueil fr); NEW_EN=$(page_id home en)
 FR_ID=$NEW_FR; EN_ID=$NEW_EN
 
+echo "Booking forms (Phase 4a): created by the import, updated in place, never duplicated"
+form_count() { wpx post list --post_type=wpcf7_contact_form --post_status=any --format=count 2>/dev/null; }
+keyed_count() { wpx post list --post_type=wpcf7_contact_form --post_status=any --meta_key=_mas_form_key --format=count 2>/dev/null; }
+# The CF7 default form ("Contact form 1", made when the plugin is activated) has no _mas_form_key: one line of its facts.
+default_form_state() { ev '$q = get_posts( array( "post_type" => "wpcf7_contact_form", "post_status" => "any", "numberposts" => -1, "meta_query" => array( array( "key" => "_mas_form_key", "compare" => "NOT EXISTS" ) ) ) ); foreach ( $q as $p ) { echo $p->ID, "|", $p->post_title, "|", $p->post_modified_gmt, "|", md5( (string) get_post_meta( $p->ID, "_form", true ) ), "|", md5( serialize( get_post_meta( $p->ID, "_mail", true ) ) ), "\n"; }'; }
+# form_matches ID LANG: "ok", or the names of the fields where the stored form differs from content/forms/booking.LANG.json.
+form_matches() { ev '$f = json_decode( (string) @file_get_contents( "'"$P"'/content/forms/booking.'"$2"'.json" ), true ); $c = WPCF7_ContactForm::get_instance( (int) "'"$1"'" ); if ( ! $c || ! is_array( $f ) ) { echo "missing"; return; } $n = function ( $s ) { return trim( str_replace( "\r\n", "\n", (string) $s ) ); }; $bad = array(); if ( $c->title() !== $f["title"] ) { $bad[] = "title"; } if ( $n( $c->prop( "form" ) ) !== $n( $f["form"] ) ) { $bad[] = "form"; } $m = $c->prop( "mail" ); foreach ( array( "subject", "sender", "recipient", "body", "additional_headers" ) as $k ) { if ( $n( $m[ $k ] ?? "" ) !== $n( $f["mail"][ $k ] ?? "" ) ) { $bad[] = "mail." . $k; } } if ( ! empty( $m["use_html"] ) ) { $bad[] = "use_html"; } $ms = $c->prop( "messages" ); foreach ( (array) $f["messages"] as $k => $v ) { if ( ( $ms[ $k ] ?? null ) !== $v ) { $bad[] = "messages." . $k; } } echo $bad ? implode( ",", $bad ) : "ok";'; }
+FORM_FR=$(form_ids booking.fr); FORM_EN=$(form_ids booking.en)
+is_id() { [[ $1 =~ ^[0-9]+$ ]]; }
+check "the import made exactly 2 forms with _mas_form_key booking.fr and booking.en (one each, different IDs)" \
+  'is_id "$FORM_FR" && is_id "$FORM_EN" && [ "$FORM_FR" != "$FORM_EN" ] && [ "$(keyed_count)" = 2 ]'
+check "the CF7 default form Contact form 1 is still there, alone without a key (3 forms in all)" \
+  '[ "$(form_count)" = 3 ] && [ "$(default_form_state | grep -c .)" = 1 ] && default_form_state | grep -q "|Contact form 1|"'
+check "the form IDs are the ones the first import made, though several --force imports ran since (updated in place)" \
+  '[ "$FORM_FR" = "$FORM_FR_FIRST" ] && [ "$FORM_EN" = "$FORM_EN_FIRST" ] && is_id "$FORM_FR"'
+check "the stored French form equals content/forms/booking.fr.json (title, form, mail, messages, plain text)" '[ "$(form_matches "$FORM_FR" fr)" = ok ]'
+check "the stored English form equals content/forms/booking.en.json (title, form, mail, messages, plain text)" '[ "$(form_matches "$FORM_EN" en)" = ok ]'
+DEFAULT_STATE=$(default_form_state)
+run_content import
+RC_F1=$?
+check "an import without --force still refuses, and the two forms keep their IDs (no duplicate, 3 forms)" \
+  '[ "$RC_F1" != 0 ] && [ "$(form_ids booking.fr)" = "$FORM_FR" ] && [ "$(form_ids booking.en)" = "$FORM_EN" ] && [ "$(form_count)" = 3 ] && [ "$(keyed_count)" = 2 ]'
+wpx post update "$FORM_FR" --post_title="EDITED-FORM" >/dev/null 2>&1
+wpx post meta update "$FORM_EN" _form "<p>EDITED</p>" >/dev/null 2>&1
+run_content import --force
+RC_F2=$?
+check "import --force succeeds again" '[ "$RC_F2" = 0 ]'
+check "import --force updated the forms in place: same IDs, still 3 forms, no duplicate" \
+  '[ "$(form_ids booking.fr)" = "$FORM_FR" ] && [ "$(form_ids booking.en)" = "$FORM_EN" ] && [ "$(form_count)" = 3 ] && [ "$(keyed_count)" = 2 ]'
+check "...and put back what the files say (the manual edits of the title and of the form are gone)" \
+  '[ "$(form_matches "$FORM_FR" fr)" = ok ] && [ "$(form_matches "$FORM_EN" en)" = ok ]'
+check "...and left the CF7 default form untouched (ID, title, modified time, form, mail)" '[ -n "$DEFAULT_STATE" ] && [ "$(default_form_state)" = "$DEFAULT_STATE" ]'
+check "the import output shows no password" 'no_secret_in "$TMP/content-out.txt"'
+load_ids
+
 echo "Content script: bad input and unreadable files give a clean error and change nothing"
 # edit_json FILE PYTHON-STATEMENT-ON-d: load FILE as d, run the statement, write it back.
 edit_json() { python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p, encoding="utf-8")); exec(sys.argv[2]); json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False)' "$1" "$2"; }
@@ -385,6 +441,32 @@ RC_ALT2=$?
 check "R67c: a normal import --force restores the original alt texts (every pair ok again)" '[ "$RC_ALT2" = 0 ] && media_ok && [ "$(att_count)" = 18 ]'
 load_ids
 check "the pages exist again after these checks" 'all_ids_found'
+# Phase 4a: a form file that cannot be used stops the import before anything changes (copies of content/ only).
+echo "Content script: a broken form file stops the import and changes nothing (Phase 4a)"
+for variant in syntax-error no-mail-key not-an-object; do
+  BADF_DIR="$TMP/content-bad-form-$variant"
+  cp -R "$P/content" "$BADF_DIR"
+  mkdir -p "$BADF_DIR/forms"
+  case $variant in
+    syntax-error) printf '{"title": "Broken", "form": ' > "$BADF_DIR/forms/booking.en.json" ;;
+    no-mail-key) printf '{"title": "No mail", "form": "<p>x</p>", "messages": {}}' > "$BADF_DIR/forms/booking.en.json" ;;
+    not-an-object) printf '["not", "an", "object"]' > "$BADF_DIR/forms/booking.en.json" ;;
+  esac
+  SUM_BF=$(post_sum); IDS_BF=$(att_ids); MENUS_BF=$(menu_pages); NAV_BF=$(nav_menus); PAGES_BF=$ALL_IDS
+  FORMS_BF="$(form_ids booking.fr)-$(form_ids booking.en)-$(form_count)"
+  run_content import --force --dir "$BADF_DIR"
+  RC_BF=$?
+  check "$variant: the import with a broken booking.en.json fails (non-zero status)" '[ "$RC_BF" != 0 ]'
+  check "$variant: the error says: Nothing was changed." 'contains "$TMP/content-out.txt" "Nothing was changed."'
+  check "$variant: the error names booking.en.json" 'contains "$TMP/content-out.txt" "booking.en.json"'
+  check "$variant: no TypeError, Fatal error, Uncaught or Warning in the output" 'no_crash_in "$TMP/content-out.txt"'
+  check "$variant: nothing changed in posts, post meta, translations, attachments" '[ -n "$SUM_BF" ] && [ "$(post_sum)" = "$SUM_BF" ] && [ "$(att_ids)" = "$IDS_BF" ]'
+  check "$variant: the ten pages keep their IDs (an old page was not deleted)" '[ "$(page_count)" = 10 ] && load_ids && [ "$ALL_IDS" = "$PAGES_BF" ]'
+  check "$variant: both forms keep their IDs and there are still 3 forms (no duplicate, none deleted)" '[ "$FORMS_BF" = "$(form_ids booking.fr)-$(form_ids booking.en)-$(form_count)" ] && [ "$(form_count)" = 3 ]'
+  check "$variant: the menus and their assignment to the languages are unchanged" '[ -n "$MENUS_BF" ] && [ "$(menu_pages)" = "$MENUS_BF" ] && [ "$(nav_menus)" = "$NAV_BF" ]'
+  check "$variant: the output shows no password" 'no_secret_in "$TMP/content-out.txt"'
+done
+load_ids
 # R68: the credential words are not checked on the privacy policy, and are checked on every other page.
 # Phase 3b-2 (item 8): the price and duration detectors catch amounts and numbers, and leave general words alone.
 check "price_amounts finds digits next to CHF, Fr., francs, euro and EUR, and no general word about prices" \
@@ -687,8 +769,9 @@ tally "$TMP/pages.txt"
 # FAIL) and count the lines:
 #   python3 -I -B tests/helpers/check_pages.py http://127.0.0.1:1 X | grep -c "^PASS \|^FAIL "
 # 380 for the eight pages of Phase 3b-2; 515 for the ten pages of Phase 3b-3 (footer link, French typography, contact
-# and privacy checks). The implementer sets the final number if a check is added or removed during the green phase.
-PAGE_CHECKS=519
+# and privacy checks); 519 after R75-R86; 571 for Phase 4a (booking form, privacy wording about it, no form on the other
+# pages). The implementer sets the final number if a check is added or removed during the green phase.
+PAGE_CHECKS=571
 check "the page checker produced exactly $PAGE_CHECKS checks for the ten pages" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -eq "$PAGE_CHECKS" ]'
 
 echo "No external requests"
@@ -701,6 +784,57 @@ for pair in "/:fr-home" "/soins/:fr-services" "/la-clinique/:fr-about" "/contact
   CSS=$(sed -n 's/^REFS=[0-9]* CSS=\([0-9]*\) .*/\1/p' "$TMP/ext-$name.txt")
   check "$path: the Elementor and theme stylesheets were followed (CSS files: ${CSS:-0} >= 4)" '[ "${CSS:-0}" -ge 4 ]'
 done
+
+echo "Booking form (Phase 4a): submissions through Contact Form 7's REST endpoint, mail in Mailpit"
+# POST multipart/form-data to /wp-json/contact-form-7/v1/contact-forms/ID/feedback with _wpcf7, _wpcf7_version,
+# _wpcf7_locale, _wpcf7_unit_tag, _wpcf7_container_post and the fields (see tests/helpers/check_booking.py). Mailpit is
+# shared: every submission carries MAIL_MARK, and only messages found by it are read; the exit trap deletes them.
+check "Mailpit answers on 127.0.0.1:8025 (shared service; this suite only touches messages that contain its own marker)" \
+  '[ "$(curl -s -o /dev/null -w "%{http_code}" --noproxy "*" --max-time 5 -H "Host: 127.0.0.1:8025" "$MAILPIT/api/v1/info")" = 200 ]'
+check "before the submissions Mailpit holds no message with this run's marker" '[ "$(mail_count)" = 0 ]'
+FORM_FR=$(form_ids booking.fr); FORM_EN=$(form_ids booking.en)
+TITLE_ACCENT="Maison Aurélia, Smile. Genève"
+TITLE_ASCII="Maison Aurelia, Smile. Geneve"
+# Row counts of the three tables a submission must not grow. Transients are left out: WordPress itself may write
+# and delete a transient (for example the cron lock) on any request; CF7 6.2.6 uses none (checked in its code).
+# The option secret_key is left out too: WordPress creates it once, with a random value, the first time anything asks
+# wp_hash() for a scheme without its own key constant (CF7's posted-data hash does); it holds nothing about a visitor.
+db_rows() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT (SELECT COUNT(*) FROM maison_aurelia.wp_posts), (SELECT COUNT(*) FROM maison_aurelia.wp_postmeta), (SELECT COUNT(*) FROM maison_aurelia.wp_options WHERE option_name NOT LIKE '\\_transient\\_%' AND option_name NOT LIKE '\\_site\\_transient\\_%' AND option_name <> 'secret_key')" 2>/dev/null | tr '\t' ' '; }
+wpx option update blogname "$TITLE_ACCENT" >/dev/null 2>&1
+check "the site title is set for the test to a value with a comma, a dot and an accented letter" '[ "$(wpx option get blogname 2>/dev/null)" = "$TITLE_ACCENT" ]'
+opt_names() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT option_name FROM maison_aurelia.wp_options WHERE option_name NOT LIKE '\\_transient\\_%' AND option_name NOT LIKE '\\_site\\_transient\\_%' ORDER BY 1" 2>/dev/null; }
+opt_names > "$TMP/options-before.txt"
+ROWS_BEFORE=$(db_rows)
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" full "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$TITLE_ACCENT" > "$TMP/booking.txt" 2>&1
+wpx option update blogname "$TITLE_ASCII" >/dev/null 2>&1
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" title "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$TITLE_ASCII" > "$TMP/booking-title.txt" 2>&1
+ROWS_AFTER=$(db_rows)
+opt_names > "$TMP/options-after.txt"
+# A dump of the whole test database after the submissions (mode 600, in the test's own temp dir, never printed, deleted
+# at once): every submission carried MAIL_MARK in its email address and message, so a stored submission would show it.
+( umask 077; mariadb-dump --socket="$SOCK" --skip-comments maison_aurelia > "$TMP/db-after.sql" 2>/dev/null )
+DUMP_LINES=$(grep -c . "$TMP/db-after.sql" 2>/dev/null); DUMP_MARK=$(grep -c -F "$MAIL_MARK" "$TMP/db-after.sql" 2>/dev/null)
+DUMP_NAMES=$(grep -c -F -e "Zoé O’Brien-Müller" -e "Test Visitor" -e "Demande de test" "$TMP/db-after.sql" 2>/dev/null)
+rm -f "$TMP/db-after.sql"
+# secret_key: facts only (does it exist, its length, does it hold the marker); the value itself is never shown.
+SECRET_FACTS=$(mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT COUNT(*), COALESCE(MAX(CHAR_LENGTH(option_value)), 0), COALESCE(MAX(LOCATE('$MAIL_MARK', option_value)), 0) FROM maison_aurelia.wp_options WHERE option_name = 'secret_key'" 2>/dev/null | tr '\t' ' ')
+wpx option update blogname "$SITE_NAME" >/dev/null 2>&1
+tally "$TMP/booking.txt"
+tally "$TMP/booking-title.txt"
+check "the booking checker produced its checks (at least 70)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/booking.txt")" -ge 70 ]'
+check "the site title is back to the value of .env.local" '[ "$(wpx option get blogname 2>/dev/null)" = "$SITE_NAME" ]'
+check "the rows of wp_posts, wp_postmeta and wp_options (without transients) are the same before and after all the submissions (nothing is stored, and at least 15 submissions were really accepted: ${ROWS_BEFORE:-none} / ${ROWS_AFTER:-none})" \
+  '[ -n "$ROWS_BEFORE" ] && [ "$ROWS_BEFORE" = "$ROWS_AFTER" ] && [ "$(grep -c "^PASS \[.* status mail_sent" "$TMP/booking.txt")" -ge 15 ]'
+check "the submissions added no option except WordPress's secret_key and removed none (added: $(comm -13 "$TMP/options-before.txt" "$TMP/options-after.txt" | tr '\n' ' ')removed: $(comm -23 "$TMP/options-before.txt" "$TMP/options-after.txt" | tr '\n' ' '))" \
+  '[ -s "$TMP/options-before.txt" ] && [ -z "$(comm -13 "$TMP/options-before.txt" "$TMP/options-after.txt" | grep -vx secret_key)" ] && [ -z "$(comm -23 "$TMP/options-before.txt" "$TMP/options-after.txt")" ]'
+check "secret_key is WordPress's random key (wp_salt, 64 characters; one row) and holds nothing of a submission (count, length, marker position: ${SECRET_FACTS:-none})" \
+  '[ "$SECRET_FACTS" = "1 64 0" ]'
+check "no row of the whole database holds this run's marker, nor a submitted name or message after the submissions (dump of ${DUMP_LINES:-0} lines: marker ${DUMP_MARK:-?}, names and messages ${DUMP_NAMES:-?})" \
+  '[ "${DUMP_LINES:-0}" -gt 100 ] && [ "$DUMP_MARK" = 0 ] && [ "$DUMP_NAMES" = 0 ]'
+check "Flamingo (which would store submissions as posts) is not active" '! wpx plugin is-active flamingo >/dev/null 2>&1'
+check "no password appears in the booking output" 'no_secret_in "$TMP/booking.txt" && no_secret_in "$TMP/booking-title.txt"'
+mail_delete
+check "the test mail of this run was deleted from Mailpit again (found by the marker only)" '[ "$(mail_count)" = 0 ]'
 
 echo "Phase 3b-3: map shortcode and file, French typography rule, cookies"
 check "the [mas_map] shortcode is registered by the theme" '[ "$(ev "echo shortcode_exists( \"mas_map\" ) ? \"yes\" : \"no\";")" = yes ]'
@@ -720,6 +854,7 @@ for t in (\"Qui ?\", \"a :b\", \"08:00–18:00\", \"http://127.0.0.1:8091/a?b
     assert not c.french_spacing_problems(t), t
 " "$ROOT/tests/helpers"'
 # D: the only cookie the site set was the Polylang one, pll_language; PLL_COOKIE false removes it. Header names only, no cookie jar.
+# Phase 4a: this loop runs after the booking submissions above, so it also covers a page view after a submission.
 for path in / /soins/ /la-clinique/ /contact/ /confidentialite/ /en/ /en/services/ /en/about/ /en/contact-us/ /en/privacy/; do
   curl -s -D "$TMP/cookie-hdr.txt" -o "$TMP/cookie-body.html" --noproxy '*' --max-time 20 "$ORIGIN$path"
   check "$path: status 200 and no Set-Cookie header (no cookie jar, header names only)" \

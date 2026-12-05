@@ -734,6 +734,167 @@ textarea:focus-visible {
 }
 
 /*
+ * The booking form on the Contact page (Contact Form 7, Phase 4a): white fields with a violet border on the lavender
+ * card, labels above the fields, the submit button a violet pill with white text. Error messages and the status box
+ * use the palette (deep violet, bold), never a colour of their own.
+ */
+.mas-booking-form {
+	margin-top: 0.5rem;
+}
+
+.mas-booking-form p,
+.mas-booking-form fieldset {
+	margin: 0 0 1.25rem;
+}
+
+.mas-booking-form label,
+.mas-booking-form legend {
+	display: block;
+	color: var(--mas-text);
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.mas-booking-form fieldset {
+	min-width: 0;
+	padding: 0;
+	border: 0;
+}
+
+.mas-booking-form legend {
+	margin-bottom: 0.4rem;
+	padding: 0;
+}
+
+.mas-booking-form input[type="text"],
+.mas-booking-form input[type="email"],
+.mas-booking-form input[type="tel"],
+.mas-booking-form select,
+.mas-booking-form textarea {
+	box-sizing: border-box;
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	margin-top: 0.4rem;
+	padding: 0.7rem 0.9rem;
+	border: 1px solid var(--mas-violet);
+	border-radius: 12px;
+	background: var(--mas-white);
+	color: var(--mas-text);
+	font-family: var(--mas-sans);
+	font-size: 1rem;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.mas-booking-form textarea {
+	min-height: 8rem;
+	resize: vertical;
+}
+
+/* The privacy link in the consent text is underlined, not told apart by its colour only (axe link-in-text-block). */
+.mas-booking-form a {
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
+.mas-booking-form .mas-booking-form__hint {
+	display: block;
+	margin-top: 0.2rem;
+	font-size: 0.9375rem;
+	font-weight: 400;
+}
+
+.mas-booking-form .wpcf7-radio .wpcf7-list-item {
+	display: inline-block;
+	margin: 0 1.5rem 0 0;
+}
+
+.mas-booking-form .wpcf7-list-item label {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	font-weight: 400;
+}
+
+/* Consent: the text comes first in the label (so an error message follows it), the checkbox sits in front of it. */
+.mas-booking-form .mas-booking-form__consent label {
+	position: relative;
+	padding-left: 1.85rem;
+	font-weight: 400;
+}
+
+.mas-booking-form .wpcf7-acceptance .wpcf7-list-item {
+	margin: 0;
+}
+
+/* CF7 makes the field wrapper position: relative; here the checkbox is placed against the label instead. */
+.mas-booking-form .mas-booking-form__consent .wpcf7-form-control-wrap {
+	position: static;
+}
+
+.mas-booking-form .mas-booking-form__consent input[type="checkbox"] {
+	position: absolute;
+	top: 0.2rem;
+	left: 0;
+}
+
+.mas-booking-form input[type="radio"],
+.mas-booking-form input[type="checkbox"] {
+	width: 1.15rem;
+	height: 1.15rem;
+	margin: 0;
+	accent-color: var(--mas-violet);
+	flex: none;
+}
+
+.mas-booking-form .wpcf7-submit,
+.mas-booking-form .wpcf7-submit:hover,
+.mas-booking-form .wpcf7-submit:focus {
+	display: inline-block;
+	max-width: 100%;
+	padding: 0.95rem 1.9rem;
+	border: 1px solid var(--mas-violet);
+	border-radius: 999px;
+	background: var(--mas-violet);
+	color: var(--mas-white);
+	font-family: var(--mas-sans);
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: normal;
+	cursor: pointer;
+}
+
+.mas-booking-form .wpcf7-submit:hover {
+	border-color: var(--mas-violet-deep);
+	background: var(--mas-violet-deep);
+}
+
+.mas-booking-form .wpcf7-not-valid-tip {
+	display: block;
+	margin-top: 0.35rem;
+	color: var(--mas-violet-deep);
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+.mas-booking-form .wpcf7-not-valid {
+	border-width: 2px;
+	border-color: var(--mas-violet-deep);
+}
+
+.mas-booking-form .wpcf7 form .wpcf7-response-output,
+.mas-booking-form .wpcf7-response-output {
+	margin: 1rem 0 0;
+	padding: 0.8rem 1rem;
+	border: 2px solid var(--mas-violet);
+	border-radius: 12px;
+	background: var(--mas-white);
+	color: var(--mas-text);
+}
+
+/*
  * Windows high contrast (forced colors): the browser drops gradient backgrounds, so the gold disappears. The frames
  * keep a 1 px outline in the system text colour, and the masked icons a system-colour fill.
  */

@@ -2,7 +2,8 @@
 # Import the pages of content/ into WordPress (Elementor's own JSON export format), or export them back.
 #   bash scripts/content.sh import [--force] [--dir DIR]
 #   bash scripts/content.sh export [--dir DIR]
-# DIR (default: content/) holds pages/NAME.LANG.json and menus.json. WordPress must be installed
+# DIR (default: content/) holds pages/NAME.LANG.json, menus.json, media/ and forms/NAME.LANG.json (Contact Form 7
+# forms, created once and then updated in place with the same ID). WordPress must be installed
 # (bash scripts/install.sh). The repository is the source of truth:
 #   - import creates the pages, links the translations, sets the front page and builds the menus; if a page
 #     already exists it refuses and changes nothing, unless --force is given (then the page is deleted and

@@ -1,0 +1,25 @@
+{
+    "title": "Demande de rendez-vous (français)",
+    "form": "<div class=\"mas-booking-form__fields\">\n<p><label>Nom et prénom (obligatoire)<br>[text* your-name autocomplete:name minlength:2 maxlength:80]</label></p>\n<p><label>E-mail (obligatoire)<br>[email* your-email autocomplete:email maxlength:120]</label></p>\n<p><label>Téléphone (facultatif)<br>[tel your-phone autocomplete:tel maxlength:30]</label></p>\n<fieldset class=\"mas-booking-form__group\"><legend>Langue de contact (obligatoire)</legend>[radio contact-language use_label_element \"Français|fr\" \"English|en\"]</fieldset>\n<p><label>Soin souhaité (obligatoire)<br>[select* service first_as_label \"Choisir un soin\" \"Soins généraux\" \"Hygiène\" \"Implants\" \"Dentisterie esthétique\"]</label></p>\n<p><label>Message (facultatif)<span class=\"mas-booking-form__hint\">Merci de ne pas indiquer d’informations sur votre santé ; elles seront abordées lors du rendez-vous.</span>[textarea your-message x5 maxlength:1000]</label></p>\n<p class=\"mas-booking-form__consent\"><label><span class=\"mas-booking-form__consent-text\">J’accepte que ma demande soit envoyée par e-mail à la clinique, comme décrit dans la <a href=\"/confidentialite/\">politique de confidentialité</a> (obligatoire).</span> [acceptance consent]</label></p>\n<p class=\"mas-booking-form__submit\">[submit \"Envoyer la demande\"]</p>\n</div>",
+    "mail": {
+        "subject": "Demande de rendez-vous : [service]",
+        "sender": "[_site_title] <no-reply@example.com>",
+        "recipient": "rendez-vous@example.com",
+        "body": "Nouvelle demande de rendez-vous\n\nNom : [your-name]\nE-mail : [your-email]\nTéléphone : [your-phone]\nLangue de contact : [contact-language]\nSoin : [service]\nMessage : [your-message]\n\n--\nEnvoyé depuis le site de démonstration.",
+        "additional_headers": "Reply-To: [your-email]",
+        "use_html": false
+    },
+    "messages": {
+        "mail_sent_ok": "Merci, votre demande a été envoyée à la clinique. Ceci est un site de démonstration.",
+        "mail_sent_ng": "L’envoi a échoué. Veuillez réessayer plus tard ou appeler la clinique.",
+        "validation_error": "Un ou plusieurs champs contiennent une erreur. Veuillez vérifier et corriger.",
+        "spam": "L’envoi a échoué. Veuillez réessayer plus tard.",
+        "accept_terms": "Veuillez accepter l’envoi de votre demande pour continuer.",
+        "invalid_required": "Veuillez remplir ce champ.",
+        "invalid_too_long": "Ce champ est trop long.",
+        "invalid_too_short": "Ce champ est trop court.",
+        "invalid_email": "Veuillez saisir une adresse e-mail valide.",
+        "invalid_tel": "Veuillez saisir un numéro de téléphone valide (6 à 15 chiffres)."
+    },
+    "additional_settings": "acceptance_as_validation: on"
+}
