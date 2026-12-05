@@ -11,10 +11,14 @@ http://127.0.0.1:${MAS_SITE_PORT}, http://localhost:${MAS_SITE_PORT} {
 	root * "${MAS_ROOT}/public"
 	encode zstd gzip
 
-	# Browsers must trust the Content-Type and never sniff (e.g. the theme's SVG icons stay images). "defer" sets the
-	# header when the response is written, so it replaces the one WordPress sends on some pages: never twice.
+	# Security headers on every response. nosniff: browsers trust the Content-Type (the theme's SVG icons stay
+	# images). SAMEORIGIN, not DENY: the Elementor editor shows the page in a same-origin frame. Referrer-Policy: other
+	# sites get only the origin, never the path. "defer" sets them when the response is written, so they replace the
+	# ones WordPress sends on some pages (login, admin): each header is sent once.
 	header {
 		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
 		defer
 	}
 

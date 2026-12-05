@@ -382,9 +382,17 @@ assert first == \"defined( \x27ABSPATH\x27 ) || exit;\", (sys.argv[1], first)
 SVG_URL="$ORIGIN/wp-content/themes/maison-aurelia-child/assets/icons/tooth.svg"
 curl -s -D "$TMP/svg-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$SVG_URL"
 curl -s -D "$TMP/home-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$ORIGIN/"
+curl -s -D "$TMP/login-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$ORIGIN/wp-login.php"
 check "the test Caddy serves the icon SVG as image/svg+xml with X-Content-Type-Options: nosniff" \
   'grep -qiE "^HTTP/[0-9.]+ 200" "$TMP/svg-headers.txt" && grep -qi "^content-type: image/svg+xml" "$TMP/svg-headers.txt" && grep -qiE "^x-content-type-options: nosniff" "$TMP/svg-headers.txt"'
-check "the front page carries X-Content-Type-Options exactly once" '[ "$(grep -ci "^x-content-type-options:" "$TMP/home-headers.txt")" = 1 ]'
+# The security headers, each exactly once with its value, on a static file, the front page and the login page
+# (WordPress sends some of them itself on the login page: Caddy replaces them, never doubles them). SAMEORIGIN, not
+# DENY: the Elementor editor shows the page in a same-origin frame.
+sec_header() { [ "$(grep -ci "^$2:" "$1")" = 1 ] && grep -qiE "^$2: *$3"$'\r'"?$" "$1"; }
+for h in svg home login; do
+  check "security headers on the $h response: nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy strict-origin-when-cross-origin, each once" \
+    'sec_header "$TMP/$h-headers.txt" x-content-type-options nosniff && sec_header "$TMP/$h-headers.txt" x-frame-options SAMEORIGIN && sec_header "$TMP/$h-headers.txt" referrer-policy strict-origin-when-cross-origin'
+done
 check "no tracked file uses light oak #D9BE9A or dark walnut #5B4636 (only the tests, which forbid them, and the plan's history name them)" \
   '! (cd "$ROOT" && git grep -qiE "D9BE9A|5B4636" -- . ":!tests/" ":!docs/PLAN.md")'
 for f in home.fr.json home.en.json; do

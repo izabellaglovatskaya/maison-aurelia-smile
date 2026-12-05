@@ -22,7 +22,8 @@ done, with the design "white, lavender, violet, metallic gold". The other pages 
 
 The palette is white, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` for buttons and links, deep violet `#4A3277`
 for headings and `#2B2A33` for text. Metallic gold is decoration only, always through the CSS variable `--gold-metal`,
-never a text colour. The full rules are in [docs/PLAN.md](docs/PLAN.md), "Design". Three things to keep in mind when
+never a text colour. The full rules are in [docs/PLAN.md](docs/PLAN.md), "Design". The 10 gold elements of the home
+page are listed in [docs/PLAN.md](docs/PLAN.md) ("The gold finish of the home page"). Three things to keep in mind when
 editing:
 
 - **Hero passe-partout and the gold-rimmed button:** some sizes are set twice, in Elementor and in the child theme's

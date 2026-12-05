@@ -651,3 +651,23 @@ textarea:focus-visible {
 	margin: 1.5rem 0 0;
 	font-size: 0.875rem;
 }
+
+/*
+ * Windows high contrast (forced colors): the browser drops gradient backgrounds, so the gold disappears. The frames
+ * keep a 1 px outline in the system text colour, and the masked icons a system-colour fill.
+ */
+@media (forced-colors: active) {
+	.mas-card-frame,
+	.mas-hero__frame,
+	.mas-emergency,
+	.mas-btn-gold .elementor-button {
+		border: 1px solid CanvasText;
+	}
+
+	.mas-icon,
+	.mas-monogram,
+	.mas-review__quote {
+		forced-color-adjust: none;
+		background: CanvasText;
+	}
+}

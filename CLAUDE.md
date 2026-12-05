@@ -131,8 +131,8 @@ This also applies to agents. Read-only checks print counts only.
   - Deep violet `#4A3277` is for headings. Body text is `#2B2A33`.
 - **Contrast:** text contrast ≥ 4.5:1, checked with axe-core at 375 px and desktop width (0 violations and 0
   undecided elements). Every text colour above passes on white and on both lavenders.
-- **Metallic gold:** decoration only, always through the CSS variable `--gold-metal` (the one place where the gold
-  colours are written).
+- **Metallic gold:** decoration only, always through the CSS variable `--gold-metal` (the only place in the theme's
+  CSS where the gold colours are written).
   - Gold is never a text colour, and it never lies under or over text.
   - Gold elements are empty and `aria-hidden`. No animation.
   - Violet stays the main accent: buttons stay violet, gold is a thin finish.

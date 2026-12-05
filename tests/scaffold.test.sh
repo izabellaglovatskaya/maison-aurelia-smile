@@ -156,6 +156,14 @@ echo "Test suites"
 check "no check of any test suite calls exit outside a subshell (an early exit stays one failed check)" \
   '! grep -nE "\|\| exit [0-9]+; done'"'"'" "$ROOT"/tests/*.test.sh | grep -vE "done \)'"'"'" | grep -q .'
 
+echo "Design documentation"
+# flat FILE: the file's text on one line (Markdown wraps lines anywhere).
+flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
+check "CLAUDE.md rule 12 says --gold-metal is the only place in the theme's CSS where the gold colours are written" \
+  'flat "$ROOT/CLAUDE.md" | grep -qF "the only place in the theme'"'"'s CSS where the gold colours are written" && ! flat "$ROOT/CLAUDE.md" | grep -qF "the one place where the gold colours are written"'
+check "the README points to the list of the 10 gold elements in the plan" \
+  'flat "$ROOT/README.md" | grep -qF "The 10 gold elements of the home page are listed in [docs/PLAN.md](docs/PLAN.md)"'
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

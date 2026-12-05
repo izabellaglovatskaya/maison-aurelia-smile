@@ -280,6 +280,29 @@ async function goldButtonStates(page, tag) {
   await page.mouse.move(0, 0);
 }
 
+// Windows high contrast (forced colors): the browser drops gradient backgrounds, so the gold vanishes. The frames
+// must then keep a visible outline in a system colour, and the masked icons a system-colour fill.
+async function forcedColorsChecks(page, tag) {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const fc = await page.evaluate(() => {
+    const frames = [...document.querySelectorAll('.mas-card-frame, .mas-hero__frame, .mas-emergency, .mas-btn-gold .elementor-button')].map((e) => {
+      const s = getComputedStyle(e);
+      return { cls: e.className.split(' ')[0], ok: s.borderTopStyle === 'solid' && parseFloat(s.borderTopWidth) >= 1 && s.borderTopColor !== 'rgba(0, 0, 0, 0)' };
+    });
+    const icons = [...document.querySelectorAll('.mas-icon, .mas-monogram, .mas-review__quote')].map((e) => {
+      const s = getComputedStyle(e);
+      return { cls: e.className.split(' ')[0], ok: s.forcedColorAdjust === 'none' && !/rgba\(0, 0, 0, 0\)/.test(s.backgroundColor) };
+    });
+    return { frames, icons };
+  });
+  await page.emulateMedia({ forcedColors: 'none' });
+  const badF = fc.frames.filter((f) => !f.ok); const badI = fc.icons.filter((f) => !f.ok);
+  check(`${tag} forced colors: every gold frame keeps a solid system-colour border (${fc.frames.length}; missing: ${[...new Set(badF.map((f) => f.cls))].join(' ') || 'none'})`,
+    fc.frames.length >= 7 && badF.length === 0);
+  check(`${tag} forced colors: every masked icon keeps a system-colour fill (${fc.icons.length}; missing: ${[...new Set(badI.map((f) => f.cls))].join(' ') || 'none'})`,
+    fc.icons.length >= 9 && badI.length === 0);
+}
+
 async function publicChecks(shots) {
   fs.mkdirSync(shots, { recursive: true });
   const browser = await chromium.launch();
@@ -468,6 +491,7 @@ async function publicChecks(shots) {
       check(`${tag} the first Tab reaches the skip link`, /mas-skip-link/.test(focus.cls));
       check(`${tag} the focus is visible (outline ${focus.outlineStyle} ${focus.outlineWidth}px)`, focus.outlineStyle !== 'none' && focus.outlineWidth >= 2);
       await goldButtonStates(page, tag);
+      await forcedColorsChecks(page, tag);
       check(`${tag} no request left the site (${blocked.length} blocked: ${[...new Set(blocked)].join(' ') || 'none'})`, blocked.length === 0);
       await context.close();
     }
