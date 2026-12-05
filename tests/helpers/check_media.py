@@ -55,6 +55,140 @@ def walk(e):
         yield from walk(c)
 
 
+PAGES = {  # page key -> {lang: (title, slug)}
+    "home": {"fr": "Accueil", "en": "Home"}, "services": {"fr": "Soins", "en": "Services"},
+    "about": {"fr": "La clinique", "en": "About"}, "contact": {"fr": "Contact", "en": "Contact us"},
+}
+APPT = {"fr": ("Prendre rendez-vous", "/contact/#rendez-vous"), "en": ("Book an appointment", "/en/contact-us/#appointment")}
+BOOKING_ID = {"fr": "rendez-vous", "en": "appointment"}
+CAPTION = {"fr": "Photo d'illustration", "en": "Illustrative photo"}
+CARE = ["care-dental-instruments", "care-hygiene-toothbrushes", "care-implant-model", "care-aesthetic-smile"]
+DOCTORS = ["Élise Varenne", "Mathieu Delorme", "Inès Fontanel"]
+DOCTOR_LABEL = {"fr": "Profil de démonstration", "en": "Demo profile"}
+MENUS = {
+    "fr": [("Accueil", "home"), ("Soins", "services"), ("La clinique", "about"), ("Contact", "contact")],
+    "en": [("Home", "home"), ("Services", "services"), ("About", "about"), ("Contact", "contact")],
+}
+
+
+def load(root, *parts):
+    try:
+        return json.load(open(os.path.join(root, *parts), encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def text_of(e):
+    """All the text-like settings of an element subtree, in one string."""
+    return " ".join(str(v) for x in walk(e) for k, v in x.get("settings", {}).items()
+                    if k in ("title", "text", "editor", "caption", "html"))
+
+
+def page_checks(root, meta):
+    pages_dir = os.path.join(root, "content", "pages")
+    for key, titles in PAGES.items():
+        for lang, title in titles.items():
+            name = "%s.%s.json" % (key, lang)
+            d = load(root, "content", "pages", name)
+            report("%s exists, is valid JSON and has the title %r" % (name, title),
+                   isinstance(d, dict) and d.get("title") == title and bool(d.get("content")))
+            if not isinstance(d, dict) or not d.get("content"):
+                d = {"content": [], "title": ""}
+            els = [x for top in d["content"] for x in walk(top)]
+            imgs = [x for x in els if x.get("widgetType") == "image"]
+            report("%s: every image widget has an empty image url and a known mas_media key" % name,
+                   all(x["settings"].get("image", {}).get("url") == "" and x["settings"].get("mas_media") in SIZES for x in imgs))
+            # Elementor prints a container with isInner false as a top-level "e-parent"; its lazy backgrounds would
+            # then blank the gold of a nested card frame (found in Phase 3b-2).
+            def inner_ok(e, depth):
+                ok = e.get("elType") != "container" or e.get("isInner") is (depth > 0)
+                return ok and all(inner_ok(c, depth + 1) for c in e.get("elements", []))
+            report("%s: only top-level containers have isInner false" % name, all(inner_ok(t, 0) for t in d["content"]))
+            report("%s: every top-level section carries mas-section and e-no-lazyload" % name,
+                   bool(d["content"]) and all({"mas-section", "e-no-lazyload"} <= set(str(t.get("settings", {}).get("css_classes", "")).split())
+                                              for t in d["content"]))
+            links = [(x, x["settings"]["link"]) for x in els if isinstance(x.get("settings", {}).get("link"), dict)]
+            urls = [l.get("url") for _, l in links]
+            report("%s: no link url is empty or a bare #" % name, all(isinstance(u, str) and u.strip() not in ("", "#") for u in urls))
+            report("%s: no link holds a site URL (relative paths, tel:, mailto: and fragments only)" % name,
+                   all(isinstance(u, str) and not re.match(r"https?://|//", u) and "127.0.0.1" not in u and "localhost" not in u for u in urls))
+            ids = {x.get("settings", {}).get("_element_id") for x in els}
+            frags = [u[1:] for u in urls if isinstance(u, str) and u.startswith("#") and len(u) > 1]
+            report("%s: every in-page #fragment link points to an element id on the page" % name, all(f in ids for f in frags))
+            appt_text, appt_url = APPT[lang]
+            appts = [x for x in els if x.get("widgetType") == "button" and x["settings"].get("text") == appt_text]
+            if key != "contact":
+                report("%s: has at least one %r button" % (name, appt_text), len(appts) >= 1)
+            report("%s: every %r button links to %s" % (name, appt_text, appt_url),
+                   all(x["settings"].get("link", {}).get("url") == appt_url for x in appts))
+            # Captions: exactly the illustrative photos have the caption, as a custom Elementor caption.
+            ok_cap = True
+            for x in imgs:
+                st = x["settings"]
+                ill = bool(meta.get(st.get("mas_media"), {}).get("illustrative"))
+                has = st.get("caption_source") == "custom" and st.get("caption") == CAPTION[lang]
+                ok_cap = ok_cap and (has if ill else not st.get("caption"))
+            report("%s: the illustrative photos have the custom caption %r and no other photo has a caption" % (name, CAPTION[lang]), ok_cap)
+            if key == "services":
+                keys = [x["settings"].get("mas_media") for x in imgs]
+                report("%s: the four care photos in order %s" % (name, " ".join(CARE)), keys == CARE)
+                h1 = [x for x in els if x.get("settings", {}).get("header_size") == "h1"]
+                report("%s: exactly one h1" % name, len(h1) == 1)
+                sec_ok = len(imgs) == 4
+                for im in imgs:
+                    best = None
+                    for t in els:
+                        if t.get("elType") != "container" or im not in list(walk(t)):
+                            continue
+                        sub = list(walk(t))
+                        if any(x.get("settings", {}).get("header_size") == "h2" for x in sub):
+                            if best is None or len(sub) < len(list(walk(best))):
+                                best = t
+                    sub = list(walk(best)) if best else []
+                    sec_ok = sec_ok and best is not None and sum(1 for x in sub if x.get("widgetType") == "image") == 1 \
+                        and sum(1 for x in sub if x.get("settings", {}).get("header_size") == "h2") == 1 \
+                        and any(x.get("widgetType") == "text-editor" for x in sub)
+                report("%s: each care photo sits in a section with one h2 and a text" % name, sec_ok)
+                n_details = len(re.findall(r"<details", json.dumps(d)))
+                report("%s: the FAQ has at least 5 <details> elements (%d)" % (name, n_details), n_details >= 5)
+                report("%s: every <details> has a <summary>" % name,
+                       n_details >= 5 and len(re.findall(r"<summary", json.dumps(d))) >= n_details)
+            if key == "about":
+                keys = [x["settings"].get("mas_media") for x in imgs]
+                report("%s: the photos are clinic-reception, clinic-violet-room and team-implant-demonstration" % name,
+                       sorted(keys) == ["clinic-reception", "clinic-violet-room", "team-implant-demonstration"])
+                report("%s: exactly one h1" % name, sum(1 for x in els if x.get("settings", {}).get("header_size") == "h1") == 1)
+                docs = [x for x in els if "mas-doctor" in str(x.get("settings", {}).get("css_classes", "")).split()]
+                report("%s: exactly 3 mas-doctor containers" % name, len(docs) == 3 and all(x.get("elType") == "container" for x in docs))
+                names = [[x["settings"].get("title") for x in walk(dc) if x.get("settings", {}).get("header_size") == "h3"] for dc in docs]
+                report("%s: the profiles are %s, each with one h3 name" % (name, ", ".join(DOCTORS)), names == [[n] for n in DOCTORS])
+                report("%s: each profile has a role, the languages and the label %r, and no image" % (name, DOCTOR_LABEL[lang]),
+                       len(docs) == 3 and all(DOCTOR_LABEL[lang] in text_of(dc) and re.search(r"Langues|Languages", text_of(dc))
+                                              and not any(x.get("widgetType") == "image" for x in walk(dc))
+                                              and sum(1 for x in walk(dc) if x.get("elType") == "widget") >= 4 for dc in docs))
+            if key == "contact":
+                bid = BOOKING_ID[lang]
+                blk = [x for x in els if x.get("settings", {}).get("_element_id") == bid]
+                report("%s: one element has the id %s (the booking block)" % (name, bid), len(blk) == 1)
+                b = blk[0] if len(blk) == 1 else {"elements": []}
+                sub = list(walk(b))
+                dump = json.dumps(b, ensure_ascii=False)
+                report("%s: the booking block has a heading, a tel:+41220000000 link, a mailto:contact@example.com link and says it is fictional/demo" % name,
+                       len(blk) == 1 and any(x.get("widgetType") == "heading" for x in sub)
+                       and "tel:+41220000000" in dump and "mailto:contact@example.com" in dump
+                       and re.search(r"fictif|fictional", text_of(b), re.I) is not None)
+    files = sorted(f for f in os.listdir(pages_dir) if f.endswith(".json")) if os.path.isdir(pages_dir) else []
+    report("content/pages holds exactly the 8 page files", files == sorted("%s.%s.json" % (k, l) for k in PAGES for l in ("fr", "en")))
+    report("page titles give the agreed slugs (soins, services, la-clinique, about, contact, contact-us)",
+           [PAGES[k][l] for k, l in (("services", "fr"), ("services", "en"), ("about", "fr"), ("about", "en"), ("contact", "fr"), ("contact", "en"))]
+           == ["Soins", "Services", "La clinique", "About", "Contact", "Contact us"])
+    m = load(root, "content", "menus.json") or {}
+    for lang, want in MENUS.items():
+        items = ((m.get("menus") or {}).get(lang) or {}).get("items") or []
+        report("menus.json %s: the items are %s" % (lang, ", ".join("%s (%s)" % w for w in want)),
+               [(i.get("label"), i.get("page")) for i in items] == want)
+
+
 def main(root):
     media_dir = os.path.join(root, "content", "media")
     files = sorted(f for f in os.listdir(media_dir) if f.endswith(".webp")) if os.path.isdir(media_dir) else []
@@ -157,6 +291,7 @@ def main(root):
                bool(imgs) and all(x["settings"].get("image", {}).get("url") == "" and x["settings"].get("mas_media") in SIZES for x in imgs))
         report("%s: the hero image has no background-image setting under text" % name,
                not any("background_image" in json.dumps(x.get("settings", {})) for x in els if x.get("id") in ("a70001", "a70002")))
+    page_checks(root, meta)
 
 
 if __name__ == "__main__":

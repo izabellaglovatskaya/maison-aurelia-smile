@@ -1,0 +1,1501 @@
+{
+    "content": [
+        {
+            "id": "3d8893b",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "88",
+                    "right": "24",
+                    "bottom": "72",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "56",
+                    "right": "20",
+                    "bottom": "48",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload mas-page-intro",
+                "background_background": "classic",
+                "__globals__": {
+                    "background_color": "globals/colors?id=masl002"
+                }
+            },
+            "elements": [
+                {
+                    "id": "155f940",
+                    "elType": "container",
+                    "settings": {
+                        "content_width": "full",
+                        "flex_direction": "row",
+                        "flex_direction_mobile": "column",
+                        "flex_gap": {
+                            "unit": "px",
+                            "column": "48",
+                            "row": "48",
+                            "isLinked": true
+                        },
+                        "flex_gap_mobile": {
+                            "unit": "px",
+                            "column": "24",
+                            "row": "24",
+                            "isLinked": true
+                        },
+                        "flex_align_items": "center",
+                        "flex_align_items_mobile": "stretch",
+                        "flex_justify_content": "space-between",
+                        "padding": {
+                            "unit": "px",
+                            "top": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "left": "0",
+                            "isLinked": true
+                        },
+                        "css_classes": "mas-media-row"
+                    },
+                    "elements": [
+                        {
+                            "id": "2c71678",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "flex_gap": {
+                                    "unit": "px",
+                                    "column": "16",
+                                    "row": "16",
+                                    "isLinked": true
+                                },
+                                "width": {
+                                    "unit": "%",
+                                    "size": 50,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "0",
+                                    "right": "0",
+                                    "bottom": "0",
+                                    "left": "0",
+                                    "isLinked": true
+                                }
+                            },
+                            "elements": [
+                                {
+                                    "id": "0404b5d",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "title": "La clinique",
+                                        "header_size": "h1",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "700",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 48,
+                                            "sizes": []
+                                        },
+                                        "typography_font_size_mobile": {
+                                            "unit": "px",
+                                            "size": 34,
+                                            "sizes": []
+                                        },
+                                        "typography_line_height": {
+                                            "unit": "em",
+                                            "size": 1.15,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "title_color": "globals/colors?id=secondary"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "heading"
+                                },
+                                {
+                                    "id": "5a3181a",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "editor": "<p>Maison Aurelia Smile est une clinique dentaire fictive à Genève, imaginée pour cette démonstration. Le cabinet est calme et lumineux, et l’équipe prend le temps d’expliquer chaque étape des soins.</p>",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "400",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 19,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "text_color": "globals/colors?id=text"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "text-editor"
+                                }
+                            ],
+                            "isInner": true
+                        },
+                        {
+                            "id": "fc792cc",
+                            "elType": "widget",
+                            "settings": {
+                                "mas_media": "clinic-reception",
+                                "image": {
+                                    "id": "",
+                                    "url": ""
+                                },
+                                "image_size": "full",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "image_border_radius": {
+                                    "unit": "px",
+                                    "top": "16",
+                                    "right": "16",
+                                    "bottom": "16",
+                                    "left": "16",
+                                    "isLinked": true
+                                },
+                                "_css_classes": "mas-photo",
+                                "_element_width": "initial",
+                                "_element_custom_width": {
+                                    "unit": "%",
+                                    "size": 46,
+                                    "sizes": []
+                                },
+                                "_element_custom_width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                }
+                            },
+                            "elements": [],
+                            "widgetType": "image"
+                        }
+                    ],
+                    "isInner": true
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "1f5aae2",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload"
+            },
+            "elements": [
+                {
+                    "id": "bd8e7bb",
+                    "elType": "container",
+                    "settings": {
+                        "content_width": "full",
+                        "flex_direction": "row",
+                        "flex_direction_mobile": "column",
+                        "flex_gap": {
+                            "unit": "px",
+                            "column": "48",
+                            "row": "48",
+                            "isLinked": true
+                        },
+                        "flex_gap_mobile": {
+                            "unit": "px",
+                            "column": "24",
+                            "row": "24",
+                            "isLinked": true
+                        },
+                        "flex_align_items": "center",
+                        "flex_align_items_mobile": "stretch",
+                        "flex_justify_content": "space-between",
+                        "padding": {
+                            "unit": "px",
+                            "top": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "left": "0",
+                            "isLinked": true
+                        },
+                        "css_classes": "mas-media-row"
+                    },
+                    "elements": [
+                        {
+                            "id": "42238e7",
+                            "elType": "widget",
+                            "settings": {
+                                "mas_media": "clinic-violet-room",
+                                "image": {
+                                    "id": "",
+                                    "url": ""
+                                },
+                                "image_size": "full",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "image_border_radius": {
+                                    "unit": "px",
+                                    "top": "16",
+                                    "right": "16",
+                                    "bottom": "16",
+                                    "left": "16",
+                                    "isLinked": true
+                                },
+                                "_css_classes": "mas-photo",
+                                "_element_width": "initial",
+                                "_element_custom_width": {
+                                    "unit": "%",
+                                    "size": 46,
+                                    "sizes": []
+                                },
+                                "_element_custom_width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                }
+                            },
+                            "elements": [],
+                            "widgetType": "image"
+                        },
+                        {
+                            "id": "e3f9adc",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "flex_gap": {
+                                    "unit": "px",
+                                    "column": "16",
+                                    "row": "16",
+                                    "isLinked": true
+                                },
+                                "width": {
+                                    "unit": "%",
+                                    "size": 50,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "0",
+                                    "right": "0",
+                                    "bottom": "0",
+                                    "left": "0",
+                                    "isLinked": true
+                                }
+                            },
+                            "elements": [
+                                {
+                                    "id": "825c7f5",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "title": "Nos locaux",
+                                        "header_size": "h2",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "700",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 40,
+                                            "sizes": []
+                                        },
+                                        "typography_font_size_mobile": {
+                                            "unit": "px",
+                                            "size": 30,
+                                            "sizes": []
+                                        },
+                                        "typography_line_height": {
+                                            "unit": "em",
+                                            "size": 1.15,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "title_color": "globals/colors?id=secondary"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "heading"
+                                },
+                                {
+                                    "id": "3da567c",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "editor": "<p>Les salles de soins sont claires et soigneusement entretenues. L’accueil se fait en français et en anglais.</p>",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "400",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 17,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "text_color": "globals/colors?id=text"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "text-editor"
+                                }
+                            ],
+                            "isInner": true
+                        }
+                    ],
+                    "isInner": true
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "c15e389",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "20",
+                    "row": "20",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload"
+            },
+            "elements": [
+                {
+                    "id": "7c66361",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "L’équipe",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "17a7dee",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>Les profils ci-dessous sont des profils de démonstration : les personnes sont fictives.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "fbbdfb2",
+                    "elType": "container",
+                    "settings": {
+                        "content_width": "full",
+                        "flex_direction": "row",
+                        "flex_wrap": "wrap",
+                        "flex_gap": {
+                            "unit": "px",
+                            "column": "24",
+                            "row": "24",
+                            "isLinked": true
+                        },
+                        "flex_gap_mobile": {
+                            "unit": "px",
+                            "column": "16",
+                            "row": "16",
+                            "isLinked": true
+                        },
+                        "padding": {
+                            "unit": "px",
+                            "top": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "left": "0",
+                            "isLinked": true
+                        }
+                    },
+                    "elements": [
+                        {
+                            "id": "a4ce0d3",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
+                                    "isLinked": false
+                                },
+                                "border_radius": {
+                                    "unit": "px",
+                                    "top": "18",
+                                    "right": "18",
+                                    "bottom": "18",
+                                    "left": "18",
+                                    "isLinked": true
+                                },
+                                "css_classes": "mas-card-frame",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 31,
+                                    "sizes": []
+                                },
+                                "width_tablet": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "_flex_size": "grow"
+                            },
+                            "elements": [
+                                {
+                                    "id": "8782c87",
+                                    "elType": "container",
+                                    "settings": {
+                                        "content_width": "full",
+                                        "flex_direction": "column",
+                                        "background_background": "classic",
+                                        "padding": {
+                                            "unit": "px",
+                                            "top": "31",
+                                            "right": "27",
+                                            "bottom": "31",
+                                            "left": "27",
+                                            "isLinked": false
+                                        },
+                                        "padding_mobile": {
+                                            "unit": "px",
+                                            "top": "23",
+                                            "right": "19",
+                                            "bottom": "23",
+                                            "left": "19",
+                                            "isLinked": false
+                                        },
+                                        "border_radius": {
+                                            "unit": "px",
+                                            "top": "17",
+                                            "right": "17",
+                                            "bottom": "17",
+                                            "left": "17",
+                                            "isLinked": true
+                                        },
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "10",
+                                            "row": "10",
+                                            "isLinked": true
+                                        },
+                                        "__globals__": {
+                                            "background_color": "globals/colors?id=accent"
+                                        },
+                                        "_flex_size": "grow",
+                                        "css_classes": "mas-doctor"
+                                    },
+                                    "elements": [
+                                        {
+                                            "id": "47c4797",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p class=\"mas-doctor__initials\" aria-hidden=\"true\">ÉV</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "c84b628",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "title": "Élise Varenne",
+                                                "header_size": "h3",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "700",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 24,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "title_color": "globals/colors?id=secondary"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "heading"
+                                        },
+                                        {
+                                            "id": "dcd49a1",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p>Médecin-dentiste, soins généraux</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "f9a1745",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p>Langues : français, anglais</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "c75c89b",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p class=\"mas-doctor__label\">Profil de démonstration</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 14,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        }
+                                    ],
+                                    "isInner": true
+                                }
+                            ],
+                            "isInner": true
+                        },
+                        {
+                            "id": "bc2ee65",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
+                                    "isLinked": false
+                                },
+                                "border_radius": {
+                                    "unit": "px",
+                                    "top": "18",
+                                    "right": "18",
+                                    "bottom": "18",
+                                    "left": "18",
+                                    "isLinked": true
+                                },
+                                "css_classes": "mas-card-frame",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 31,
+                                    "sizes": []
+                                },
+                                "width_tablet": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "_flex_size": "grow"
+                            },
+                            "elements": [
+                                {
+                                    "id": "4a6a576",
+                                    "elType": "container",
+                                    "settings": {
+                                        "content_width": "full",
+                                        "flex_direction": "column",
+                                        "background_background": "classic",
+                                        "padding": {
+                                            "unit": "px",
+                                            "top": "31",
+                                            "right": "27",
+                                            "bottom": "31",
+                                            "left": "27",
+                                            "isLinked": false
+                                        },
+                                        "padding_mobile": {
+                                            "unit": "px",
+                                            "top": "23",
+                                            "right": "19",
+                                            "bottom": "23",
+                                            "left": "19",
+                                            "isLinked": false
+                                        },
+                                        "border_radius": {
+                                            "unit": "px",
+                                            "top": "17",
+                                            "right": "17",
+                                            "bottom": "17",
+                                            "left": "17",
+                                            "isLinked": true
+                                        },
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "10",
+                                            "row": "10",
+                                            "isLinked": true
+                                        },
+                                        "__globals__": {
+                                            "background_color": "globals/colors?id=accent"
+                                        },
+                                        "_flex_size": "grow",
+                                        "css_classes": "mas-doctor"
+                                    },
+                                    "elements": [
+                                        {
+                                            "id": "a91b9d3",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p class=\"mas-doctor__initials\" aria-hidden=\"true\">MD</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "37a3f80",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "title": "Mathieu Delorme",
+                                                "header_size": "h3",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "700",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 24,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "title_color": "globals/colors?id=secondary"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "heading"
+                                        },
+                                        {
+                                            "id": "787d8dd",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p>Médecin-dentiste, implants et prothèses</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "8cda444",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p>Langues : français, allemand</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "a6ee1b1",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p class=\"mas-doctor__label\">Profil de démonstration</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 14,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        }
+                                    ],
+                                    "isInner": true
+                                }
+                            ],
+                            "isInner": true
+                        },
+                        {
+                            "id": "ec68dc9",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
+                                    "isLinked": false
+                                },
+                                "border_radius": {
+                                    "unit": "px",
+                                    "top": "18",
+                                    "right": "18",
+                                    "bottom": "18",
+                                    "left": "18",
+                                    "isLinked": true
+                                },
+                                "css_classes": "mas-card-frame",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 31,
+                                    "sizes": []
+                                },
+                                "width_tablet": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "_flex_size": "grow"
+                            },
+                            "elements": [
+                                {
+                                    "id": "5c6d3d2",
+                                    "elType": "container",
+                                    "settings": {
+                                        "content_width": "full",
+                                        "flex_direction": "column",
+                                        "background_background": "classic",
+                                        "padding": {
+                                            "unit": "px",
+                                            "top": "31",
+                                            "right": "27",
+                                            "bottom": "31",
+                                            "left": "27",
+                                            "isLinked": false
+                                        },
+                                        "padding_mobile": {
+                                            "unit": "px",
+                                            "top": "23",
+                                            "right": "19",
+                                            "bottom": "23",
+                                            "left": "19",
+                                            "isLinked": false
+                                        },
+                                        "border_radius": {
+                                            "unit": "px",
+                                            "top": "17",
+                                            "right": "17",
+                                            "bottom": "17",
+                                            "left": "17",
+                                            "isLinked": true
+                                        },
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "10",
+                                            "row": "10",
+                                            "isLinked": true
+                                        },
+                                        "__globals__": {
+                                            "background_color": "globals/colors?id=accent"
+                                        },
+                                        "_flex_size": "grow",
+                                        "css_classes": "mas-doctor"
+                                    },
+                                    "elements": [
+                                        {
+                                            "id": "5b66023",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p class=\"mas-doctor__initials\" aria-hidden=\"true\">IF</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "51684a4",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "title": "Inès Fontanel",
+                                                "header_size": "h3",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "700",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 24,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "title_color": "globals/colors?id=secondary"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "heading"
+                                        },
+                                        {
+                                            "id": "d6ca2b6",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p>Hygiéniste dentaire, hygiène et prévention</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "434c7c0",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p>Langues : français, anglais, italien</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        },
+                                        {
+                                            "id": "47c5bb2",
+                                            "elType": "widget",
+                                            "settings": {
+                                                "editor": "<p class=\"mas-doctor__label\">Profil de démonstration</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 14,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": [],
+                                            "widgetType": "text-editor"
+                                        }
+                                    ],
+                                    "isInner": true
+                                }
+                            ],
+                            "isInner": true
+                        }
+                    ],
+                    "isInner": true
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "c808005",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload"
+            },
+            "elements": [
+                {
+                    "id": "d159622",
+                    "elType": "container",
+                    "settings": {
+                        "content_width": "full",
+                        "flex_direction": "row-reverse",
+                        "flex_direction_mobile": "column",
+                        "flex_gap": {
+                            "unit": "px",
+                            "column": "48",
+                            "row": "48",
+                            "isLinked": true
+                        },
+                        "flex_gap_mobile": {
+                            "unit": "px",
+                            "column": "24",
+                            "row": "24",
+                            "isLinked": true
+                        },
+                        "flex_align_items": "center",
+                        "flex_align_items_mobile": "stretch",
+                        "flex_justify_content": "space-between",
+                        "padding": {
+                            "unit": "px",
+                            "top": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "left": "0",
+                            "isLinked": true
+                        },
+                        "css_classes": "mas-media-row"
+                    },
+                    "elements": [
+                        {
+                            "id": "f723dde",
+                            "elType": "widget",
+                            "settings": {
+                                "mas_media": "team-implant-demonstration",
+                                "image": {
+                                    "id": "",
+                                    "url": ""
+                                },
+                                "image_size": "full",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "image_border_radius": {
+                                    "unit": "px",
+                                    "top": "16",
+                                    "right": "16",
+                                    "bottom": "16",
+                                    "left": "16",
+                                    "isLinked": true
+                                },
+                                "_css_classes": "mas-photo",
+                                "_element_width": "initial",
+                                "_element_custom_width": {
+                                    "unit": "%",
+                                    "size": 46,
+                                    "sizes": []
+                                },
+                                "_element_custom_width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "caption_source": "custom",
+                                "caption": "Photo d'illustration",
+                                "caption_align": "start",
+                                "caption_typography_typography": "custom",
+                                "caption_typography_font_size": {
+                                    "unit": "px",
+                                    "size": 14,
+                                    "sizes": []
+                                },
+                                "caption_space": {
+                                    "unit": "px",
+                                    "size": 8,
+                                    "sizes": []
+                                },
+                                "__globals__": {
+                                    "text_color": "globals/colors?id=text"
+                                }
+                            },
+                            "elements": [],
+                            "widgetType": "image"
+                        },
+                        {
+                            "id": "291a566",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "flex_gap": {
+                                    "unit": "px",
+                                    "column": "16",
+                                    "row": "16",
+                                    "isLinked": true
+                                },
+                                "width": {
+                                    "unit": "%",
+                                    "size": 50,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "0",
+                                    "right": "0",
+                                    "bottom": "0",
+                                    "left": "0",
+                                    "isLinked": true
+                                }
+                            },
+                            "elements": [
+                                {
+                                    "id": "a4db46f",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "title": "Prendre le temps d’expliquer",
+                                        "header_size": "h2",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "700",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 40,
+                                            "sizes": []
+                                        },
+                                        "typography_font_size_mobile": {
+                                            "unit": "px",
+                                            "size": 30,
+                                            "sizes": []
+                                        },
+                                        "typography_line_height": {
+                                            "unit": "em",
+                                            "size": 1.15,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "title_color": "globals/colors?id=secondary"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "heading"
+                                },
+                                {
+                                    "id": "86113b3",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "editor": "<p>Chaque plan de soins est présenté à l’aide de modèles et de schémas, pour que vous puissiez poser toutes vos questions avant de décider.</p>",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "400",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 17,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "text_color": "globals/colors?id=text"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "text-editor"
+                                }
+                            ],
+                            "isInner": true
+                        }
+                    ],
+                    "isInner": true
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "08865b4",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload",
+                "background_background": "classic",
+                "__globals__": {
+                    "background_color": "globals/colors?id=masl002"
+                }
+            },
+            "elements": [
+                {
+                    "id": "9acf5d7",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "Un rendez-vous pour en parler",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "f99cb0e",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>Chaque situation est différente : les soins possibles vous sont présentés lors du rendez-vous.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "7fd75b5",
+                    "elType": "container",
+                    "settings": {
+                        "content_width": "full",
+                        "flex_direction": "row",
+                        "padding": {
+                            "unit": "px",
+                            "top": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "left": "0",
+                            "isLinked": true
+                        }
+                    },
+                    "elements": [
+                        {
+                            "id": "f0f4bbe",
+                            "elType": "widget",
+                            "settings": {
+                                "text": "Prendre rendez-vous",
+                                "link": {
+                                    "url": "/contact/#rendez-vous",
+                                    "is_external": "",
+                                    "nofollow": "",
+                                    "custom_attributes": ""
+                                },
+                                "border_border": "solid",
+                                "border_width": {
+                                    "unit": "px",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
+                                    "isLinked": true
+                                },
+                                "border_radius": {
+                                    "unit": "px",
+                                    "top": "999",
+                                    "right": "999",
+                                    "bottom": "999",
+                                    "left": "999",
+                                    "isLinked": true
+                                },
+                                "text_padding": {
+                                    "unit": "px",
+                                    "top": "15",
+                                    "right": "30",
+                                    "bottom": "15",
+                                    "left": "30",
+                                    "isLinked": false
+                                },
+                                "typography_typography": "custom",
+                                "typography_font_weight": "600",
+                                "typography_font_size": {
+                                    "unit": "px",
+                                    "size": 16,
+                                    "sizes": []
+                                },
+                                "__globals__": {
+                                    "button_text_color": "globals/colors?id=masw001",
+                                    "background_color": "globals/colors?id=primary",
+                                    "hover_color": "globals/colors?id=masw001",
+                                    "button_background_hover_color": "globals/colors?id=secondary",
+                                    "border_color": "globals/colors?id=primary"
+                                }
+                            },
+                            "elements": [],
+                            "widgetType": "button"
+                        }
+                    ],
+                    "isInner": true
+                }
+            ],
+            "isInner": false
+        }
+    ],
+    "page_settings": {
+        "hide_title": "yes"
+    },
+    "version": "0.4",
+    "title": "La clinique",
+    "type": "wp-page"
+}

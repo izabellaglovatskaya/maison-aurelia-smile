@@ -4,13 +4,19 @@
     "fr": {
       "name": "Menu principal",
       "items": [
-        { "label": "Accueil", "page": "home" }
+        { "label": "Accueil", "page": "home" },
+        { "label": "Soins", "page": "services" },
+        { "label": "La clinique", "page": "about" },
+        { "label": "Contact", "page": "contact" }
       ]
     },
     "en": {
       "name": "Main menu",
       "items": [
-        { "label": "Home", "page": "home" }
+        { "label": "Home", "page": "home" },
+        { "label": "Services", "page": "services" },
+        { "label": "About", "page": "about" },
+        { "label": "Contact", "page": "contact" }
       ]
     }
   }

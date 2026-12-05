@@ -214,7 +214,7 @@
                                                     "settings": {
                                                         "text": "Prendre rendez-vous",
                                                         "link": {
-                                                            "url": "#",
+                                                            "url": "/contact/#rendez-vous",
                                                             "is_external": "",
                                                             "nofollow": "",
                                                             "custom_attributes": ""

@@ -45,7 +45,7 @@ $mas_home = function_exists( 'pll_home_url' ) ? pll_home_url() : home_url( '/' )
 		<nav class="mas-lang" aria-label="<?php echo esc_attr( mas_t( 'nav_lang' ) ); ?>">
 			<ul class="mas-lang__list">
 				<?php foreach ( mas_language_links() as $mas_slug => $mas_l ) : ?>
-					<li><a href="<?php echo esc_url( $mas_l['url'] ); ?>" lang="<?php echo esc_attr( $mas_slug ); ?>" hreflang="<?php echo esc_attr( $mas_slug ); ?>"<?php echo $mas_l['current'] ? ' aria-current="true"' : ''; ?>><?php echo esc_html( strtoupper( $mas_slug ) ); ?><span class="mas-sr-only"> (<?php echo esc_html( mas_t( 'lang_' . $mas_slug, $mas_slug ) ); ?>)</span></a></li>
+					<li><a href="<?php echo esc_url( $mas_l['url'] ); ?>" lang="<?php echo esc_attr( $mas_slug ); ?>" hreflang="<?php echo esc_attr( $mas_slug ); ?>"<?php echo $mas_l['current'] ? ' aria-current="page"' : ''; ?>><?php echo esc_html( strtoupper( $mas_slug ) ); ?><span class="mas-sr-only"> (<?php echo esc_html( mas_t( 'lang_' . $mas_slug, $mas_slug ) ); ?>)</span></a></li>
 				<?php endforeach; ?>
 			</ul>
 		</nav>

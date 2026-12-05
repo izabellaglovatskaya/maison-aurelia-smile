@@ -89,7 +89,7 @@ function contrastRatio(a, b) {
 
 // The gold finish of the home page (owner's list, 2026-12-05): every decoration is where it belongs, empty, hidden
 // from assistive technology, and clear of the text.
-async function goldChecks(page, tag, width) {
+async function goldChecks(page, tag, width, home) {
   const g = await page.evaluate((vw) => {
     const GOLD = /166, 124, 46.*230, 201, 114.*255, 241, 184.*212, 175, 90.*154, 114, 42/;
     const isGold = (s) => GOLD.test(s.backgroundImage);
@@ -208,47 +208,53 @@ async function goldChecks(page, tag, width) {
     return out;
   }, width);
   const phone = width < 768;
-  check(`${tag} 1. the four service cards have a 1 px gold frame around an opaque light-lavender box (${g.cards.filter((c) => c.frame).length}/4)`,
-    g.cards.length === 4 && g.cards.every((c) => c.frame));
-  check(`${tag} 2. each service card has its own empty hidden gold icon above the name (${g.cards.map((c) => c.name).join(' ')})`,
-    g.cards.length === 4 && g.cards.every((c) => c.icon && c.above) && new Set(g.cards.map((c) => c.name)).size === 4);
-  check(`${tag} 2. the icons are ${phone ? 44 : 56} px (${g.cards.map((c) => c.iconSize).join(' ')})`, g.cards.length === 4 && g.cards.every((c) => c.iconSize === (phone ? 44 : 56)));
-  const h = g.hero || {};
-  check(`${tag} 3. the hero has a 1 px gold passe-partout around an opaque box`, !!g.hero && h.frame);
-  check(`${tag} 3. the passe-partout is ${phone ? 12 : 24} px from the band's edges (${(h.inset || []).join(' ')})`,
-    !!g.hero && h.inset.every((x) => Math.abs(x - (phone ? 12 : 24)) <= 1));
-  check(`${tag} 3. the hero has a gold ornament in each of its four corners (${h.corners || 0})`, h.corners === 4);
-  if (phone) check(`${tag} 3. the hero text is 28 px from the band's edge on a phone (${h.textLeft})`, h.textLeft !== null && Math.abs(h.textLeft - 28) <= 1);
-  else check(`${tag} 3. the hero text keeps at least 24 px inside the passe-partout (${h.textInside})`, h.textInside !== null && h.textInside >= 24);
+  if (home) {
+    check(`${tag} 1. the four service cards have a 1 px gold frame around an opaque light-lavender box (${g.cards.filter((c) => c.frame).length}/4)`,
+      g.cards.length === 4 && g.cards.every((c) => c.frame));
+    check(`${tag} 2. each service card has its own empty hidden gold icon above the name (${g.cards.map((c) => c.name).join(' ')})`,
+      g.cards.length === 4 && g.cards.every((c) => c.icon && c.above) && new Set(g.cards.map((c) => c.name)).size === 4);
+    check(`${tag} 2. the icons are ${phone ? 44 : 56} px (${g.cards.map((c) => c.iconSize).join(' ')})`, g.cards.length === 4 && g.cards.every((c) => c.iconSize === (phone ? 44 : 56)));
+    const h = g.hero || {};
+    check(`${tag} 3. the hero has a 1 px gold passe-partout around an opaque box`, !!g.hero && h.frame);
+    check(`${tag} 3. the passe-partout is ${phone ? 12 : 24} px from the band's edges (${(h.inset || []).join(' ')})`,
+      !!g.hero && h.inset.every((x) => Math.abs(x - (phone ? 12 : 24)) <= 1));
+    check(`${tag} 3. the hero has a gold ornament in each of its four corners (${h.corners || 0})`, h.corners === 4);
+    if (phone) check(`${tag} 3. the hero text is 28 px from the band's edge on a phone (${h.textLeft})`, h.textLeft !== null && Math.abs(h.textLeft - 28) <= 1);
+    else check(`${tag} 3. the hero text keeps at least 24 px inside the passe-partout (${h.textInside})`, h.textInside !== null && h.textInside >= 24);
+  }
   const wantLine = Math.min(320, Math.round(g.vw * 0.8));
   check(`${tag} 4. one divider between each two sections, empty and hidden, on the section edge (${g.dividers.length} for ${g.sections} sections)`,
-    g.sections >= 4 && g.dividers.length === g.sections - 1 && g.dividers.every((d) => d.hidden && d.atEdge));
+    g.sections >= (home ? 4 : 2) && g.dividers.length === g.sections - 1 && g.dividers.every((d) => d.hidden && d.atEdge));
   check(`${tag} 4. each divider has double gold lines (2 px and 1 px) ${wantLine} px long and an 11 px diamond (${g.dividers.map((d) => d.width).join(' ')})`,
     g.dividers.length > 0 && g.dividers.every((d) => d.lines && d.diamond && Math.abs(d.width - wantLine) <= 1));
   check(`${tag} 4. no divider touches a text (${g.dividers.flatMap((d) => d.clear).join(' | ') || 'none'})`, g.dividers.every((d) => d.clear.length === 0));
   check(`${tag} 5. every section heading has a 3 px gold line 80 px long with a diamond at its end (${g.headings.filter(Boolean).length}/${g.headings.length})`,
-    g.headings.length >= 3 && g.headings.every(Boolean));
+    g.headings.length >= (home ? 3 : 1) && g.headings.every(Boolean));
   check(`${tag} 6. a gold "A" monogram, empty and hidden, next to the name in the header and the footer (${g.monograms.map((m) => (m ? m.size : 'missing')).join(' ')})`,
     g.monograms.every((m) => m && m.ok && m.size >= 28 && m.size <= 40 && m.size === m.h));
   check(`${tag} 7. the current menu item has a 2 px gold line`, g.menu);
-  check(`${tag} 8. the call button has a 2 px gold rim around an opaque white pill with violet #6D4AA8 text`, g.goldButton === true);
-  check(`${tag} 9. no review card has a gold frame (${g.reviews.length})`, g.reviews.length >= 3 && g.reviews.every((r) => r.noFrame));
-  check(`${tag} 9. each review has a 3 px gold strip along its top`, g.reviews.length >= 3 && g.reviews.every((r) => r.strip));
-  check(`${tag} 9. each review has a large gold quotation mark in its upper right corner, clear of the text (${g.reviews.flatMap((r) => r.quoteClear).join(' | ') || 'none'}; ${g.reviews.length ? g.reviews[0].quoteInfo : ''})`,
-    g.reviews.length >= 3 && g.reviews.every((r) => r.quote && r.quoteClear.length === 0));
-  check(`${tag} 9. no star rating on the demo reviews`, g.reviews.every((r) => !r.stars));
+  if (home) {
+    check(`${tag} 8. the call button has a 2 px gold rim around an opaque white pill with violet #6D4AA8 text`, g.goldButton === true);
+    check(`${tag} 9. no review card has a gold frame (${g.reviews.length})`, g.reviews.length >= 3 && g.reviews.every((r) => r.noFrame));
+    check(`${tag} 9. each review has a 3 px gold strip along its top`, g.reviews.length >= 3 && g.reviews.every((r) => r.strip));
+    check(`${tag} 9. each review has a large gold quotation mark in its upper right corner, clear of the text (${g.reviews.flatMap((r) => r.quoteClear).join(' | ') || 'none'}; ${g.reviews.length ? g.reviews[0].quoteInfo : ''})`,
+      g.reviews.length >= 3 && g.reviews.every((r) => r.quote && r.quoteClear.length === 0));
+    check(`${tag} 9. no star rating on the demo reviews`, g.reviews.every((r) => !r.stars));
+  }
   check(`${tag} 10. the line above the footer is 2 px with an 11 px diamond in the middle; the header line stays 1 px`, g.footerLine && g.headerLine);
   const blank = g.painted.filter((p) => !p.ok);
   check(`${tag} every gold piece is painted when the page is shown, none blanked by lazy loading (${g.painted.length}; blank: ${[...new Set(blank.map((p) => p.cls))].join(' ') || 'none'})`,
-    g.painted.length >= 18 && blank.length === 0);
+    g.painted.length >= (home ? 18 : 4) && blank.length === 0);
   const bad = g.decorations.filter((d) => !d.hidden || d.hits.length);
   check(`${tag} every gold element is empty, aria-hidden and clear of every text (${g.decorations.length}; wrong: ${bad.map((d) => d.cls + ' ' + d.hits.join(',')).join(' | ') || 'none'})`,
-    g.decorations.length >= 13 && bad.length === 0);
+    g.decorations.length >= (home ? 13 : 4) && bad.length === 0);
 }
 
 // Phase 3b-1 (photos): every photo in the page content really loaded, has an alt, never lies under or over a text,
 // sits below the hero text on a phone and to its right on a wide screen, and stays light on a phone.
-async function mediaChecks(page, tag, width) {
+async function mediaChecks(page, tag, width, key) {
+  const wantsImg = ['home', 'services', 'about'].includes(key);
+  const home = key === 'home';
   // Lazy images load when they come near the viewport: walk down the page once, then back up.
   await page.evaluate(async () => {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
@@ -284,26 +290,50 @@ async function mediaChecks(page, tag, width) {
       heroInfo: hb ? `img ${Math.round(hb.l)},${Math.round(hb.t)} text bottom ${Math.round(Math.max(...heroText.map((x) => x.b)))} right ${Math.round(Math.max(...heroText.map((x) => x.r)))}` : 'no hero image',
     };
   });
-  check(`${tag} the page content has at least one photo, each loaded (complete, naturalWidth > 0) with a non-empty alt (${g.images.length})`,
-    g.images.length >= 1 && g.images.every((i) => i.complete && i.nw > 0 && i.alt.trim() !== ''));
+  const minImgs = key === 'services' ? 4 : key === 'about' ? 3 : wantsImg ? 1 : 0;
+  check(`${tag} the page content has ${minImgs ? 'at least ' + minImgs : 'any'} photo(s), each loaded (complete, naturalWidth > 0) with a non-empty alt (${g.images.length})`,
+    g.images.length >= minImgs && g.images.every((i) => i.complete && i.nw > 0 && i.alt.trim() !== ''));
   check(`${tag} no photo touches any text element (${g.images.flatMap((i) => i.overlaps).join(' | ') || 'none'})`,
-    g.images.length >= 1 && g.images.every((i) => i.overlaps.length === 0));
+    g.images.length >= minImgs && g.images.every((i) => i.overlaps.length === 0));
   if (width < 768) {
-    check(`${tag} the hero photo is below the hero text (${g.heroInfo})`, g.below);
+    if (home) check(`${tag} the hero photo is below the hero text (${g.heroInfo})`, g.below);
     const bytesOf = (src) => (g.res.find((r) => r.name === src) || { bytes: 0 }).bytes;
-    check(`${tag} every photo is at most 800 px wide (${g.images.map((i) => i.nw).join(' ')})`, g.images.length >= 1 && g.images.every((i) => i.nw > 0 && i.nw <= 800));
+    check(`${tag} every photo is at most 800 px wide (${g.images.map((i) => i.nw).join(' ')})`, g.images.length >= minImgs && g.images.every((i) => i.nw > 0 && i.nw <= 800));
     check(`${tag} every photo transfers at most 120 KB (${g.images.map((i) => Math.round(bytesOf(i.src) / 1024)).join(' ')} KB)`,
-      g.images.length >= 1 && g.images.every((i) => bytesOf(i.src) > 0 && bytesOf(i.src) <= 120 * 1024));
+      g.images.length >= minImgs && g.images.every((i) => bytesOf(i.src) > 0 && bytesOf(i.src) <= 120 * 1024));
     const total = g.res.reduce((n, r) => n + r.bytes, 0);
-    check(`${tag} all image bytes on the page are at most 500 KB (${Math.round(total / 1024)} KB in ${g.res.length} files)`, g.res.length >= 1 && total <= 500 * 1024);
+    check(`${tag} all image bytes on the page are at most 500 KB (${Math.round(total / 1024)} KB in ${g.res.length} files)`, g.res.length >= minImgs && total <= 500 * 1024);
   } else {
-    check(`${tag} the hero photo is to the right of the hero text (${g.heroInfo})`, g.right);
+    if (home) check(`${tag} the hero photo is to the right of the hero text (${g.heroInfo})`, g.right);
   }
 }
 
 // Interaction states of the call button with the gold rim (run after the screenshot): the keyboard focus is a 3 px
 // violet outline with at least 3:1 against the hero background (WCAG 2.4.7, 1.4.11), and on hover the pill turns
 // lavender while the text keeps at least 4.5:1.
+// Services page (Phase 3b-2): each care photo sits next to its text on a wide screen, the sides alternate, and photo
+// and text are stacked on a phone.
+async function servicesLayoutChecks(page, tag, width) {
+  const rows = await page.evaluate(() => {
+    const out = [];
+    for (const img of document.querySelectorAll('#content img')) {
+      let sec = img.parentElement;
+      while (sec && !(sec.matches('.e-con') && sec.querySelector('h2') && !sec.querySelector('details'))) sec = sec.parentElement;
+      if (!sec) { out.push(null); continue; }
+      const text = sec.querySelector('h2'); const ib = img.getBoundingClientRect(); const tb = text.getBoundingClientRect();
+      out.push({ imgLeft: ib.left < tb.left, side: ib.right <= tb.left + 1 || tb.right <= ib.left + 1, stacked: ib.bottom <= tb.top + 1 || tb.bottom <= ib.top + 1 });
+    }
+    return out;
+  });
+  const care = rows.slice(0, 4);
+  if (width < 768) check(`${tag} on a phone each care photo and its text are stacked (${care.filter((r) => r && r.stacked).length}/4)`, care.length === 4 && care.every((r) => r && r.stacked));
+  else {
+    check(`${tag} on a wide screen each care photo is beside its text (${care.filter((r) => r && r.side).length}/4)`, care.length === 4 && care.every((r) => r && r.side));
+    check(`${tag} the photo side alternates from one section to the next (${care.map((r) => (r && r.imgLeft ? 'L' : 'R')).join('')})`,
+      care.length === 4 && care.every((r, i) => r && (i === 0 || (care[i - 1] && r.imgLeft !== care[i - 1].imgLeft))));
+  }
+}
+
 async function goldButtonStates(page, tag) {
   const sel = '.mas-btn-gold .elementor-button';
   if (!(await page.locator(sel).count())) { fail(`${tag} 8. the call button with the gold rim is there`); return; }
@@ -337,7 +367,7 @@ async function goldButtonStates(page, tag) {
 
 // Windows high contrast (forced colors): the browser drops gradient backgrounds, so the gold vanishes. The frames
 // must then keep a visible outline in a system colour, and the masked icons a system-colour fill.
-async function forcedColorsChecks(page, tag) {
+async function forcedColorsChecks(page, tag, home) {
   await page.emulateMedia({ forcedColors: 'active' });
   const fc = await page.evaluate(() => {
     const frames = [...document.querySelectorAll('.mas-card-frame, .mas-hero__frame, .mas-emergency, .mas-btn-gold .elementor-button')].map((e) => {
@@ -353,18 +383,23 @@ async function forcedColorsChecks(page, tag) {
   await page.emulateMedia({ forcedColors: 'none' });
   const badF = fc.frames.filter((f) => !f.ok); const badI = fc.icons.filter((f) => !f.ok);
   check(`${tag} forced colors: every gold frame keeps a solid system-colour border (${fc.frames.length}; missing: ${[...new Set(badF.map((f) => f.cls))].join(' ') || 'none'})`,
-    fc.frames.length >= 7 && badF.length === 0);
+    fc.frames.length >= (home ? 7 : 0) && badF.length === 0);
   check(`${tag} forced colors: every masked icon keeps a system-colour fill (${fc.icons.length}; missing: ${[...new Set(badI.map((f) => f.cls))].join(' ') || 'none'})`,
-    fc.icons.length >= 9 && badI.length === 0);
+    fc.icons.length >= (home ? 9 : 2) && badI.length === 0);
 }
 
 async function publicChecks(shots) {
   fs.mkdirSync(shots, { recursive: true });
   const browser = await chromium.launch();
-  const pages = { fr: '/', en: '/en/' };
-  for (const [lang, p] of Object.entries(pages)) {
+  const pages = {
+    fr: { home: '/', services: '/soins/', about: '/la-clinique/', contact: '/contact/' },
+    en: { home: '/en/', services: '/en/services/', about: '/en/about/', contact: '/en/contact-us/' },
+  };
+  const targets = Object.entries(pages).flatMap(([lang, ps]) => Object.entries(ps).map(([key, p]) => ({ lang, key, p })));
+  for (const { lang, key, p } of targets) {
+    const home = key === 'home';
     for (const width of [375, 1440]) {
-      const tag = `[${lang} ${width}px]`;
+      const tag = home ? `[${lang} ${width}px]` : `[${lang} ${key} ${width}px]`;
       const { context, blocked } = await newContext(browser, { width, height: 900 });
       const page = await context.newPage();
       const resp = await page.goto(origin + p, { waitUntil: 'networkidle' });
@@ -427,8 +462,8 @@ async function publicChecks(shots) {
         };
       });
       check(`${tag} the h1 is deep violet #4A3277 in Cormorant Garamond 700`, look.h1 && look.h1[0] === 'rgb(74, 50, 119)' && /Cormorant Garamond/.test(look.h1[1]) && look.h1[2] === '700');
-      check(`${tag} every heading is #2B2A33 or deep violet #4A3277 (${look.headings.length})`, look.headings.length > 5 && look.headings.every((c) => c === 'rgb(43, 42, 51)' || c === 'rgb(74, 50, 119)'));
-      check(`${tag} the primary button is violet with white text in Inter`, look.btn && look.btn[0] === 'rgb(109, 74, 168)' && look.btn[1] === 'rgb(255, 255, 255)' && /Inter/.test(look.btn[2]));
+      check(`${tag} every heading is #2B2A33 or deep violet #4A3277 (${look.headings.length})`, look.headings.length > (home ? 5 : 2) && look.headings.every((c) => c === 'rgb(43, 42, 51)' || c === 'rgb(74, 50, 119)'));
+      check(`${tag} the primary button is violet with white text in Inter`, (!home && !look.btn) || look.btn && look.btn[0] === 'rgb(109, 74, 168)' && look.btn[1] === 'rgb(255, 255, 255)' && /Inter/.test(look.btn[2]));
       const wrapped = await page.evaluate(() => [...document.querySelectorAll('.elementor-button, .mas-button')].filter((b) => {
         // The lines of the label: the distinct tops of the rectangles of its text nodes only.
         const tops = new Set();
@@ -441,9 +476,9 @@ async function publicChecks(shots) {
         return tops.size > 1;
       }).map((b) => b.textContent.trim()));
       check(`${tag} every button label fits on one line (wrapped: ${wrapped.join(' | ') || 'none'})`, wrapped.length === 0);
-      check(`${tag} every button is a pill (${look.buttons.length} buttons)`, look.buttons.length >= 3 && look.buttons.every(Boolean));
-      check(`${tag} cards are rounded 16-20 px with a soft shadow (${look.cards.length})`, look.cards.length >= 7 && look.cards.every((c) => c.r >= 16 && c.r <= 20 && c.shadow !== 'none'));
-      check(`${tag} body text is #2B2A33 in Inter, and both lavender blocks are rendered`, look.para && look.para[0] === 'rgb(43, 42, 51)' && /Inter/.test(look.para[1]) && look.lav && look.lavLight);
+      check(`${tag} every button is a pill (${look.buttons.length} buttons)`, look.buttons.length >= (home ? 3 : 0) && look.buttons.every(Boolean));
+      check(`${tag} cards are rounded 16-20 px with a soft shadow (${look.cards.length})`, look.cards.length >= (home ? 7 : 0) && look.cards.every((c) => c.r >= 16 && c.r <= 20 && c.shadow !== 'none'));
+      check(`${tag} body text is #2B2A33 in Inter, and both lavender blocks are rendered`, look.para && look.para[0] === 'rgb(43, 42, 51)' && /Inter/.test(look.para[1]) && (!home || (look.lav && look.lavLight)));
       check(`${tag} --gold-metal is the agreed gradient`, /^linear-gradient\(90deg, #A67C2E, #E6C972, #FFF1B8, #D4AF5A, #9A722A\)$/i.test(look.gold));
       // Palette: light oak and dark walnut are gone; gold is decoration only (no text on it, never a text colour).
       // axe checks text only, so the gold decorations are outside its contrast check by design; the rules below keep
@@ -508,10 +543,10 @@ async function publicChecks(shots) {
       check(`${tag} no element uses light oak #D9BE9A or dark walnut #5B4636 (${pal.old.join(' ') || 'none'})`, pal.old.length === 0);
       check(`${tag} gold is never a text colour, text fill, text background or underline (${pal.goldText.join(' ') || 'none'})`, pal.goldText.length === 0);
       check(`${tag} gold is used only as thin lines, small ornaments, a heading line, a 1-2 px frame around an opaque box or a masked hidden icon, never as a large cover (${pal.goldCount} gold decorations; wrong: ${pal.goldBad.join(' ') || 'none'})`,
-        pal.goldCount >= 20 && pal.goldBad.length === 0);
+        pal.goldCount >= (home ? 20 : 3) && pal.goldBad.length === 0);
       check(`${tag} gold appears only through --gold-metal, never as a plain background, border, outline or shadow colour (${pal.goldSolid.join(' ') || 'none'})`, pal.goldSolid.length === 0);
-      await goldChecks(page, tag, width);
-      await alignmentChecks(page, tag);
+      await goldChecks(page, tag, width, home);
+      if (home) await alignmentChecks(page, tag);
       // Language switcher (WCAG 2.5.3, label in name): the accessible name starts with the visible text (same case).
       const langLinks = page.locator('.mas-lang a');
       const langCount = await langLinks.count();
@@ -526,7 +561,8 @@ async function publicChecks(shots) {
         check(`${tag} language link "${visible}": its accessible name "${name}" starts with the visible text and contains "${full}"`,
           visible !== '' && name.startsWith(visible) && name.includes(full));
       }
-      await mediaChecks(page, tag, width);
+      await mediaChecks(page, tag, width, key);
+      if (key === 'services') await servicesLayoutChecks(page, tag, width);
       // The screenshot is checked at the moment it is taken: nothing focused and the skip link out of view.
       const shoot = async () => {
         const clean = await page.evaluate(() => {
@@ -534,7 +570,7 @@ async function publicChecks(shots) {
           return { body: document.activeElement === document.body, hidden: r.bottom <= 0 || r.right <= 0 || r.top >= window.innerHeight || r.left >= window.innerWidth };
         });
         check(`${tag} the screenshot is taken with nothing focused and the skip link hidden`, clean.body && clean.hidden);
-        await page.screenshot({ path: path.join(shots, `${lang}-${width}.png`), fullPage: true });
+        await page.screenshot({ path: path.join(shots, home ? `${lang}-${width}.png` : `${lang}-${key}-${width}.png`), fullPage: true });
       };
       await shoot();
       // Keyboard: the first Tab reaches the skip link and the focus is visible.
@@ -546,15 +582,15 @@ async function publicChecks(shots) {
       });
       check(`${tag} the first Tab reaches the skip link`, /mas-skip-link/.test(focus.cls));
       check(`${tag} the focus is visible (outline ${focus.outlineStyle} ${focus.outlineWidth}px)`, focus.outlineStyle !== 'none' && focus.outlineWidth >= 2);
-      await goldButtonStates(page, tag);
-      await forcedColorsChecks(page, tag);
+      if (home) await goldButtonStates(page, tag);
+      await forcedColorsChecks(page, tag, home);
       check(`${tag} no request left the site (${blocked.length} blocked: ${[...new Set(blocked)].join(' ') || 'none'})`, blocked.length === 0);
       await context.close();
     }
   }
   // Widths between the phone and the wide desktop: Elementor's tablet range (24 px padding, fluid width) and both
   // sides of 1188 px, where the 1140 px content stops filling the window. Alignment only.
-  for (const [lang, p] of Object.entries(pages)) {
+  for (const [lang, p] of Object.entries(pages).map(([l, ps]) => [l, ps.home])) {
     for (const width of [768, 1024, 1180, 1200]) {
       const { context } = await newContext(browser, { width, height: 900 });
       const page = await context.newPage();

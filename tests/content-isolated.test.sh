@@ -130,7 +130,8 @@ check "the kit body font is Inter and the headings use Cormorant Garamond" '[ "$
 
 echo "Content script"
 check "scripts/content.sh exists" '[ "$CONTENT" = 1 ]'
-for f in home.fr.json home.en.json; do
+PAGE_FILES="home.fr.json home.en.json services.fr.json services.en.json about.fr.json about.en.json contact.fr.json contact.en.json"
+for f in $PAGE_FILES; do
   check "content/pages/$f is valid Elementor export JSON (content, page_settings, version, title, type)" \
     'python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); assert all(k in d for k in (\"content\",\"page_settings\",\"version\",\"title\",\"type\")) and d[\"content\"]" "$P/content/pages/$f"'
   # Image widgets are allowed since Phase 3b-1; tests/helpers/check_media.py checks that each names a photo of content/media.
@@ -162,7 +163,7 @@ def walk(o):
         for v in o: walk(v)
 walk(d)
 assert not bad, bad
-assert len(refs)>=15 and all(r.startswith(\"globals/colors?id=\") for r in refs if \"colors\" in r), refs
+assert len(refs)>=(15 if sys.argv[1].endswith(\"/home.fr.json\") or sys.argv[1].endswith(\"/home.en.json\") else 3) and all(r.startswith(\"globals/colors?id=\") for r in refs if \"colors\" in r), refs
 " "$P/content/pages/$f"'
   check "content/pages/$f takes font families from the kit (no typography_font_family in the widgets)" \
     '! grep -q "typography_font_family" "$P/content/pages/$f"'
@@ -176,12 +177,24 @@ tally "$TMP/media-static.txt"
 check "the media checker produced its checks (at least 50)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/media-static.txt")" -ge 50 ]'
 run_content() { (cd "$P" && bash scripts/content.sh "$@") > "$TMP/content-out.txt" 2>&1; }
 page_id() { wpx post list --post_type=page --name="$1" --lang="$2" --format=ids 2>/dev/null; }
+# The eight pages (Phase 3b-2): slug and language of each. load_ids sets one variable per page and ALL_IDS.
+load_ids() {
+  FR_ID=$(page_id accueil fr); EN_ID=$(page_id home en)
+  SOINS_ID=$(page_id soins fr); SERVICES_ID=$(page_id services en)
+  LACL_ID=$(page_id la-clinique fr); ABOUT_ID=$(page_id about en)
+  CONTACT_FR_ID=$(page_id contact fr); CONTACT_EN_ID=$(page_id contact-us en)
+  ALL_IDS="$FR_ID,$EN_ID,$SOINS_ID,$SERVICES_ID,$LACL_ID,$ABOUT_ID,$CONTACT_FR_ID,$CONTACT_EN_ID"
+}
+all_ids_found() { [ -n "$FR_ID" ] && [ -n "$EN_ID" ] && [ -n "$SOINS_ID" ] && [ -n "$SERVICES_ID" ] && [ -n "$LACL_ID" ] && [ -n "$ABOUT_ID" ] && [ -n "$CONTACT_FR_ID" ] && [ -n "$CONTACT_EN_ID" ]; }
+menu_pages() { ev '$o = array(); foreach ( array( "fr", "en" ) as $l ) { $id = (int) get_theme_mod( "nav_menu_locations" )[ $l === "fr" ? "primary" : "primary___en" ]; foreach ( (array) wp_get_nav_menu_items( $id ) as $i ) { $o[] = $l . ":" . $i->object_id; } } echo implode( ",", $o );'; }
+menu_labels() { ev '$o = array(); foreach ( array( "fr", "en" ) as $l ) { $id = (int) get_theme_mod( "nav_menu_locations" )[ $l === "fr" ? "primary" : "primary___en" ]; foreach ( (array) wp_get_nav_menu_items( $id ) as $i ) { $o[] = $l . ":" . $i->title; } } echo implode( ",", $o );'; }
+expected_menu_pages() { echo "fr:$FR_ID,fr:$SOINS_ID,fr:$LACL_ID,fr:$CONTACT_FR_ID,en:$EN_ID,en:$SERVICES_ID,en:$ABOUT_ID,en:$CONTACT_EN_ID"; }
 run_content import
 RC1=$?
 check "content.sh import succeeds" '[ "$RC1" = 0 ]'
 if [ "$RC1" != 0 ]; then tail -n 8 "$TMP/content-out.txt" | sed 's/^/    | /'; fi
 check "the import output shows no password" 'no_secret_in "$TMP/content-out.txt"'
-FR_ID=$(page_id accueil fr); EN_ID=$(page_id home en)
+load_ids
 check "the French home page exists (slug accueil, language fr)" '[ -n "$FR_ID" ]'
 check "the English home page exists (slug home, language en)" '[ -n "$EN_ID" ]'
 check "both are published and built with Elementor" \
@@ -190,7 +203,17 @@ pll_en() { ev 'echo pll_get_post( '"$1"', "en" );'; }
 pll_pair() { ev 'echo pll_get_post( '"$1"', "en" ), ",", pll_get_post( '"$2"', "fr" );'; }
 check "they are Polylang translations of each other" '[ "$(pll_pair "$FR_ID" "$EN_ID")" = "$EN_ID,$FR_ID" ]'
 check "the French page is the front page" '[ "$(wpx option get show_on_front 2>/dev/null)" = page ] && [ "$(wpx option get page_on_front 2>/dev/null)" = "$FR_ID" ]'
-check "there are exactly two pages (no duplicate, no sample page)" '[ "$(wpx post list --post_type=page --post_status=any --format=count 2>/dev/null)" = 2 ]'
+page_count() { wpx post list --post_type=page --post_status=any --format=count 2>/dev/null; }
+check "there are exactly eight pages (4 French + 4 English, no duplicate, no sample page)" '[ "$(page_count)" = 8 ]'
+check "all eight pages exist under the agreed slugs (accueil, soins, la-clinique, contact / home, services, about, contact-us)" 'all_ids_found'
+check "all eight pages are published and built with Elementor" \
+  '( for id in ${ALL_IDS//,/ }; do [ "$(wpx post get "$id" --field=post_status 2>/dev/null)" = publish ] && [ "$(wpx post meta get "$id" _elementor_edit_mode 2>/dev/null)" = builder ] || exit 1; done )'
+check "each French page is the Polylang translation of its English page (soins/services, la-clinique/about, contact/contact-us)" \
+  '[ "$(pll_pair "$SOINS_ID" "$SERVICES_ID")" = "$SERVICES_ID,$SOINS_ID" ] && [ "$(pll_pair "$LACL_ID" "$ABOUT_ID")" = "$ABOUT_ID,$LACL_ID" ] && [ "$(pll_pair "$CONTACT_FR_ID" "$CONTACT_EN_ID")" = "$CONTACT_EN_ID,$CONTACT_FR_ID" ]'
+check "the front page is still the French home page (the English home is not the front page)" '[ "$(wpx option get page_on_front 2>/dev/null)" = "$FR_ID" ] && [ "$(wpx option get page_on_front 2>/dev/null)" != "$EN_ID" ]'
+check "each primary menu has four items, in the agreed order, leading to the right pages" '[ "$(menu_pages)" = "$(expected_menu_pages)" ]'
+check "the menu labels are Accueil, Soins, La clinique, Contact / Home, Services, About, Contact" \
+  '[ "$(menu_labels)" = "fr:Accueil,fr:Soins,fr:La clinique,fr:Contact,en:Home,en:Services,en:About,en:Contact" ]'
 nav_menus() { ev '$l = get_option( "polylang" )["nav_menus"][ get_option( "stylesheet" ) ]["primary"] ?? array(); ksort( $l ); echo count( array_filter( $l ) ), ":", implode( ",", array_keys( $l ) );'; }
 check "the primary menu is assigned per language through Polylang" \
   '[ "$(nav_menus)" = "2:en,fr" ]'
@@ -225,8 +248,8 @@ RC3=$?
 check "import --force succeeds" '[ "$RC3" = 0 ]'
 NEW_FR=$(page_id accueil fr); NEW_EN=$(page_id home en)
 check "--force overwrote the manual change (title is Accueil again)" '[ -n "$NEW_FR" ] && [ "$(wpx post get "$NEW_FR" --field=post_title 2>/dev/null)" = Accueil ]'
-check "--force left exactly two pages, still linked and still the front page" \
-  '[ "$(wpx post list --post_type=page --post_status=any --format=count 2>/dev/null)" = 2 ] && [ "$(pll_en "$NEW_FR")" = "$NEW_EN" ] && [ "$(wpx option get page_on_front 2>/dev/null)" = "$NEW_FR" ]'
+check "--force left exactly eight pages, every French page still linked to its English page, and still the front page" \
+  '[ "$(page_count)" = 8 ] && [ "$(pll_en "$NEW_FR")" = "$NEW_EN" ] && [ "$(wpx option get page_on_front 2>/dev/null)" = "$NEW_FR" ] && [ "$(pll_en "$(page_id soins fr)")" = "$(page_id services en)" ] && [ "$(pll_en "$(page_id la-clinique fr)")" = "$(page_id about en)" ] && [ "$(pll_en "$(page_id contact fr)")" = "$(page_id contact-us en)" ]'
 check "import --force reused the photos: still 18 attachments, the same ids, no duplicate" '[ "$(att_count)" = 18 ] && [ "$(att_ids)" = "$IDS_BEFORE" ] && media_ok'
 # A changed file under an existing key: the import must fail before it changes anything (a copy of content/, never the real one).
 BAD_DIR="$TMP/content-bad"
@@ -327,8 +350,8 @@ IDS_NJ=$(att_ids); SUM_NJ=$(post_sum)
 run_content import --force --dir "$NOJSON_DIR"
 RC_NJ=$?
 check "R67a: without media.json a page that names a photo fails the import" '[ "$RC_NJ" != 0 ]'
-check "R67a: the error names clinic-treatment-room and says it is unknown or not in media.json" \
-  'contains "$TMP/content-out.txt" "clinic-treatment-room" && { contains "$TMP/content-out.txt" "unknown" || contains "$TMP/content-out.txt" "not in media"; }'
+check "R67a: the error names a photo key of the pages and says it is unknown or not in media.json" \
+  'grep -qE "(unknown photo|photo) [a-z0-9-]+ .*(unknown|not in media)|unknown photo [a-z0-9-]+" "$TMP/content-out.txt"'
 check "R67a: nothing changed" '[ "$(post_sum)" = "$SUM_NJ" ] && [ "$(att_ids)" = "$IDS_NJ" ]'
 NOKEY_DIR="$TMP/content-no-such-photo"
 cp -R "$P/content" "$NOKEY_DIR"
@@ -352,9 +375,30 @@ check "R67c: both attachments of the key carry the new alt texts, and no attachm
 run_content import --force
 RC_ALT2=$?
 check "R67c: a normal import --force restores the original alt texts (every pair ok again)" '[ "$RC_ALT2" = 0 ] && media_ok && [ "$(att_count)" = 18 ]'
-FR_ID=$(page_id accueil fr); EN_ID=$(page_id home en)
-check "the pages exist again after these checks" '[ -n "$FR_ID" ] && [ -n "$EN_ID" ]'
+load_ids
+check "the pages exist again after these checks" 'all_ids_found'
 # R68: the credential words are not checked on the privacy policy, and are checked on every other page.
+# Phase 3b-2 (item 8): the price and duration detectors catch amounts and numbers, and leave general words alone.
+check "price_amounts finds digits next to CHF, Fr., francs, euro and EUR, and no general word about prices" \
+  'python3 -I -B -c "
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_pages as c
+for t in (\"CHF 120\", \"120 CHF\", \"150 Fr.\", \"80 EUR\", \"50 francs\", \"80 \u20ac\", \"\u20ac 80\"):
+    assert c.price_amounts(t), t
+for t in (\"Les tarifs sont donn\u00e9s sur devis, en francs suisses\", \"Prices on request\", \"Fribourg\"):
+    assert not c.price_amounts(t), t
+" "$ROOT/tests/helpers"'
+check "numeric_durations finds digits followed by min, minutes, h, heures, jours, semaines, mois, hours, days, weeks, months, and no general word" \
+  'python3 -I -B -c "
+import sys
+sys.path.insert(0, sys.argv[1])
+import check_pages as c
+for t in (\"30 min\", \"45 minutes\", \"1 h\", \"2 heures\", \"3 jours\", \"2 semaines\", \"6 mois\", \"2 hours\", \"3 days\", \"1 week\", \"4 months\", \"30min\"):
+    assert c.numeric_durations(t), t
+for t in (\"quelques minutes\", \"une heure\", \"a few days\", \"+41 22 000 00 00\"):
+    assert not c.numeric_durations(t), t
+" "$ROOT/tests/helpers"'
 check "R68: credential_claims ignores the privacy pages and finds claims on every other page" \
   'python3 -I -B -c "
 import sys
@@ -371,7 +415,7 @@ mkdir -p "$EXPORT_DIR/pages"
 run_content export --dir "$EXPORT_DIR"
 RC4=$?
 check "content.sh export succeeds" '[ "$RC4" = 0 ]'
-for f in home.fr.json home.en.json; do
+for f in $PAGE_FILES; do
   check "export wrote $f, valid JSON in Elementor's format, with as many elements as the source" \
     'python3 -I -c "
 import json,sys
@@ -381,33 +425,36 @@ assert all(k in b for k in (\"content\",\"page_settings\",\"version\",\"title\",
 assert n(a[\"content\"])==n(b[\"content\"]) and a[\"title\"]==b[\"title\"]
 " "$P/content/pages/$f" "$EXPORT_DIR/pages/$f"'
 done
-check "the export keeps mas_media on the photo widgets and empties image id and url (home.fr.json, home.en.json)" \
+check "the export keeps mas_media (same keys in the same order as the source) on the photo widgets of every page, with image id and url empty and the captions kept" \
   'python3 -I -c "
 import json, sys
 def walk(e):
     yield e
     for c in e.get(\"elements\", []): yield from walk(c)
-for f in sys.argv[1:]:
+def imgs(f):
     d = json.load(open(f))
-    imgs = [x for t in d[\"content\"] for x in walk(t) if x.get(\"widgetType\") == \"image\"]
-    assert imgs, f
-    for x in imgs:
-        s = x[\"settings\"]
-        assert s.get(\"mas_media\") == \"clinic-treatment-room\", s
+    return [x[\"settings\"] for t in d[\"content\"] for x in walk(t) if x.get(\"widgetType\") == \"image\"]
+n = 0
+for name in sys.argv[3:]:
+    a, b = imgs(sys.argv[1] + \"/\" + name), imgs(sys.argv[2] + \"/\" + name)
+    assert [x[\"mas_media\"] for x in a] == [x.get(\"mas_media\") for x in b], name
+    assert [x.get(\"caption\") for x in a] == [x.get(\"caption\") for x in b], name
+    for s in b:
         assert s[\"image\"][\"id\"] == \"\" and s[\"image\"][\"url\"] == \"\", s[\"image\"]
-" "$EXPORT_DIR/pages/home.fr.json" "$EXPORT_DIR/pages/home.en.json"'
+    n += len(b)
+assert n >= 9, n
+" "$P/content/pages" "$EXPORT_DIR/pages" $PAGE_FILES'
 check "the exported JSON holds no site URL (no 127.0.0.1, no http image URL, no uploads path)" \
   '[ -s "$EXPORT_DIR/pages/home.fr.json" ] && ! grep -qE "127\.0\.0\.1|https?://[^\"]*\.(webp|jpe?g|png)|wp-content/uploads" "$EXPORT_DIR"/pages/*.json'
 cp "$P/content/menus.json" "$EXPORT_DIR/" 2>/dev/null
 cp -R "$P/content/media" "$EXPORT_DIR/" 2>/dev/null
 check "the exported files import again with --force (round trip)" \
-  'run_content import --force --dir "$EXPORT_DIR" && [ "$(wpx post list --post_type=page --post_status=any --format=count 2>/dev/null)" = 2 ]'
+  'run_content import --force --dir "$EXPORT_DIR" && [ "$(page_count)" = 8 ]'
 run_content import --force
-FR_ID=$(page_id accueil fr); EN_ID=$(page_id home en)
-check "the repository content is imported again (back to the source)" '[ -n "$FR_ID" ] && [ -n "$EN_ID" ]'
+load_ids
+check "the repository content is imported again (back to the source)" 'all_ids_found'
 
 echo "Content script: a failed --force import leaves the site as it was"
-menu_pages() { ev '$o = array(); foreach ( array( "fr", "en" ) as $l ) { $id = (int) get_theme_mod( "nav_menu_locations" )[ $l === "fr" ? "primary" : "primary___en" ]; foreach ( (array) wp_get_nav_menu_items( $id ) as $i ) { $o[] = $l . ":" . $i->object_id; } } echo implode( ",", $o );'; }
 FLAG="$TMP/fail-second-page-insert"
 cat > "$P/wp-content/mu-plugins/zz-test-fail-import.php" <<PHP
 <?php
@@ -427,7 +474,8 @@ RC5=$?
 rm -f "$FLAG"
 check "an injected failure of the second page import makes import --force fail" '[ "$RC5" != 0 ]'
 check "the error says the existing pages, front page and menus were not changed" 'contains "$TMP/content-out.txt" "not changed"'
-check "the old pages are still there under the same IDs" '[ "$(page_id accueil fr)" = "$FR_ID" ] && [ "$(page_id home en)" = "$EN_ID" ] && [ "$(wpx post list --post_type=page --post_status=any --format=count 2>/dev/null)" = 2 ]'
+IDS_BEFORE_FAIL=$ALL_IDS
+check "the old pages are still there under the same IDs (all eight)" '[ "$(page_id accueil fr)" = "$FR_ID" ] && [ "$(page_id home en)" = "$EN_ID" ] && [ "$(page_count)" = 8 ] && load_ids && [ "$ALL_IDS" = "$IDS_BEFORE_FAIL" ]'
 check "page_on_front still points to the old French page, and the translations are linked" \
   '[ "$(wpx option get page_on_front 2>/dev/null)" = "$FR_ID" ] && [ "$(pll_pair "$FR_ID" "$EN_ID")" = "$EN_ID,$FR_ID" ]'
 check "the menus are unchanged and still lead to the old pages ($MENUS_OK)" '[ -n "$MENUS_OK" ] && [ "$(menu_pages)" = "$MENUS_OK" ] && [ "$(nav_menus)" = "$NAV_OK" ]'
@@ -435,9 +483,9 @@ check "no page was left half-imported (posts, post meta and term relationships a
 check "the site still serves the old front page and the English page (200)" '[ "$(http_code "$ORIGIN/")" = 200 ] && [ "$(http_code "$ORIGIN/en/")" = 200 ]'
 run_content import --force
 check "the same --force import succeeds once the failure is gone" '[ "$?" = 0 ]'
-FR_ID=$(page_id accueil fr); EN_ID=$(page_id home en)
+load_ids
 check "after it the front page, translations and menus point to the new pages" \
-  '[ -n "$FR_ID" ] && [ "$(wpx option get page_on_front 2>/dev/null)" = "$FR_ID" ] && [ "$(pll_pair "$FR_ID" "$EN_ID")" = "$EN_ID,$FR_ID" ] && [ "$(menu_pages)" = "fr:$FR_ID,en:$EN_ID" ]'
+  '[ -n "$FR_ID" ] && [ "$(wpx option get page_on_front 2>/dev/null)" = "$FR_ID" ] && [ "$(pll_pair "$FR_ID" "$EN_ID")" = "$EN_ID,$FR_ID" ] && [ "$(menu_pages)" = "$(expected_menu_pages)" ] && all_ids_found'
 
 echo "Gold finish: shortcodes, icon files, stylesheet, page structure"
 THEME="$ROOT/wp-content/themes/maison-aurelia-child"
@@ -626,10 +674,10 @@ done
 echo "Rendered pages"
 python3 -I "$ROOT/tests/helpers/check_pages.py" "$ORIGIN" "$SITE_NAME" "$P/content/media/media.json" > "$TMP/pages.txt" 2>&1
 tally "$TMP/pages.txt"
-check "the page checker produced its checks (at least 50)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -ge 50 ]'
+check "the page checker produced its checks (at least 370 for the eight pages)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -ge 370 ]'
 
 echo "No external requests"
-for pair in "/:fr" "/en/:en"; do
+for pair in "/:fr-home" "/soins/:fr-services" "/la-clinique/:fr-about" "/contact/:fr-contact" "/en/:en-home" "/en/services/:en-services" "/en/about/:en-about" "/en/contact-us/:en-contact"; do
   path=${pair%%:*}; name=${pair##*:}
   python3 -I "$ROOT/tests/helpers/external_refs.py" "$ORIGIN$path" "$ORIGIN" > "$TMP/ext-$name.txt" 2>&1
   RC_EXT=$?
@@ -646,17 +694,18 @@ prepare_shots_dir "$SHOTS_DIR"
 tally "$TMP/browser.txt"
 check "the browser script takes each screenshot once, in the clean state before the keyboard check (no later overwrite)" \
   '[ "$(grep -c "page.screenshot" "$ROOT/tests/helpers/browser-checks.mjs")" = 1 ]'
-for s in fr-375 fr-1440 en-375 en-1440; do
+for s in fr-375 fr-1440 en-375 en-1440 $(for l in fr en; do for pg in services about contact; do for w in 375 1440; do echo "$l-$pg-$w"; done; done; done); do
   check "screenshot $s.png saved" '[ "$(head -c 4 "$SHOTS_DIR/$s.png" 2>/dev/null | tail -c 3)" = PNG ]'
 done
 
-echo "Browser: the Elementor editor opens both home pages"
-if [ -n "$FR_ID" ] && [ -n "$EN_ID" ]; then
-  (cd "$ROOT" && sed -n 's/^WP_ADMIN_PASSWORD=//p' "$P/.env.local" | node tests/helpers/browser-checks.mjs editor "$ORIGIN" "$ADMIN_USER" "$FR_ID" "$EN_ID") > "$TMP/editor.txt" 2>&1
+echo "Browser: the Elementor editor opens all eight pages"
+if all_ids_found; then
+  (cd "$ROOT" && sed -n 's/^WP_ADMIN_PASSWORD=//p' "$P/.env.local" | node tests/helpers/browser-checks.mjs editor "$ORIGIN" "$ADMIN_USER" ${ALL_IDS//,/ }) > "$TMP/editor.txt" 2>&1
 else
-  echo "FAIL the home pages do not exist, so the editor cannot be opened" > "$TMP/editor.txt"
+  echo "FAIL the eight pages do not exist, so the editor cannot be opened" > "$TMP/editor.txt"
 fi
 tally "$TMP/editor.txt"
+check "the editor check covered all eight pages (8 opened with widgets)" '[ "$(grep -c "^PASS the Elementor editor opens page" "$TMP/editor.txt")" = 8 ]'
 check "no password appears in any output of this test" 'no_secret_in "$TMP/editor.txt" && no_secret_in "$TMP/browser.txt" && no_secret_in "$TMP/content-out.txt" && no_secret_in "$TMP/pages.txt"'
 
 echo "Test hygiene (no local paths, no deletion outside our own temp dir)"

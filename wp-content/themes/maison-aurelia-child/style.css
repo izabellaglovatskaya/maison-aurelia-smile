@@ -66,6 +66,7 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
+summary:focus-visible,
 textarea:focus-visible {
 	outline: 3px solid var(--mas-violet);
 	outline-offset: 3px;
@@ -650,6 +651,53 @@ textarea:focus-visible {
 .mas-reviews__note {
 	margin: 1.5rem 0 0;
 	font-size: 0.875rem;
+}
+
+/* Inner pages (Phase 3b-2): FAQ with native <details>, photo captions, demo profiles of the team. */
+.mas-faq details {
+	border-bottom: 1px solid var(--mas-violet);
+}
+
+.mas-faq details:last-child {
+	border-bottom: 0;
+}
+
+.mas-faq summary {
+	padding: 0.875rem 0;
+	color: var(--mas-violet-deep);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.mas-faq details p {
+	margin: 0 0 1rem;
+}
+
+.mas-photo .widget-image-caption {
+	font-size: 0.875rem;
+}
+
+.mas-doctor__initials {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 56px;
+	height: 56px;
+	margin: 0;
+	border: 2px solid var(--mas-violet);
+	border-radius: 50%;
+	background: var(--mas-white);
+	color: var(--mas-violet-deep);
+	font-family: var(--mas-serif);
+	font-weight: 700;
+}
+
+.mas-doctor p {
+	margin: 0;
+}
+
+.mas-doctor__label {
+	font-weight: 600;
 }
 
 /*
