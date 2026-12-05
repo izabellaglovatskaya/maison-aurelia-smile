@@ -226,12 +226,16 @@ P3 = {
                map_alt_kind=r"plan|sch\u00e9mat", privacy_h1="Politique de confidentialit\u00e9", footer_link="Politique de confidentialit\u00e9",
                footer_href="/confidentialite/", notice=(r"juriste", r"mod[e\u00e8]le"), law=(r"\bLPD\b", r"\bRGPD\b"),
                no_cookie=r"(?:aucun|pas de|sans)\s+cookies?", no_analytics=r"(?:aucun|aucune|pas d['\u2019]|pas de|sans)\s*(?:outils?\s+d['\u2019]\s*)?(?:analy\w+|statistiques?|mesures?\s+d['\u2019]audience)",
-               h2s=[r"responsable", r"donn[e\u00e9]es", r"cookie", r"conserv|dur[e\u00e9]e", r"droits", r"contact"]),
+               h2s=[r"responsable", r"donn[e\u00e9]es", r"cookie", r"conserv|dur[e\u00e9]e", r"droits", r"contact"],
+               login_cookies=r"cookies? de connexion", retention_h="Dur\u00e9e de conservation",
+               no_keep=r"aucune donn[ée]e n['\u2019]est conserv[ée]e"),
     "en": dict(hours_h="Opening hours", access_h="Getting here", map_cap="Schematic map (fictional)", map_alt_end=r"fictional\W*$",
                map_alt_kind=r"map", privacy_h1="Privacy policy", footer_link="Privacy policy",
                footer_href="/en/privacy/", notice=(r"lawyer", r"template"), law=(r"\bFADP\b|Data Protection Act", r"\bGDPR\b"),
                no_cookie=r"(?:no|without)\s+cookies?|(?:does|do) not (?:set|use)(?: any)? cookies?", no_analytics=r"no\s+(?:analytics|tracking|statistics)|without\s+(?:analytics|tracking)",
-               h2s=[r"controller", r"data", r"cookie", r"retention|how long|keep", r"rights", r"contact"]),
+               h2s=[r"controller", r"data", r"cookie", r"retention|how long|keep", r"rights", r"contact"],
+               login_cookies=r"login cookies?", retention_h="How long we keep data",
+               no_keep=r"keeps? no data|no data is kept"),
 }
 CARE = ["care-dental-instruments", "care-hygiene-toothbrushes", "care-implant-model", "care-aesthetic-smile"]
 DOCTORS = ["\u00c9lise Varenne", "Mathieu Delorme", "In\u00e8s Fontanel"]
@@ -399,9 +403,13 @@ def check_page(origin, site_name, media, lang, s):
         report("%s the hero photo has a srcset with a candidate of 800w or less (%s)" % (tag, " ".join(map(str, cands))),
                bool(cands) and min(cands) <= 800)
     first = photos[0] if photos else None
-    # On the contact page photo 9 is not at the top, so it may be lazy; every other photo page keeps the rule.
-    report("%s the first content photo is not lazy-loaded" % tag,
-           key == "contact" or ((first is not None or not wants_img) and (first is None or first.attrs.get("loading", "").lower() != "lazy")))
+    # On the contact page photo 9 is far below the top, so it must be lazy (R82); every other photo page keeps the rule.
+    if key == "contact":
+        report("%s photo 9 (below the fold) is lazy-loaded (R82)" % tag,
+               first is not None and first.attrs.get("loading", "").lower() == "lazy")
+    else:
+        report("%s the first content photo is not lazy-loaded" % tag,
+               (first is not None or not wants_img) and (first is None or first.attrs.get("loading", "").lower() != "lazy"))
     ftext = visible_text(footer[0]) if footer else ""
     phones = re.findall(r"\+?\d[\d ]{7,}\d", ftext)
     report("%s the footer shows only the fictional phone +41 22 000 00 00" % tag, bool(phones) and all(p == "+41 22 000 00 00" for p in phones))
@@ -501,7 +509,7 @@ def check_page(origin, site_name, media, lang, s):
         report("%s the page has an h2 %r" % (tag, t3["hours_h"]), len(hl) == 1)
         hours = text_between(main_el[0], t3["hours_h"]) if main_el else ""
         report("%s the opening hours section gives times like 08:00\u201318:00 (en dash, 24-hour, no space)" % tag,
-               re.search(r"\b\d{2}:\d{2}\u201c?\u2013\d{2}:\d{2}\b", hours) is not None)
+               re.search(r"\b\d{2}:\d{2}\u2013\d{2}:\d{2}\b", hours) is not None)
         report("%s no time is written like 8 h or 08h00 anywhere on the page" % tag,
                re.search(r"\b\d{1,2}\s?h(?:\s?\d{2})?\b", mtext) is None)
         al = [n for n in mwalk if n.tag == "h2" and visible_text(n) == t3["access_h"]]
@@ -554,6 +562,12 @@ def check_page(origin, site_name, media, lang, s):
         report("%s mentions the Swiss data protection law and the GDPR (%s)" % (tag, " + ".join(t3["law"])),
                all(re.search(r, mtext) for r in t3["law"]))
         report("%s says it sets no cookie" % tag, re.search(t3["no_cookie"], n_text, re.I) is not None)
+        report("%s says that only people who log in to manage the site get WordPress login cookies (R83)" % tag,
+               re.search(t3["login_cookies"], n_text, re.I) is not None)
+        keep = text_between(main_el[0], t3["retention_h"]) if main_el else ""
+        report("%s the retention section says this demo site keeps no data and leaves real periods to a lawyer (R86)" % tag,
+               re.search(r"d[ée]mo", keep, re.I) is not None and re.search(t3["notice"][0], keep, re.I) is not None
+               and re.search(t3["no_keep"], keep, re.I) is not None)
         report("%s says there is no analytics" % tag, re.search(t3["no_analytics"], n_text, re.I) is not None)
         report("%s has no image and no form" % tag, not imgs and not any(n.tag in ("form", "input", "textarea") for n in mwalk))
 

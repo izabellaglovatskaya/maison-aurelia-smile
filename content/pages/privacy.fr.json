@@ -260,7 +260,7 @@
                     "id": "b9639af",
                     "elType": "widget",
                     "settings": {
-                        "editor": "<p>Ce site ne dépose aucun cookie. Il n’utilise aucun outil d’analyse ni aucun service tiers (cartes, polices, statistiques) : la langue est indiquée par l’adresse de la page. Aucun bandeau de cookies n’est donc nécessaire.</p>",
+                        "editor": "<p>Ce site ne dépose aucun cookie chez les visiteurs. Il n’utilise aucun outil d’analyse ni aucun service tiers (cartes, polices, statistiques) : la langue est indiquée par l’adresse de la page. Aucun bandeau de cookies n’est donc nécessaire.</p><p>Seules les personnes qui se connectent pour gérer le site reçoivent les cookies de connexion de WordPress, nécessaires à leur session.</p>",
                         "typography_typography": "custom",
                         "typography_font_weight": "400",
                         "typography_font_size": {
@@ -309,7 +309,7 @@
                     "id": "cd609c3",
                     "elType": "widget",
                     "settings": {
-                        "editor": "<p>Les données ne sont conservées que le temps nécessaire au but pour lequel elles ont été transmises, puis supprimées. Les durées précises sont à fixer avec un juriste.</p>",
+                        "editor": "<p>Ce site de démonstration n’a pas de formulaire actif : aucune donnée n’est conservée à ce titre. Pour un site réel, les durées de conservation sont à fixer avec un juriste.</p>",
                         "typography_typography": "custom",
                         "typography_font_weight": "400",
                         "typography_font_size": {

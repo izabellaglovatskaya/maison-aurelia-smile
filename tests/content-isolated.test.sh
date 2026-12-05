@@ -688,7 +688,7 @@ tally "$TMP/pages.txt"
 #   python3 -I -B tests/helpers/check_pages.py http://127.0.0.1:1 X | grep -c "^PASS \|^FAIL "
 # 380 for the eight pages of Phase 3b-2; 515 for the ten pages of Phase 3b-3 (footer link, French typography, contact
 # and privacy checks). The implementer sets the final number if a check is added or removed during the green phase.
-PAGE_CHECKS=515
+PAGE_CHECKS=519
 check "the page checker produced exactly $PAGE_CHECKS checks for the ten pages" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -eq "$PAGE_CHECKS" ]'
 
 echo "No external requests"
@@ -773,6 +773,8 @@ assert \"pll_language\" in x and \"PLL_COOKIE\" in x, \"names\"
 assert re.search(r\"analytics\", x, re.I) and re.search(r\"third-party\", x, re.I), \"why\"
 assert re.search(r\"no cookie banner|cookie banner is not needed|does not need a cookie banner|no banner\", x, re.I), \"banner\"
 " "$ROOT/README.md"'
+check "the README gives the working-site command for PLL_COOKIE with --raw and --type=constant, like install.sh (R84)" \
+  'grep -qE "wp config set PLL_COOKIE false( --raw --type=constant| --type=constant --raw)" "$ROOT/README.md"'
 check "the README says a native speaker must check the French texts" 'grep -qi "native" "$ROOT/README.md" && grep -qi "french" "$ROOT/README.md"'
 check "the working site and the real .env.local were not touched" '[ "$(snap_real)" = "$REAL_BEFORE" ]'
 

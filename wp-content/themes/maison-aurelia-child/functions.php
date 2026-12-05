@@ -28,6 +28,27 @@ function mas_section_divider( $element ) {
 }
 add_action( 'elementor/frontend/container/before_render', 'mas_section_divider' );
 
+/**
+ * A photo far below the top of its page (image widget with the CSS class mas-lazy, e.g. photo 9 on the contact page)
+ * is lazy-loaded: WordPress would load the first photo of a page at once, wherever it is.
+ *
+ * @param string                 $content The widget's HTML.
+ * @param \Elementor\Widget_Base $widget  The widget.
+ * @return string
+ */
+function mas_lazy_image_widget( $content, $widget ) {
+	if ( 'image' !== $widget->get_name() ) {
+		return $content;
+	}
+	$classes = preg_split( '/\s+/', (string) $widget->get_settings( '_css_classes' ), -1, PREG_SPLIT_NO_EMPTY );
+	if ( ! in_array( 'mas-lazy', $classes, true ) ) {
+		return $content;
+	}
+	$content = preg_replace( '/\s(?:loading|fetchpriority)="[^"]*"/', '', $content );
+	return preg_replace( '/<img\b/', '<img loading="lazy"', $content, 1 );
+}
+add_filter( 'elementor/widget/render_content', 'mas_lazy_image_widget', 10, 2 );
+
 /** One menu location. Polylang lets each language have its own menu in this location. */
 function mas_child_setup() {
 	register_nav_menus( array( 'primary' => 'Primary menu / Menu principal' ) );

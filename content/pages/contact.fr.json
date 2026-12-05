@@ -640,7 +640,7 @@
                                     "left": "16",
                                     "isLinked": true
                                 },
-                                "_css_classes": "mas-photo",
+                                "_css_classes": "mas-photo mas-lazy",
                                 "_element_width": "initial",
                                 "_element_custom_width": {
                                     "unit": "%",

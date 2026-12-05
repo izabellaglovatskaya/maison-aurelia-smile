@@ -138,7 +138,7 @@ Decision (Phase 3b-3): **the public site sets no cookie, so no cookie banner is 
   not used. `scripts/install.sh` therefore sets the `wp-config.php` constant `PLL_COOKIE` to `false`. Without any
   cookie, `/en/` still opens in English and the language switcher still leads to the translation of each page
   (tested).
-- A working site installed before Phase 3b-3 needs the constant too (`wp config set PLL_COOKIE false --raw`): that is
+- A working site installed before Phase 3b-3 needs the constant too (`wp config set PLL_COOKIE false --raw --type=constant`, as `install.sh` does): that is
   part of installing Phase 3b on the working site (3b-4).
 - Logged-in editors still get WordPress's own login cookies; they are not set for visitors.
 - Re-check in Phase 4 (booking form) and Phase 7.
