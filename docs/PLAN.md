@@ -7,14 +7,15 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 3b-3 (Contact completed, Privacy policy, no cookie): committed** (2026-12-05), tested in the isolated copy only. Contact has opening hours, access, a drawn map (`[mas_map]`, `assets/map-demo.svg`), photo 9 and the emergency block; Privacy policy template at `/confidentialite/` and `/en/privacy/` (lawyer notice), linked in the footer; `PLL_COOKIE` false, so the public site sets no cookie. The working site still has the 3a home page only. Details in "Phase 3b-3 result" under Phase 3 |
-| Next step | Phase 3b-4: install Phase 3b on the working site — dump first and check it, then `polylang-setup.php` once (`media_support`), `wp config set PLL_COOKIE false --raw --type=constant`, import the 10 pages, check, screenshots; only after the owner's separate go-ahead |
-| Blocked on | Nothing: Phase 3b-4 approved by the owner (2026-12-05) with conditions (dump checked first, wp-config.php backed up, no forcing or rollback without a separate go-ahead). Photo 6 (`care-aesthetic-smile`) kept (owner's decision) |
+| Current phase | **Phase 3b installed on the working site** (2026-12-05, owner's go-ahead): 10 pages, 18 photo attachments (9 × fr/en), menus with 4 items, no cookie (`PLL_COOKIE` false), all checks green on `127.0.0.1:8090`. Details in "Install Phase 3b on the working site" under Phase 3. Phase 3 is complete |
+| Next step | Phase 4 (booking form and spam protection, tests first), only after the owner's go-ahead; a short plan was given to the owner |
+| Blocked on | The owner's go-ahead for Phase 4. Open minor findings for the owner: R87 (rewrite the privacy "no active form" sentence in Phase 4), R88 (README line length) |
 | Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
 | Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R48–R62 (R46 and the `aria-current` part of R47 fixed in 3b-2); deferred from the Phase 3b-1 review: R64, R65, R70, R73 (rare cases), R74 (Phase 5). R75–R79 fixed (owner's decision); from the Phase 3b-3 reviews: R80, R82, R83, R84, R86 fixed, R81 skipped, R85 deferred to Phase 7 (CSP sandbox for SVG) |
 | Decided (2026-12-05, Phase 3b) | Plan of 3b approved: four steps 3b-1…3b-4, one commit each; page addresses `/soins/`, `/la-clinique/`, `/contact/`, `/confidentialite/` and `/en/services/`, `/en/about/`, `/en/contact/` (changed in 3b-2 to `/en/contact-us/`, see below), `/en/privacy/`. Photos chosen by the owner (the 8 recommended ones, Geneva: `yEsQzAhDKQs`). Photo 1 in the hero next to the text, inside the gold frame, not lazy. "Photo d’illustration / Illustrative photo" under photos 6 and 7. Doctors: demo profile only, no diploma, licence or certification words (CLAUDE.md rule 11, tested). Photos in the media library with Polylang media translations (`media_support` on) |
 | Decided (2026-12-05, Phase 3b-2) | English contact page at `/en/contact-us/` (owner's choice): free Polylang cannot give the fr and en pages the same slug; Polylang Pro (shared slugs, €99/year ex VAT for one site) declined. R46: in 3b-2 a short Contact page with the booking block (`#rendez-vous` / `#appointment`: heading, phone, email); 3b-3 adds the map, photo 9 and the rest. Every appointment button leads there; no link may be a bare `#` (tested). Services texts and FAQ: no medical advice, no promise of results; prices and durations only in general words ("à titre indicatif, discuté lors du rendez-vous"), tested by the price and duration checks. Fictional team: Élise Varenne, Mathieu Delorme, Inès Fontanel (names checked against Geneva dentists, no match), each "Profil de démonstration" / "Demo profile", initials instead of a portrait. Nested Elementor containers must have `isInner: true` (otherwise Elementor treats them as top-level and its lazy backgrounds blank the gold frames; tested) |
 | Decided (2026-12-05, Phase 3b-3) | Cookies measured on the isolated copy first (headers and a real browser, all public pages): only Polylang's `pll_language` (365 days), no analytics, no third-party request, no storage. Decision: `PLL_COOKIE` false in `wp-config.php` through `install.sh` (not a mu-plugin: `wp-content` is shared with the working site, which must not change before 3b-4); no cookie banner; README "Cookies". French typography: U+00A0 before `:` `;` `?` `!` in all French texts (pages, theme strings, alt texts), ’ in French alt texts (tested). Map: own drawn SVG, palette colours only, no map service. Privacy policy: template marked for a lawyer; it does not claim access logs the server does not keep |
+| Tests (2026-12-05, Phase 3b on the working site) | On `127.0.0.1:8090`: 10 pages 200 and no `Set-Cookie`; page checks 519/519; browser 990/990 (axe 0 violations and 0 other WCAG findings at 375 and 1440 px on all 10 pages, no cookie or storage also after the language switcher, photos, map); no external request on any page (10/10); the Elementor editor opens all 10 pages (21/21); no password in any output; `local-env` 47/47 |
 | Tests (2026-12-05, R80–R86 fixes) | `content-isolated` 2025, `scaffold` 134 — all passed (red run before the fixes: 7 failed, all from the new checks) |
 | Tests (2026-12-05, Phase 3b-3) | `content-isolated` 2020, `install-isolated` 179, `scaffold` 134 — all passed. `env`, `wp-cli`, `rebuild-isolated` not re-run (no change to what they test); `local-env` not run (working site unchanged) |
 | Tests (2026-12-05, R75–R79 fixes) | `content-isolated` 1581, `scaffold` 131 — all passed (red run before the fixes: 27 failed, all from the new checks) |
@@ -883,7 +884,52 @@ says so yet); **R88** the edited README line in "Cookies" is longer than the sur
 | R85 | `config/Caddyfile.tpl` | Defence in depth: no `Content-Security-Policy: sandbox` for `.svg` under `/wp-content/` (only trusted theme files today; matters if SVG uploads are ever allowed; Phase 7 with the CSP) |
 | R86 | `content/pages/privacy.*.json` | "Data is kept only as long as needed, then deleted" reads as a promise; the periods are left to a lawyer and the page is marked as a template; could add "demo" wording |
 
-#### Phase 3b — remaining plan
+#### Install Phase 3b on the working site (2026-12-05, owner's go-ahead)
+
+Phase 3b (photos, Services, About, Contact, Privacy, no cookie) moved to the working site (`127.0.0.1:8090`).
+
+- **Dump first:** `~/Backups/maison-aurelia-before-3b-20261205-193320/` (folder 700, files 600): database dump,
+  `uploads.tar.gz`, `run/Caddyfile` and a copy of `wp-config.php` taken before it was changed (identical to the
+  original; its content was never printed). Checked before anything changed: "Dump completed" marker; loads into a
+  throwaway MariaDB (`127.0.0.1:33309`, temporary data folder, removed afterwards); same 19 tables and the same row
+  count in every table (411 rows); the uploads archive reads (13 entries).
+- **Steps:** `scripts/wp/polylang-setup.php` again (Polylang `media_support` on); `wp config set PLL_COOKIE false --raw
+  --type=constant` (`wp-config.php` stays 600); `content.sh import`.
+- **Finding: `import` without `--force` refused** ("Already there: home.en, home.fr. Nothing was imported or
+  changed"), as designed: the 3a home pages exist. The move stopped there and the owner was asked. Before `--force`
+  a read-only preview listed what it would delete: only pages 7 (Home, en) and 11 (Accueil, fr) with their 8
+  revisions, and the menu items 17 and 18 (the script empties the two menus and fills them again; the menus 10 and 11
+  stay). Owner's go-ahead for exactly that; then `content.sh import --force`: 10 pages published (fr 58 front page,
+  74, 42, 50, 66; en 54, 70, 38, 46, 62), 9 photos added with their English translations, 4 + 4 menu items.
+- **Counts** (read-only, numbers only):
+
+  | | Before | After |
+  |---|---|---|
+  | Pages | 2 | 10 |
+  | Photo attachments | 0 | 18 |
+  | Menus / menu items | 2 / 2 | 2 / 8 |
+  | Front page | page 11 | page 58 |
+  | Files in uploads | 5 | 46 |
+  | Polylang `media_support` / `PLL_COOKIE` | off / `pll_language` | on / false |
+  | Users / active plugins | 1 / 4 | 1 / 4 |
+
+- **Objects that had to stay unchanged** (fingerprint before and after): the user, the active plugins, the Contact
+  Form 7 form and the menus 10 and 11 are identical. **Elementor kit (Default Kit, ID 4): one meta field changed** —
+  Elementor removed `_elementor_css` (the kit's generated-CSS cache metadata) during the import. Its settings
+  (`_elementor_page_settings`: palette, fonts) are byte-identical with the dump; the cache entry came back when the
+  pages were first shown. Reported to the owner. The one record of type `post` keeps its count (1 before and after;
+  its status is outside the fingerprint's selection).
+- **Checks on the working site:** all 10 pages answer 200 without `Set-Cookie`; page checks 519/519 (language
+  switcher to the translation, photo alt texts, booking block, privacy page, French typography); browser 990/990
+  (axe-core: 0 contrast violations and 0 other WCAG findings at 375 and 1440 px on all 10 pages; no cookie and no
+  storage, also after the switcher; photos, map, gold, focus); no external request on any page; the Elementor editor
+  opens all 10 pages without console errors; no password in any output (checked against a 600 file);
+  `tests/local-env.test.sh` 47/47. Screenshots (20) kept outside the repository.
+- **Rollback, if ever needed** (owner's separate go-ahead): `stop.sh`, load the dump as the MariaDB administrator,
+  unpack `uploads.tar.gz` over `wp-content/uploads/`, put back `wp-config.php.before` (mode 600), `start.sh`. Not
+  needed.
+
+#### Phase 3b — remaining plan (done in 3b-1 … 3b-4; kept for the record)
 
 - 5 pages × 2 languages, menus and footer.
 - FAQ, demo reviews, "dental emergency" block, static map image, site-wide demo notice.
