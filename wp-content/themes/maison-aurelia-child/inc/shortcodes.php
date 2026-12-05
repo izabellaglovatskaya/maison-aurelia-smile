@@ -3,7 +3,8 @@
  * Shortcodes for the Elementor Shortcode widget: repeating blocks that live in the theme.
  *   [mas_demo_reviews]  a static grid of demo reviews (every one visibly marked as demo)
  *   [mas_emergency]     the dental emergency block with the fictional phone number
- * Both follow the language of the page (or the attribute lang="fr|en").
+ *   [mas_icon name=""]  a gold service icon (decoration only, hidden from assistive technology)
+ * The first two follow the language of the page (or the attribute lang="fr|en").
  *
  * @package maison-aurelia-child
  */
@@ -39,6 +40,7 @@ function mas_shortcode_demo_reviews( $atts ) {
 	$html = '<div class="mas-reviews"><ul class="mas-reviews__list">';
 	foreach ( $data[ $lang ] as $review ) {
 		$html .= '<li class="mas-review">'
+			. '<span class="mas-review__quote" aria-hidden="true"></span>'
 			. '<p class="mas-review__demo">' . esc_html( mas_t( 'review_demo', $lang ) ) . '</p>'
 			. '<blockquote class="mas-review__text"><p>' . esc_html( $review[1] ) . '</p></blockquote>'
 			. '<p class="mas-review__author">' . esc_html( $review[0] ) . '</p>'
@@ -58,11 +60,33 @@ add_shortcode( 'mas_demo_reviews', 'mas_shortcode_demo_reviews' );
 function mas_shortcode_emergency( $atts ) {
 	$atts = shortcode_atts( array( 'lang' => '' ), $atts, 'mas_emergency' );
 	$lang = in_array( $atts['lang'], array( 'fr', 'en' ), true ) ? $atts['lang'] : mas_lang();
-	return '<div class="mas-emergency">'
+	return '<div class="mas-emergency"><div class="mas-emergency__inner">'
 		. '<h2 class="mas-emergency__title">' . esc_html( mas_t( 'emergency_h', $lang ) ) . '</h2>'
 		. '<p>' . esc_html( mas_t( 'emergency_text', $lang ) ) . '</p>'
-		. '<p><a class="mas-button mas-button--light" href="tel:+41220000000">' . esc_html( mas_t( 'emergency_call', $lang ) ) . '</a></p>'
+		. '<p><a class="mas-button" href="tel:+41220000000">' . esc_html( mas_t( 'emergency_call', $lang ) ) . '</a></p>'
 		. '<p class="mas-emergency__note">' . esc_html( mas_t( 'emergency_note', $lang ) ) . '</p>'
-		. '</div>';
+		. '</div></div>';
 }
 add_shortcode( 'mas_emergency', 'mas_shortcode_emergency' );
+
+/** The service icons: each name has its own mask file, assets/icons/NAME.svg. */
+function mas_icon_names() {
+	return array( 'tooth', 'brush', 'implant', 'sparkle' );
+}
+
+/**
+ * [mas_icon name="tooth|brush|implant|sparkle"]
+ * An empty, hidden span painted with --gold-metal through the icon's mask. Any other name gives nothing.
+ *
+ * @param array|string $atts Shortcode attributes.
+ * @return string HTML.
+ */
+function mas_shortcode_icon( $atts ) {
+	$atts = shortcode_atts( array( 'name' => '' ), $atts, 'mas_icon' );
+	$name = is_string( $atts['name'] ) ? $atts['name'] : '';
+	if ( ! in_array( $name, mas_icon_names(), true ) ) {
+		return '';
+	}
+	return '<span class="mas-icon mas-icon--' . esc_attr( $name ) . '" aria-hidden="true"></span>';
+}
+add_shortcode( 'mas_icon', 'mas_shortcode_icon' );

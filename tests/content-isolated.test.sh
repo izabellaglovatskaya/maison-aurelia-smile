@@ -122,7 +122,7 @@ check "Elementor's default font schemes are disabled" '[ "$(wpx option get eleme
 kit_colors() { ev '$k = \Elementor\Plugin::$instance->kits_manager->get_active_kit(); $c = array(); foreach ( array_merge( (array) $k->get_settings( "system_colors" ), (array) $k->get_settings( "custom_colors" ) ) as $x ) { $c[] = strtoupper( $x["color"] ); } sort( $c ); echo implode( ",", $c );'; }
 kit_fonts() { ev '$k = \Elementor\Plugin::$instance->kits_manager->get_active_kit(); $f = array(); foreach ( array_merge( (array) $k->get_settings( "system_typography" ), (array) $k->get_settings( "custom_typography" ) ) as $x ) { $f[] = $x["typography_font_family"] ?? ""; } $f = array_unique( $f ); sort( $f ); echo implode( "|", $f );'; }
 check "the kit has exactly the six palette colours as global colours" \
-  '[ "$(kit_colors)" = "#2B2A33,#5B4636,#6D4AA8,#D9BE9A,#EDE7F6,#FFFFFF" ]'
+  '[ "$(kit_colors)" = "#2B2A33,#4A3277,#6D4AA8,#EDE7F6,#F5F1FA,#FFFFFF" ]'
 check "the kit global fonts are exactly Cormorant Garamond and Inter" '[ "$(kit_fonts)" = "Cormorant Garamond|Inter" ]'
 kit_body_h1() { ev '$k = \Elementor\Plugin::$instance->kits_manager->get_active_kit(); echo $k->get_settings( "body_typography_font_family" ), "/", $k->get_settings( "h1_typography_font_family" );'; }
 check "the kit body font is Inter and the headings use Cormorant Garamond" '[ "$(kit_body_h1)" = "Inter/Cormorant Garamond" ]'
@@ -260,6 +260,182 @@ check "the same --force import succeeds once the failure is gone" '[ "$?" = 0 ]'
 FR_ID=$(page_id accueil fr); EN_ID=$(page_id home en)
 check "after it the front page, translations and menus point to the new pages" \
   '[ -n "$FR_ID" ] && [ "$(wpx option get page_on_front 2>/dev/null)" = "$FR_ID" ] && [ "$(pll_pair "$FR_ID" "$EN_ID")" = "$EN_ID,$FR_ID" ] && [ "$(menu_pages)" = "fr:$FR_ID,en:$EN_ID" ]'
+
+echo "Gold finish: shortcodes, icon files, stylesheet, page structure"
+THEME="$ROOT/wp-content/themes/maison-aurelia-child"
+cat > "$TMP/icons.php" <<'PHP'
+<?php
+// Each line: the attribute, a tab, what the shortcode returns.
+$names = array( 'tooth', 'brush', 'implant', 'sparkle', 'nope', 'TOOTH', '../style', 'tooth" onmouseover="alert(1)', '', 'tooth ', 'tooth" class="evil' );
+foreach ( $names as $n ) {
+	echo str_replace( array( "\t", "\n" ), ' ', $n ), "\t", do_shortcode( '[mas_icon name="' . $n . '"]' ), "\n";
+}
+echo "noattr\t", do_shortcode( '[mas_icon]' ), "\n";
+echo "unquoted\t", do_shortcode( '[mas_icon name=tooth]' ), "\n";
+echo "breakout\t", do_shortcode( "[mas_icon name='x\"><script>alert(1)</script>']" ), "\n";
+PHP
+wpx eval-file "$TMP/icons.php" > "$TMP/icons.txt" 2>/dev/null
+icon_out() { awk -F '\t' -v k="$1" '$1 == k { print $2 }' "$TMP/icons.txt"; }
+for n in tooth brush implant sparkle; do
+  check "[mas_icon name=\"$n\"] returns one empty hidden span with its own class" \
+    '[ "$(icon_out "$n")" = "<span class=\"mas-icon mas-icon--$n\" aria-hidden=\"true\"></span>" ]'
+done
+check "[mas_icon] with an unknown, upper-case, path-like or missing name returns nothing" \
+  '[ "$(wc -l < "$TMP/icons.txt" | tr -d " ")" = 14 ] && [ -z "$(icon_out nope)$(icon_out TOOTH)$(icon_out ../style)$(icon_out "")$(icon_out noattr)$(icon_out "tooth ")" ]'
+check "[mas_icon] with a quote-breaking name returns no markup of its own (no script, no stray tag)" \
+  '! grep -F "breakout" "$TMP/icons.txt" | grep -qiE "<script|<span|\"" '
+check "[mas_icon name=tooth] without quotes works like the quoted form" \
+  '[ "$(icon_out unquoted)" = "<span class=\"mas-icon mas-icon--tooth\" aria-hidden=\"true\"></span>" ]'
+# WordPress reads name="tooth" onmouseover="..." as name plus an unknown attribute: the extra attribute never reaches
+# the output.
+check "[mas_icon] drops injected extra attributes (onmouseover, class): the output is the plain tooth icon" \
+  '[ "$(icon_out "tooth\" onmouseover=\"alert(1)")" = "<span class=\"mas-icon mas-icon--tooth\" aria-hidden=\"true\"></span>" ] && [ "$(icon_out "tooth\" class=\"evil")" = "<span class=\"mas-icon mas-icon--tooth\" aria-hidden=\"true\"></span>" ]'
+check "the icon, monogram and quote masks are plain local SVG files: no script, event, link, style or colour other than black" \
+  'python3 -I -c "
+import sys, xml.etree.ElementTree as ET
+ok = True
+for n in (\"tooth\",\"brush\",\"implant\",\"sparkle\",\"monogram\",\"quote\"):
+    p = sys.argv[1] + \"/assets/icons/\" + n + \".svg\"
+    root = ET.parse(p).getroot()
+    assert root.tag.endswith(\"svg\") and root.get(\"viewBox\"), p
+    assert any(e.tag.split(\"}\")[-1] in (\"path\",\"circle\",\"line\",\"polyline\",\"rect\",\"ellipse\",\"polygon\") for e in root.iter()), p
+    for e in root.iter():
+        tag = e.tag.split(\"}\")[-1]
+        assert tag in (\"svg\",\"path\",\"circle\",\"line\",\"polyline\",\"rect\",\"g\",\"ellipse\",\"polygon\"), (p, tag)
+        for k, v in e.attrib.items():
+            k = k.split(\"}\")[-1]
+            assert not k.startswith(\"on\") and k not in (\"href\",\"style\",\"class\"), (p, k)
+            if k in (\"fill\",\"stroke\",\"color\",\"stop-color\"):
+                assert v in (\"none\",\"#000\",\"#000000\",\"black\"), (p, k, v)
+" "$THEME"'
+check "in style.css the five gold colours appear only in the --gold-metal definition, with no animation" \
+  'python3 -I -c "
+import re, sys
+css = re.sub(r\"/\*.*?\*/\", \"\", open(sys.argv[1]).read(), flags=re.S)
+stops = (\"A67C2E\",\"E6C972\",\"FFF1B8\",\"D4AF5A\",\"9A722A\")
+lines = [l for l in css.splitlines() if any(s in l.upper() for s in stops)]
+assert len(lines) == 1 and \"--gold-metal:\" in lines[0], lines
+assert lines[0].strip() == \"--gold-metal: linear-gradient(90deg, #A67C2E, #E6C972, #FFF1B8, #D4AF5A, #9A722A);\", lines
+assert not re.search(r\"@keyframes|animation\s*:\", css)
+" "$THEME/style.css"'
+check "in style.css var(--gold-metal) is only ever a background, never text (no background-clip: text)" \
+  'python3 -I -c "
+import re, sys
+css = re.sub(r\"/\*.*?\*/\", \"\", open(sys.argv[1]).read(), flags=re.S)
+uses = re.findall(r\"([-a-z]+)\s*:[^;{}]*var\(--gold-metal\)\", css)
+assert len(uses) >= 10 and set(uses) <= {\"background\", \"background-image\"}, uses
+assert not re.search(r\"background-clip\s*:\s*text\", css)
+" "$THEME/style.css"'
+check "every mask in style.css is a local icon file of the theme" \
+  'python3 -I -c "
+import re, sys
+css = open(sys.argv[1]).read()
+urls = re.findall(r\"url\(([^)]*)\)\", css)
+masks = [u.strip(\"\\\"\x27 \") for u in urls if \"icons\" in u]
+assert all(re.fullmatch(r\"assets/icons/[a-z]+\.svg\", m) for m in masks), masks
+assert {m[13:-4] for m in masks} == {\"tooth\",\"brush\",\"implant\",\"sparkle\",\"monogram\",\"quote\"}, masks
+assert not any(u.strip(\"\\\"\x27 \").startswith((\"http\", \"//\")) for u in urls), urls
+" "$THEME/style.css"'
+check "the hero corner ornaments are reset with a selector stronger than Elementor's .e-con::before overlay, and their background colour is reset" \
+  'python3 -I -c "
+import re, sys
+css = re.sub(r\"/\*.*?\*/\", \"\", open(sys.argv[1]).read(), flags=re.S)
+rules = re.findall(r\"([^{}]+)\{([^{}]*)\}\", css)
+sels = [s.strip() for sel, body in rules for s in sel.split(\",\") if re.search(r\"mas-hero(__frame)?::(before|after)\", s)]
+assert len(sels) >= 8, sels
+assert all(s.startswith(\".e-con.mas-hero\") for s in sels), sels
+reset = [body for sel, body in rules if sel.count(\"::\") == 4 and \"mas-hero\" in sel]
+assert len(reset) == 1 and re.search(r\"background-color\s*:\s*transparent\", reset[0]) and re.search(r\"inset\s*:\s*auto\", reset[0]), reset
+" "$THEME/style.css"'
+check "every mask property in style.css has its -webkit- twin in the same rule (Chrome < 120, Safari < 15.4)" \
+  'python3 -I -c "
+import re, sys
+css = re.sub(r\"/\*.*?\*/\", \"\", open(sys.argv[1]).read(), flags=re.S)
+n = 0
+for sel, body in re.findall(r\"([^{}]+)\{([^{}]*)\}\", css):
+    decl = {}
+    for d in body.split(\";\"):
+        if \":\" in d:
+            k, v = d.split(\":\", 1)
+            decl[k.strip()] = v.strip()
+    for k, v in decl.items():
+        if k.startswith(\"mask\"):
+            n += 1
+            assert decl.get(\"-webkit-\" + k) == v, (sel.strip(), k)
+assert n >= 10, n
+" "$THEME/style.css"'
+check "the gold menu line is tied to the current menu link only (a[aria-current=page]), not to any element with aria-current" \
+  'python3 -I -c "
+import re, sys
+css = re.sub(r\"/\*.*?\*/\", \"\", open(sys.argv[1]).read(), flags=re.S)
+sels = [s.strip() for sel, body in re.findall(r\"([^{}]+)\{([^{}]*)\}\", css) for s in sel.split(\",\") if \"mas-nav\" in s and \"::after\" in s]
+assert sels == [\".mas-nav a[aria-current=\\\"page\\\"]::after\"], sels
+" "$THEME/style.css"'
+check "every PHP file of the child theme stops when loaded outside WordPress (defined ABSPATH || exit, before any code)" \
+  '( for f in "$THEME"/*.php "$THEME"/inc/*.php; do python3 -I -c "
+import re, sys
+src = open(sys.argv[1]).read()
+body = re.sub(r\"/\*.*?\*/\", \"\", src, count=1, flags=re.S)
+first = [l.strip() for l in body.splitlines() if l.strip() and l.strip() != \"<?php\"][0]
+assert first == \"defined( \x27ABSPATH\x27 ) || exit;\", (sys.argv[1], first)
+" "$f" || exit 1; done )'
+SVG_URL="$ORIGIN/wp-content/themes/maison-aurelia-child/assets/icons/tooth.svg"
+curl -s -D "$TMP/svg-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$SVG_URL"
+curl -s -D "$TMP/home-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$ORIGIN/"
+check "the test Caddy serves the icon SVG as image/svg+xml with X-Content-Type-Options: nosniff" \
+  'grep -qiE "^HTTP/[0-9.]+ 200" "$TMP/svg-headers.txt" && grep -qi "^content-type: image/svg+xml" "$TMP/svg-headers.txt" && grep -qiE "^x-content-type-options: nosniff" "$TMP/svg-headers.txt"'
+check "the front page carries X-Content-Type-Options exactly once" '[ "$(grep -ci "^x-content-type-options:" "$TMP/home-headers.txt")" = 1 ]'
+check "no tracked file uses light oak #D9BE9A or dark walnut #5B4636 (only the tests, which forbid them, and the plan's history name them)" \
+  '! (cd "$ROOT" && git grep -qiE "D9BE9A|5B4636" -- . ":!tests/" ":!docs/PLAN.md")'
+for f in home.fr.json home.en.json; do
+  check "content/pages/$f: the hero is band > passe-partout > opaque lavender box with the h1; the call button has the gold rim" \
+    'python3 -I -c "
+import json, sys
+d = json.load(open(sys.argv[1]))
+hero = d[\"content\"][0]
+s = hero[\"settings\"]
+assert set(s[\"css_classes\"].split()) == {\"mas-section\", \"mas-hero\", \"e-no-lazyload\"}, s.get(\"css_classes\")
+assert len(hero[\"elements\"]) == 1
+frame = hero[\"elements\"][0]
+assert frame[\"elType\"] == \"container\" and frame[\"settings\"].get(\"css_classes\") == \"mas-hero__frame\"
+assert \"background_background\" not in frame[\"settings\"]
+assert len(frame[\"elements\"]) == 1
+box = frame[\"elements\"][0]
+assert box[\"settings\"][\"__globals__\"][\"background_color\"] == \"globals/colors?id=masl002\"
+def walk(e):
+    yield e
+    for c in e.get(\"elements\", []): yield from walk(c)
+els = list(walk(box))
+assert sum(1 for e in els if e.get(\"settings\", {}).get(\"header_size\") == \"h1\") == 1
+btns = [e for e in els if e.get(\"widgetType\") == \"button\"]
+assert len(btns) == 2 and btns[1][\"settings\"].get(\"_css_classes\") == \"mas-btn-gold\" and not btns[0][\"settings\"].get(\"_css_classes\")
+assert btns[1][\"settings\"][\"link\"][\"url\"] == \"tel:+41220000000\"
+" "$P/content/pages/$f"'
+  check "content/pages/$f: each service card is a gold frame around one light-lavender box that starts with its own icon" \
+    'python3 -I -c "
+import json, sys
+d = json.load(open(sys.argv[1]))
+def walk(e):
+    yield e
+    for c in e.get(\"elements\", []): yield from walk(c)
+row = [e for top in d[\"content\"] for e in walk(top) if e.get(\"settings\", {}).get(\"css_classes\") == \"mas-service-cards\"]
+assert len(row) == 1 and len(row[0][\"elements\"]) == 4
+names = []
+for card in row[0][\"elements\"]:
+    s = card[\"settings\"]
+    assert s.get(\"css_classes\") == \"mas-card-frame\" and \"background_background\" not in s, s
+    assert len(card[\"elements\"]) == 1
+    box = card[\"elements\"][0]
+    assert box[\"settings\"][\"__globals__\"][\"background_color\"] == \"globals/colors?id=accent\"
+    first = box[\"elements\"][0]
+    assert first[\"widgetType\"] == \"shortcode\", first
+    sc = first[\"settings\"][\"shortcode\"]
+    assert sc.startswith(\"[mas_icon name=\\\"\") and sc.endswith(\"\\\"]\"), sc
+    names.append(sc)
+    assert box[\"elements\"][1].get(\"settings\", {}).get(\"header_size\") == \"h3\"
+assert len(set(names)) == 4, names
+" "$P/content/pages/$f"'
+done
 
 echo "Rendered pages"
 python3 -I "$ROOT/tests/helpers/check_pages.py" "$ORIGIN" "$SITE_NAME" > "$TMP/pages.txt" 2>&1

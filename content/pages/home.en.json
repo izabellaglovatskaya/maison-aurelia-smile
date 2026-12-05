@@ -4,228 +4,271 @@
             "id": "5a34d1e",
             "elType": "container",
             "settings": {
-                "content_width": "boxed",
-                "boxed_width": {
-                    "unit": "px",
-                    "size": 1140,
-                    "sizes": []
-                },
+                "content_width": "full",
                 "flex_direction": "column",
                 "background_background": "classic",
-                "flex_gap": {
-                    "unit": "px",
-                    "column": "20",
-                    "row": "20",
-                    "isLinked": true
-                },
                 "padding": {
                     "unit": "px",
-                    "top": "80",
+                    "top": "24",
                     "right": "24",
-                    "bottom": "80",
+                    "bottom": "24",
                     "left": "24",
                     "isLinked": false
                 },
                 "padding_mobile": {
                     "unit": "px",
-                    "top": "48",
-                    "right": "20",
-                    "bottom": "48",
-                    "left": "20",
+                    "top": "12",
+                    "right": "12",
+                    "bottom": "12",
+                    "left": "12",
                     "isLinked": false
                 },
                 "__globals__": {
-                    "background_color": "globals/colors?id=accent"
-                }
+                    "background_color": "globals/colors?id=masl002"
+                },
+                "css_classes": "mas-section mas-hero e-no-lazyload"
             },
             "elements": [
                 {
-                    "id": "346b81a",
-                    "elType": "widget",
-                    "widgetType": "heading",
-                    "settings": {
-                        "title": "Dental care in a calm setting, in Geneva",
-                        "header_size": "h1",
-                        "typography_typography": "custom",
-                        "typography_font_weight": "600",
-                        "typography_font_size": {
-                            "unit": "px",
-                            "size": 52,
-                            "sizes": []
-                        },
-                        "typography_font_size_mobile": {
-                            "unit": "px",
-                            "size": 34,
-                            "sizes": []
-                        },
-                        "typography_line_height": {
-                            "unit": "em",
-                            "size": 1.15,
-                            "sizes": []
-                        },
-                        "__globals__": {
-                            "title_color": "globals/colors?id=secondary"
-                        }
-                    },
-                    "elements": []
-                },
-                {
-                    "id": "0f826a8",
-                    "elType": "widget",
-                    "widgetType": "text-editor",
-                    "settings": {
-                        "editor": "<p>Maison Aurelia Smile is a fictional dental clinic, made up for this demonstration. Book an appointment or call us: we are happy to answer your questions.</p>",
-                        "typography_typography": "custom",
-                        "typography_font_weight": "400",
-                        "typography_font_size": {
-                            "unit": "px",
-                            "size": 19,
-                            "sizes": []
-                        },
-                        "__globals__": {
-                            "text_color": "globals/colors?id=text"
-                        }
-                    },
-                    "elements": []
-                },
-                {
-                    "id": "25ea168",
+                    "id": "b70002",
                     "elType": "container",
+                    "isInner": true,
                     "settings": {
                         "content_width": "full",
-                        "boxed_width": {
-                            "unit": "px",
-                            "size": 1140,
-                            "sizes": []
-                        },
-                        "flex_direction": "row",
-                        "flex_wrap": "wrap",
-                        "flex_gap": {
-                            "unit": "px",
-                            "column": "16",
-                            "row": "16",
-                            "isLinked": true
-                        },
+                        "flex_direction": "column",
                         "padding": {
                             "unit": "px",
-                            "top": "0",
-                            "right": "0",
-                            "bottom": "0",
-                            "left": "0",
+                            "top": "1",
+                            "right": "1",
+                            "bottom": "1",
+                            "left": "1",
                             "isLinked": false
-                        }
+                        },
+                        "css_classes": "mas-hero__frame"
                     },
                     "elements": [
                         {
-                            "id": "7a6f150",
-                            "elType": "widget",
-                            "widgetType": "button",
+                            "id": "b70001",
+                            "elType": "container",
+                            "isInner": true,
                             "settings": {
-                                "text": "Book an appointment",
-                                "link": {
-                                    "url": "#",
-                                    "is_external": "",
-                                    "nofollow": "",
-                                    "custom_attributes": ""
-                                },
-                                "border_border": "solid",
-                                "border_width": {
+                                "content_width": "boxed",
+                                "boxed_width": {
                                     "unit": "px",
-                                    "top": "2",
-                                    "right": "2",
-                                    "bottom": "2",
-                                    "left": "2",
-                                    "isLinked": true
-                                },
-                                "border_radius": {
-                                    "unit": "px",
-                                    "top": "4",
-                                    "right": "4",
-                                    "bottom": "4",
-                                    "left": "4",
-                                    "isLinked": true
-                                },
-                                "text_padding": {
-                                    "unit": "px",
-                                    "top": "14",
-                                    "right": "24",
-                                    "bottom": "14",
-                                    "left": "24",
-                                    "isLinked": false
-                                },
-                                "typography_typography": "custom",
-                                "typography_font_weight": "600",
-                                "typography_font_size": {
-                                    "unit": "px",
-                                    "size": 16,
+                                    "size": 1140,
                                     "sizes": []
                                 },
-                                "__globals__": {
-                                    "button_text_color": "globals/colors?id=masw001",
-                                    "background_color": "globals/colors?id=primary",
-                                    "hover_color": "globals/colors?id=masw001",
-                                    "button_background_hover_color": "globals/colors?id=text",
-                                    "border_color": "globals/colors?id=primary"
-                                }
-                            },
-                            "elements": []
-                        },
-                        {
-                            "id": "3dfe563",
-                            "elType": "widget",
-                            "widgetType": "button",
-                            "settings": {
-                                "text": "Call +41 22 000 00 00",
-                                "link": {
-                                    "url": "tel:+41220000000",
-                                    "is_external": "",
-                                    "nofollow": "",
-                                    "custom_attributes": ""
-                                },
-                                "border_border": "solid",
-                                "border_width": {
+                                "flex_direction": "column",
+                                "background_background": "classic",
+                                "flex_gap": {
                                     "unit": "px",
-                                    "top": "2",
-                                    "right": "2",
-                                    "bottom": "2",
-                                    "left": "2",
+                                    "column": "20",
+                                    "row": "20",
                                     "isLinked": true
                                 },
-                                "border_radius": {
+                                "padding": {
                                     "unit": "px",
-                                    "top": "4",
-                                    "right": "4",
-                                    "bottom": "4",
-                                    "left": "4",
-                                    "isLinked": true
-                                },
-                                "text_padding": {
-                                    "unit": "px",
-                                    "top": "14",
-                                    "right": "24",
-                                    "bottom": "14",
-                                    "left": "24",
+                                    "top": "87",
+                                    "right": "32",
+                                    "bottom": "87",
+                                    "left": "32",
                                     "isLinked": false
                                 },
-                                "typography_typography": "custom",
-                                "typography_font_weight": "600",
-                                "typography_font_size": {
+                                "padding_mobile": {
                                     "unit": "px",
-                                    "size": 16,
-                                    "sizes": []
+                                    "top": "51",
+                                    "right": "15",
+                                    "bottom": "51",
+                                    "left": "15",
+                                    "isLinked": false
                                 },
                                 "__globals__": {
-                                    "button_text_color": "globals/colors?id=text",
-                                    "background_color": "globals/colors?id=masw001",
-                                    "hover_color": "globals/colors?id=text",
-                                    "button_background_hover_color": "globals/colors?id=masl002",
-                                    "border_color": "globals/colors?id=text"
+                                    "background_color": "globals/colors?id=masl002"
                                 }
                             },
-                            "elements": []
+                            "elements": [
+                                {
+                                    "id": "346b81a",
+                                    "elType": "widget",
+                                    "widgetType": "heading",
+                                    "settings": {
+                                        "title": "Dental care in a calm setting, in Geneva",
+                                        "header_size": "h1",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "700",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 52,
+                                            "sizes": []
+                                        },
+                                        "typography_font_size_mobile": {
+                                            "unit": "px",
+                                            "size": 34,
+                                            "sizes": []
+                                        },
+                                        "typography_line_height": {
+                                            "unit": "em",
+                                            "size": 1.15,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "title_color": "globals/colors?id=secondary"
+                                        }
+                                    },
+                                    "elements": []
+                                },
+                                {
+                                    "id": "0f826a8",
+                                    "elType": "widget",
+                                    "widgetType": "text-editor",
+                                    "settings": {
+                                        "editor": "<p>Maison Aurelia Smile is a fictional dental clinic, made up for this demonstration. Book an appointment or call us: we are happy to answer your questions.</p>",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "400",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 19,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "text_color": "globals/colors?id=text"
+                                        }
+                                    },
+                                    "elements": []
+                                },
+                                {
+                                    "id": "25ea168",
+                                    "elType": "container",
+                                    "settings": {
+                                        "content_width": "full",
+                                        "boxed_width": {
+                                            "unit": "px",
+                                            "size": 1140,
+                                            "sizes": []
+                                        },
+                                        "flex_direction": "row",
+                                        "flex_wrap": "wrap",
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "16",
+                                            "row": "16",
+                                            "isLinked": true
+                                        },
+                                        "padding": {
+                                            "unit": "px",
+                                            "top": "0",
+                                            "right": "0",
+                                            "bottom": "0",
+                                            "left": "0",
+                                            "isLinked": false
+                                        }
+                                    },
+                                    "elements": [
+                                        {
+                                            "id": "7a6f150",
+                                            "elType": "widget",
+                                            "widgetType": "button",
+                                            "settings": {
+                                                "text": "Book an appointment",
+                                                "link": {
+                                                    "url": "#",
+                                                    "is_external": "",
+                                                    "nofollow": "",
+                                                    "custom_attributes": ""
+                                                },
+                                                "border_border": "solid",
+                                                "border_width": {
+                                                    "unit": "px",
+                                                    "top": "1",
+                                                    "right": "1",
+                                                    "bottom": "1",
+                                                    "left": "1",
+                                                    "isLinked": true
+                                                },
+                                                "border_radius": {
+                                                    "unit": "px",
+                                                    "top": "999",
+                                                    "right": "999",
+                                                    "bottom": "999",
+                                                    "left": "999",
+                                                    "isLinked": true
+                                                },
+                                                "text_padding": {
+                                                    "unit": "px",
+                                                    "top": "15",
+                                                    "right": "30",
+                                                    "bottom": "15",
+                                                    "left": "30",
+                                                    "isLinked": false
+                                                },
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "600",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "button_text_color": "globals/colors?id=masw001",
+                                                    "background_color": "globals/colors?id=primary",
+                                                    "hover_color": "globals/colors?id=masw001",
+                                                    "button_background_hover_color": "globals/colors?id=secondary",
+                                                    "border_color": "globals/colors?id=primary"
+                                                }
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "3dfe563",
+                                            "elType": "widget",
+                                            "widgetType": "button",
+                                            "settings": {
+                                                "text": "Call +41 22 000 00 00",
+                                                "link": {
+                                                    "url": "tel:+41220000000",
+                                                    "is_external": "",
+                                                    "nofollow": "",
+                                                    "custom_attributes": ""
+                                                },
+                                                "border_radius": {
+                                                    "unit": "px",
+                                                    "top": "999",
+                                                    "right": "999",
+                                                    "bottom": "999",
+                                                    "left": "999",
+                                                    "isLinked": true
+                                                },
+                                                "text_padding": {
+                                                    "unit": "px",
+                                                    "top": "2",
+                                                    "right": "2",
+                                                    "bottom": "2",
+                                                    "left": "2",
+                                                    "isLinked": false
+                                                },
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "600",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "button_text_color": "globals/colors?id=primary",
+                                                    "background_color": "globals/colors?id=masw001",
+                                                    "hover_color": "globals/colors?id=primary",
+                                                    "button_background_hover_color": "globals/colors?id=accent"
+                                                },
+                                                "_css_classes": "mas-btn-gold"
+                                            },
+                                            "elements": []
+                                        }
+                                    ],
+                                    "isInner": true
+                                }
+                            ]
                         }
-                    ],
-                    "isInner": true
+                    ]
                 }
             ],
             "isInner": false
@@ -249,20 +292,21 @@
                 },
                 "padding": {
                     "unit": "px",
-                    "top": "72",
+                    "top": "104",
                     "right": "24",
-                    "bottom": "40",
+                    "bottom": "56",
                     "left": "24",
                     "isLinked": false
                 },
                 "padding_mobile": {
                     "unit": "px",
-                    "top": "48",
+                    "top": "64",
                     "right": "20",
-                    "bottom": "32",
+                    "bottom": "40",
                     "left": "20",
                     "isLinked": false
-                }
+                },
+                "css_classes": "mas-section e-no-lazyload"
             },
             "elements": [
                 {
@@ -273,7 +317,7 @@
                         "title": "Our care",
                         "header_size": "h2",
                         "typography_typography": "custom",
-                        "typography_font_weight": "600",
+                        "typography_font_weight": "700",
                         "typography_font_size": {
                             "unit": "px",
                             "size": 40,
@@ -328,8 +372,8 @@
                         "flex_wrap": "wrap",
                         "flex_gap": {
                             "unit": "px",
-                            "column": "16",
-                            "row": "16",
+                            "column": "24",
+                            "row": "24",
                             "isLinked": true
                         },
                         "flex_gap_mobile": {
@@ -360,7 +404,6 @@
                                     "sizes": []
                                 },
                                 "flex_direction": "column",
-                                "background_background": "classic",
                                 "width": {
                                     "unit": "%",
                                     "size": 23,
@@ -378,88 +421,136 @@
                                 },
                                 "padding": {
                                     "unit": "px",
-                                    "top": "24",
-                                    "right": "20",
-                                    "bottom": "24",
-                                    "left": "20",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "padding_mobile": {
                                     "unit": "px",
-                                    "top": "16",
-                                    "right": "12",
-                                    "bottom": "16",
-                                    "left": "12",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "border_radius": {
                                     "unit": "px",
-                                    "top": "8",
-                                    "right": "8",
-                                    "bottom": "8",
-                                    "left": "8",
+                                    "top": "18",
+                                    "right": "18",
+                                    "bottom": "18",
+                                    "left": "18",
                                     "isLinked": true
                                 },
-                                "flex_gap": {
-                                    "unit": "px",
-                                    "column": "8",
-                                    "row": "8",
-                                    "isLinked": true
-                                },
-                                "__globals__": {
-                                    "background_color": "globals/colors?id=masl002"
-                                },
-                                "_flex_size": "grow"
+                                "_flex_size": "grow",
+                                "css_classes": "mas-card-frame"
                             },
                             "elements": [
                                 {
-                                    "id": "f43b618",
-                                    "elType": "widget",
-                                    "widgetType": "heading",
+                                    "id": "b70003",
+                                    "elType": "container",
+                                    "isInner": true,
                                     "settings": {
-                                        "title": "General care",
-                                        "header_size": "h3",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "600",
-                                        "typography_font_size": {
+                                        "content_width": "full",
+                                        "flex_direction": "column",
+                                        "background_background": "classic",
+                                        "padding": {
                                             "unit": "px",
-                                            "size": 24,
-                                            "sizes": []
+                                            "top": "31",
+                                            "right": "27",
+                                            "bottom": "31",
+                                            "left": "27",
+                                            "isLinked": false
                                         },
-                                        "typography_font_size_mobile": {
+                                        "padding_mobile": {
                                             "unit": "px",
-                                            "size": 20,
-                                            "sizes": []
+                                            "top": "19",
+                                            "right": "15",
+                                            "bottom": "19",
+                                            "left": "15",
+                                            "isLinked": false
                                         },
-                                        "typography_line_height": {
-                                            "unit": "em",
-                                            "size": 1.15,
-                                            "sizes": []
+                                        "border_radius": {
+                                            "unit": "px",
+                                            "top": "17",
+                                            "right": "17",
+                                            "bottom": "17",
+                                            "left": "17",
+                                            "isLinked": true
+                                        },
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "8",
+                                            "row": "8",
+                                            "isLinked": true
                                         },
                                         "__globals__": {
-                                            "title_color": "globals/colors?id=secondary"
-                                        }
-                                    },
-                                    "elements": []
-                                },
-                                {
-                                    "id": "531a93a",
-                                    "elType": "widget",
-                                    "widgetType": "text-editor",
-                                    "settings": {
-                                        "editor": "<p>Check-ups, treatment of cavities and advice on prevention.</p>",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "400",
-                                        "typography_font_size": {
-                                            "unit": "px",
-                                            "size": 16,
-                                            "sizes": []
+                                            "background_color": "globals/colors?id=accent"
                                         },
-                                        "__globals__": {
-                                            "text_color": "globals/colors?id=text"
-                                        }
+                                        "_flex_size": "grow"
                                     },
-                                    "elements": []
+                                    "elements": [
+                                        {
+                                            "id": "b70004",
+                                            "elType": "widget",
+                                            "widgetType": "shortcode",
+                                            "isInner": false,
+                                            "settings": {
+                                                "shortcode": "[mas_icon name=\"tooth\"]"
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "f43b618",
+                                            "elType": "widget",
+                                            "widgetType": "heading",
+                                            "settings": {
+                                                "title": "General care",
+                                                "header_size": "h3",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "700",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 24,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "title_color": "globals/colors?id=secondary"
+                                                }
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "531a93a",
+                                            "elType": "widget",
+                                            "widgetType": "text-editor",
+                                            "settings": {
+                                                "editor": "<p>Check-ups, treatment of cavities and advice on prevention.</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": []
+                                        }
+                                    ]
                                 }
                             ],
                             "isInner": true
@@ -475,7 +566,6 @@
                                     "sizes": []
                                 },
                                 "flex_direction": "column",
-                                "background_background": "classic",
                                 "width": {
                                     "unit": "%",
                                     "size": 23,
@@ -493,88 +583,136 @@
                                 },
                                 "padding": {
                                     "unit": "px",
-                                    "top": "24",
-                                    "right": "20",
-                                    "bottom": "24",
-                                    "left": "20",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "padding_mobile": {
                                     "unit": "px",
-                                    "top": "16",
-                                    "right": "12",
-                                    "bottom": "16",
-                                    "left": "12",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "border_radius": {
                                     "unit": "px",
-                                    "top": "8",
-                                    "right": "8",
-                                    "bottom": "8",
-                                    "left": "8",
+                                    "top": "18",
+                                    "right": "18",
+                                    "bottom": "18",
+                                    "left": "18",
                                     "isLinked": true
                                 },
-                                "flex_gap": {
-                                    "unit": "px",
-                                    "column": "8",
-                                    "row": "8",
-                                    "isLinked": true
-                                },
-                                "__globals__": {
-                                    "background_color": "globals/colors?id=masl002"
-                                },
-                                "_flex_size": "grow"
+                                "_flex_size": "grow",
+                                "css_classes": "mas-card-frame"
                             },
                             "elements": [
                                 {
-                                    "id": "aa52598",
-                                    "elType": "widget",
-                                    "widgetType": "heading",
+                                    "id": "b70005",
+                                    "elType": "container",
+                                    "isInner": true,
                                     "settings": {
-                                        "title": "Hygiene",
-                                        "header_size": "h3",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "600",
-                                        "typography_font_size": {
+                                        "content_width": "full",
+                                        "flex_direction": "column",
+                                        "background_background": "classic",
+                                        "padding": {
                                             "unit": "px",
-                                            "size": 24,
-                                            "sizes": []
+                                            "top": "31",
+                                            "right": "27",
+                                            "bottom": "31",
+                                            "left": "27",
+                                            "isLinked": false
                                         },
-                                        "typography_font_size_mobile": {
+                                        "padding_mobile": {
                                             "unit": "px",
-                                            "size": 20,
-                                            "sizes": []
+                                            "top": "19",
+                                            "right": "15",
+                                            "bottom": "19",
+                                            "left": "15",
+                                            "isLinked": false
                                         },
-                                        "typography_line_height": {
-                                            "unit": "em",
-                                            "size": 1.15,
-                                            "sizes": []
+                                        "border_radius": {
+                                            "unit": "px",
+                                            "top": "17",
+                                            "right": "17",
+                                            "bottom": "17",
+                                            "left": "17",
+                                            "isLinked": true
+                                        },
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "8",
+                                            "row": "8",
+                                            "isLinked": true
                                         },
                                         "__globals__": {
-                                            "title_color": "globals/colors?id=secondary"
-                                        }
-                                    },
-                                    "elements": []
-                                },
-                                {
-                                    "id": "4787fe8",
-                                    "elType": "widget",
-                                    "widgetType": "text-editor",
-                                    "settings": {
-                                        "editor": "<p>Scaling, polishing and advice on daily oral hygiene.</p>",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "400",
-                                        "typography_font_size": {
-                                            "unit": "px",
-                                            "size": 16,
-                                            "sizes": []
+                                            "background_color": "globals/colors?id=accent"
                                         },
-                                        "__globals__": {
-                                            "text_color": "globals/colors?id=text"
-                                        }
+                                        "_flex_size": "grow"
                                     },
-                                    "elements": []
+                                    "elements": [
+                                        {
+                                            "id": "b70006",
+                                            "elType": "widget",
+                                            "widgetType": "shortcode",
+                                            "isInner": false,
+                                            "settings": {
+                                                "shortcode": "[mas_icon name=\"brush\"]"
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "aa52598",
+                                            "elType": "widget",
+                                            "widgetType": "heading",
+                                            "settings": {
+                                                "title": "Hygiene",
+                                                "header_size": "h3",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "700",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 24,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "title_color": "globals/colors?id=secondary"
+                                                }
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "4787fe8",
+                                            "elType": "widget",
+                                            "widgetType": "text-editor",
+                                            "settings": {
+                                                "editor": "<p>Scaling, polishing and advice on daily oral hygiene.</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": []
+                                        }
+                                    ]
                                 }
                             ],
                             "isInner": true
@@ -590,7 +728,6 @@
                                     "sizes": []
                                 },
                                 "flex_direction": "column",
-                                "background_background": "classic",
                                 "width": {
                                     "unit": "%",
                                     "size": 23,
@@ -608,88 +745,136 @@
                                 },
                                 "padding": {
                                     "unit": "px",
-                                    "top": "24",
-                                    "right": "20",
-                                    "bottom": "24",
-                                    "left": "20",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "padding_mobile": {
                                     "unit": "px",
-                                    "top": "16",
-                                    "right": "12",
-                                    "bottom": "16",
-                                    "left": "12",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "border_radius": {
                                     "unit": "px",
-                                    "top": "8",
-                                    "right": "8",
-                                    "bottom": "8",
-                                    "left": "8",
+                                    "top": "18",
+                                    "right": "18",
+                                    "bottom": "18",
+                                    "left": "18",
                                     "isLinked": true
                                 },
-                                "flex_gap": {
-                                    "unit": "px",
-                                    "column": "8",
-                                    "row": "8",
-                                    "isLinked": true
-                                },
-                                "__globals__": {
-                                    "background_color": "globals/colors?id=masl002"
-                                },
-                                "_flex_size": "grow"
+                                "_flex_size": "grow",
+                                "css_classes": "mas-card-frame"
                             },
                             "elements": [
                                 {
-                                    "id": "71ed249",
-                                    "elType": "widget",
-                                    "widgetType": "heading",
+                                    "id": "b70007",
+                                    "elType": "container",
+                                    "isInner": true,
                                     "settings": {
-                                        "title": "Implants",
-                                        "header_size": "h3",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "600",
-                                        "typography_font_size": {
+                                        "content_width": "full",
+                                        "flex_direction": "column",
+                                        "background_background": "classic",
+                                        "padding": {
                                             "unit": "px",
-                                            "size": 24,
-                                            "sizes": []
+                                            "top": "31",
+                                            "right": "27",
+                                            "bottom": "31",
+                                            "left": "27",
+                                            "isLinked": false
                                         },
-                                        "typography_font_size_mobile": {
+                                        "padding_mobile": {
                                             "unit": "px",
-                                            "size": 20,
-                                            "sizes": []
+                                            "top": "19",
+                                            "right": "15",
+                                            "bottom": "19",
+                                            "left": "15",
+                                            "isLinked": false
                                         },
-                                        "typography_line_height": {
-                                            "unit": "em",
-                                            "size": 1.15,
-                                            "sizes": []
+                                        "border_radius": {
+                                            "unit": "px",
+                                            "top": "17",
+                                            "right": "17",
+                                            "bottom": "17",
+                                            "left": "17",
+                                            "isLinked": true
+                                        },
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "8",
+                                            "row": "8",
+                                            "isLinked": true
                                         },
                                         "__globals__": {
-                                            "title_color": "globals/colors?id=secondary"
-                                        }
-                                    },
-                                    "elements": []
-                                },
-                                {
-                                    "id": "0199305",
-                                    "elType": "widget",
-                                    "widgetType": "text-editor",
-                                    "settings": {
-                                        "editor": "<p>Replacing a missing tooth, after an examination and a discussion of the care plan.</p>",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "400",
-                                        "typography_font_size": {
-                                            "unit": "px",
-                                            "size": 16,
-                                            "sizes": []
+                                            "background_color": "globals/colors?id=accent"
                                         },
-                                        "__globals__": {
-                                            "text_color": "globals/colors?id=text"
-                                        }
+                                        "_flex_size": "grow"
                                     },
-                                    "elements": []
+                                    "elements": [
+                                        {
+                                            "id": "b70008",
+                                            "elType": "widget",
+                                            "widgetType": "shortcode",
+                                            "isInner": false,
+                                            "settings": {
+                                                "shortcode": "[mas_icon name=\"implant\"]"
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "71ed249",
+                                            "elType": "widget",
+                                            "widgetType": "heading",
+                                            "settings": {
+                                                "title": "Implants",
+                                                "header_size": "h3",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "700",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 24,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "title_color": "globals/colors?id=secondary"
+                                                }
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "0199305",
+                                            "elType": "widget",
+                                            "widgetType": "text-editor",
+                                            "settings": {
+                                                "editor": "<p>Replacing a missing tooth, after an examination and a discussion of the care plan.</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": []
+                                        }
+                                    ]
                                 }
                             ],
                             "isInner": true
@@ -705,7 +890,6 @@
                                     "sizes": []
                                 },
                                 "flex_direction": "column",
-                                "background_background": "classic",
                                 "width": {
                                     "unit": "%",
                                     "size": 23,
@@ -723,88 +907,136 @@
                                 },
                                 "padding": {
                                     "unit": "px",
-                                    "top": "24",
-                                    "right": "20",
-                                    "bottom": "24",
-                                    "left": "20",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "padding_mobile": {
                                     "unit": "px",
-                                    "top": "16",
-                                    "right": "12",
-                                    "bottom": "16",
-                                    "left": "12",
+                                    "top": "1",
+                                    "right": "1",
+                                    "bottom": "1",
+                                    "left": "1",
                                     "isLinked": false
                                 },
                                 "border_radius": {
                                     "unit": "px",
-                                    "top": "8",
-                                    "right": "8",
-                                    "bottom": "8",
-                                    "left": "8",
+                                    "top": "18",
+                                    "right": "18",
+                                    "bottom": "18",
+                                    "left": "18",
                                     "isLinked": true
                                 },
-                                "flex_gap": {
-                                    "unit": "px",
-                                    "column": "8",
-                                    "row": "8",
-                                    "isLinked": true
-                                },
-                                "__globals__": {
-                                    "background_color": "globals/colors?id=masl002"
-                                },
-                                "_flex_size": "grow"
+                                "_flex_size": "grow",
+                                "css_classes": "mas-card-frame"
                             },
                             "elements": [
                                 {
-                                    "id": "9c2606b",
-                                    "elType": "widget",
-                                    "widgetType": "heading",
+                                    "id": "b70009",
+                                    "elType": "container",
+                                    "isInner": true,
                                     "settings": {
-                                        "title": "Aesthetic dentistry",
-                                        "header_size": "h3",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "600",
-                                        "typography_font_size": {
+                                        "content_width": "full",
+                                        "flex_direction": "column",
+                                        "background_background": "classic",
+                                        "padding": {
                                             "unit": "px",
-                                            "size": 24,
-                                            "sizes": []
+                                            "top": "31",
+                                            "right": "27",
+                                            "bottom": "31",
+                                            "left": "27",
+                                            "isLinked": false
                                         },
-                                        "typography_font_size_mobile": {
+                                        "padding_mobile": {
                                             "unit": "px",
-                                            "size": 20,
-                                            "sizes": []
+                                            "top": "19",
+                                            "right": "15",
+                                            "bottom": "19",
+                                            "left": "15",
+                                            "isLinked": false
                                         },
-                                        "typography_line_height": {
-                                            "unit": "em",
-                                            "size": 1.15,
-                                            "sizes": []
+                                        "border_radius": {
+                                            "unit": "px",
+                                            "top": "17",
+                                            "right": "17",
+                                            "bottom": "17",
+                                            "left": "17",
+                                            "isLinked": true
+                                        },
+                                        "flex_gap": {
+                                            "unit": "px",
+                                            "column": "8",
+                                            "row": "8",
+                                            "isLinked": true
                                         },
                                         "__globals__": {
-                                            "title_color": "globals/colors?id=secondary"
-                                        }
-                                    },
-                                    "elements": []
-                                },
-                                {
-                                    "id": "7376df0",
-                                    "elType": "widget",
-                                    "widgetType": "text-editor",
-                                    "settings": {
-                                        "editor": "<p>Care that aims to harmonise the look of your teeth, according to your wishes and after an examination.</p>",
-                                        "typography_typography": "custom",
-                                        "typography_font_weight": "400",
-                                        "typography_font_size": {
-                                            "unit": "px",
-                                            "size": 16,
-                                            "sizes": []
+                                            "background_color": "globals/colors?id=accent"
                                         },
-                                        "__globals__": {
-                                            "text_color": "globals/colors?id=text"
-                                        }
+                                        "_flex_size": "grow"
                                     },
-                                    "elements": []
+                                    "elements": [
+                                        {
+                                            "id": "b7000a",
+                                            "elType": "widget",
+                                            "widgetType": "shortcode",
+                                            "isInner": false,
+                                            "settings": {
+                                                "shortcode": "[mas_icon name=\"sparkle\"]"
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "9c2606b",
+                                            "elType": "widget",
+                                            "widgetType": "heading",
+                                            "settings": {
+                                                "title": "Aesthetic dentistry",
+                                                "header_size": "h3",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "700",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 24,
+                                                    "sizes": []
+                                                },
+                                                "typography_font_size_mobile": {
+                                                    "unit": "px",
+                                                    "size": 20,
+                                                    "sizes": []
+                                                },
+                                                "typography_line_height": {
+                                                    "unit": "em",
+                                                    "size": 1.15,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "title_color": "globals/colors?id=secondary"
+                                                }
+                                            },
+                                            "elements": []
+                                        },
+                                        {
+                                            "id": "7376df0",
+                                            "elType": "widget",
+                                            "widgetType": "text-editor",
+                                            "settings": {
+                                                "editor": "<p>Care that aims to harmonise the look of your teeth, according to your wishes and after an examination.</p>",
+                                                "typography_typography": "custom",
+                                                "typography_font_weight": "400",
+                                                "typography_font_size": {
+                                                    "unit": "px",
+                                                    "size": 16,
+                                                    "sizes": []
+                                                },
+                                                "__globals__": {
+                                                    "text_color": "globals/colors?id=text"
+                                                }
+                                            },
+                                            "elements": []
+                                        }
+                                    ]
                                 }
                             ],
                             "isInner": true
@@ -828,20 +1060,21 @@
                 "flex_direction": "column",
                 "padding": {
                     "unit": "px",
-                    "top": "24",
+                    "top": "56",
                     "right": "24",
-                    "bottom": "48",
+                    "bottom": "96",
                     "left": "24",
                     "isLinked": false
                 },
                 "padding_mobile": {
                     "unit": "px",
-                    "top": "16",
+                    "top": "40",
                     "right": "20",
-                    "bottom": "32",
+                    "bottom": "64",
                     "left": "20",
                     "isLinked": false
-                }
+                },
+                "css_classes": "mas-section e-no-lazyload"
             },
             "elements": [
                 {
@@ -876,23 +1109,24 @@
                 },
                 "padding": {
                     "unit": "px",
-                    "top": "64",
+                    "top": "96",
                     "right": "24",
-                    "bottom": "64",
+                    "bottom": "104",
                     "left": "24",
                     "isLinked": false
                 },
                 "padding_mobile": {
                     "unit": "px",
-                    "top": "40",
+                    "top": "64",
                     "right": "20",
-                    "bottom": "40",
+                    "bottom": "64",
                     "left": "20",
                     "isLinked": false
                 },
                 "__globals__": {
                     "background_color": "globals/colors?id=masl002"
-                }
+                },
+                "css_classes": "mas-section e-no-lazyload"
             },
             "elements": [
                 {
@@ -903,7 +1137,7 @@
                         "title": "Patient reviews (demo examples)",
                         "header_size": "h2",
                         "typography_typography": "custom",
-                        "typography_font_weight": "600",
+                        "typography_font_weight": "700",
                         "typography_font_size": {
                             "unit": "px",
                             "size": 40,

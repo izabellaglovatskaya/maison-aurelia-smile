@@ -124,11 +124,20 @@ This also applies to agents. Read-only checks print counts only.
 
 ### 12. Design rules
 
-- **Contrast:** text contrast ≥ 4.5:1. The full table is in the plan.
-  - Light oak `#D9BE9A` is a background, border and decoration colour only; it is never a text colour.
-  - Dark walnut `#5B4636` is used for headings, on white, lavender or oak only; it is not used for small body text.
-  - Body text is `#2B2A33`. Violet `#6D4AA8` links appear on white or lavender only, never on oak.
-- **Fonts:** self-hosted. No requests to Google Fonts or other external CDNs.
+- **Palette** (approved 2026-12-05; the full table is in the plan):
+  - Page background white `#FFFFFF`. Blocks and cards lavender `#EDE7F6` and light lavender `#F5F1FA`, with soft
+    shadows and 16–20 px corners.
+  - Violet `#6D4AA8` is the accent: pill buttons (white text on violet) and links.
+  - Deep violet `#4A3277` is for headings. Body text is `#2B2A33`.
+- **Contrast:** text contrast ≥ 4.5:1, checked with axe-core at 375 px and desktop width (0 violations and 0
+  undecided elements). Every text colour above passes on white and on both lavenders.
+- **Metallic gold:** decoration only, always through the CSS variable `--gold-metal` (the one place where the gold
+  colours are written).
+  - Gold is never a text colour, and it never lies under or over text.
+  - Gold elements are empty and `aria-hidden`. No animation.
+  - Violet stays the main accent: buttons stay violet, gold is a thin finish.
+- **Fonts:** Cormorant Garamond 700 for headings and Inter for body text. Self-hosted: no requests to Google Fonts
+  or other external CDNs.
 - **Scripts:** no external scripts (maps, analytics, widgets) unless the owner approves them.
 - **Check in a real browser:** check layouts in a real browser at 375 px and at desktop width, not only in markup.
 

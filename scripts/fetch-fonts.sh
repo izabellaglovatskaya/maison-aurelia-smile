@@ -3,7 +3,7 @@
 # child theme. Run it only to update the fonts: the woff2 files are tracked in git, and nothing at
 # run time needs npm or the network.
 #   Inter                  400, 600   latin subset
-#   Cormorant Garamond     500, 600   latin subset
+#   Cormorant Garamond     500, 600, 700   latin subset
 # The latin subset holds all French letters (U+00C0-00FF, U+0152-0153) and the punctuation of
 # French typography; tests/install-isolated.test.sh checks the glyphs with fontTools.
 # npm only downloads the tarballs (npm pack runs no package script); they are unpacked in a temporary directory.
@@ -32,5 +32,5 @@ fetch() {
   cp "$TMP/$prefix/package/LICENSE" "$DEST/$licence"
 }
 fetch inter "$INTER_VERSION" inter OFL-Inter.txt 400 600
-fetch cormorant-garamond "$CORMORANT_VERSION" cormorant-garamond OFL-Cormorant-Garamond.txt 500 600
+fetch cormorant-garamond "$CORMORANT_VERSION" cormorant-garamond OFL-Cormorant-Garamond.txt 500 600 700
 echo "Fonts written to $DEST"

@@ -14,7 +14,25 @@ The booking form is Contact Form 7, with one form per language.
 **French texts:** every French text of the site (page content in `content/`, the child theme) is written by an AI
 and must be checked by a native French speaker before publication. The English texts are the reference.
 
-**Status:** work in progress. Phase 1 (local environment) and Phase 2 (WordPress install by `scripts/install.sh`) are done; content follows in Phase 3.
+**Status:** work in progress. Phase 1 (local environment), Phase 2 (WordPress install by `scripts/install.sh`) and
+Phase 3a (Elementor kit, header and footer, the home page in French and English, imported by `scripts/content.sh`) are
+done, with the design "white, lavender, violet, metallic gold". The other pages and the photos follow in Phase 3b.
+
+## Design rules for future edits
+
+The palette is white, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` for buttons and links, deep violet `#4A3277`
+for headings and `#2B2A33` for text. Metallic gold is decoration only, always through the CSS variable `--gold-metal`,
+never a text colour. The full rules are in [docs/PLAN.md](docs/PLAN.md), "Design". Three things to keep in mind when
+editing:
+
+- **Hero passe-partout and the gold-rimmed button:** some sizes are set twice, in Elementor and in the child theme's
+  `style.css`. Change both together:
+  - the hero's 24 px / 12 px inset: Elementor padding and `--mas-hero-inset`;
+  - the call button's padding: Elementor's 2 px rim and the 14 px / 29 px inner pill.
+- **New sections:** every top-level Elementor section needs the CSS classes `mas-section e-no-lazyload`. Without
+  `e-no-lazyload`, Elementor's lazy loading leaves the gold decorations blank until the section is scrolled into view.
+- **Elementor editor:** the gold dividers between sections are added by the theme, so they show on the site but not in
+  the editor's preview.
 
 ## Requirements (macOS)
 
@@ -90,6 +108,7 @@ listen on localhost only:
 | `bash tests/wp-cli.test.sh` | the WP-CLI wrapper `mas_wp`: only allow-listed environment variables reach PHP and WP-CLI, fixed binaries, working directory and config, no caller config files, passwords only on stdin (`--prompt`), never in arguments (with a fake PHP); one read-only `wp cli info` with the real WP-CLI | PHP and WP-CLI installed for the last check (otherwise it is skipped out loud) |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
 | `bash tests/install-isolated.test.sh` | the real `install.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): versions, plugins, Polylang, no default content, no tracking, no external requests on `/` and `/en/`, fonts (glyphs checked with fontTools), `.php` under `/wp-content/` refused, a test mail to Mailpit (deleted afterwards). The first run downloads WordPress and the plugins into `.cache/` | MariaDB, Caddy, PHP-FPM, Mailpit running, network on the first run |
+| `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the home pages and their import, export and rollback, the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, keyboard focus, the Elementor editor. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
 | `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
 
 ## Privacy policy

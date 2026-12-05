@@ -29,8 +29,8 @@ async function newContext(browser, viewport) {
 }
 
 // Alignment: the demo notice, the header, the footer and each row of service cards start and end at the edges of
-// the page content, within 1 px. The content edges are the box of the h1 widget, which spans the full content width
-// of the first section (change the reference if a later layout puts the h1 in a narrower column).
+// the page content, within 1 px. The content edges are the box of the first h2 widget ("Nos soins"), which spans the
+// full content width of its section. (The h1 is no longer the reference: it sits inside the hero's passe-partout.)
 async function alignmentChecks(page, tag) {
   const edges = await page.evaluate(() => {
     const inner = (e) => {
@@ -38,8 +38,8 @@ async function alignmentChecks(page, tag) {
       const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
       return { left: r.left + parseFloat(s.paddingLeft), right: r.right - parseFloat(s.paddingRight) };
     };
-    const h1 = document.querySelector('.elementor h1');
-    const w = h1 && h1.closest('.elementor-widget');
+    const h2 = document.querySelector('.elementor .elementor-widget-heading h2');
+    const w = h2 && h2.closest('.elementor-widget');
     const content = w ? { left: w.getBoundingClientRect().left, right: w.getBoundingClientRect().right } : null;
     // The cards: the child containers of the row with the CSS class mas-service-cards (set in the page JSON).
     // Cards whose tops differ by 2 px or less are in the same row.
@@ -73,6 +73,211 @@ async function alignmentChecks(page, tag) {
   check(`${tag} the four service cards are found in .mas-service-cards (${cards})`, cards === 4);
   edges.rows.forEach((r, i) => check(`${tag} service card row ${i + 1} (${r.n} cards) fills the content width (${px(r)} vs ${px(edges.content)} px)`,
     edges.content && near(r.left, edges.content.left) && near(r.right, edges.content.right)));
+}
+
+// Contrast ratio of two rgb()/rgba() colours (WCAG relative luminance; alpha ignored).
+function contrastRatio(a, b) {
+  const lum = (c) => {
+    const [r, g, bl] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map((x) => {
+      const v = x / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+// The gold finish of the home page (owner's list, 2026-12-05): every decoration is where it belongs, empty, hidden
+// from assistive technology, and clear of the text.
+async function goldChecks(page, tag, width) {
+  const g = await page.evaluate((vw) => {
+    const GOLD = /166, 124, 46.*230, 201, 114.*255, 241, 184.*212, 175, 90.*154, 114, 42/;
+    const isGold = (s) => GOLD.test(s.backgroundImage);
+    const ps = (e, p) => (e ? getComputedStyle(e, p) : null);
+    const has = (s) => s && s.content !== 'none' && s.content !== 'normal';
+    const opaque = (c) => /^rgb\(/.test(c) || /, 1\)$/.test(c);
+    const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
+    const pad = (e) => ['Top', 'Right', 'Bottom', 'Left'].map((x) => parseFloat(getComputedStyle(e)['padding' + x]));
+    const emptyHidden = (e) => e.getAttribute('aria-hidden') === 'true' && e.childNodes.length === 0;
+    const masked = (e) => /assets\/icons\/[a-z-]+\.svg/.test(getComputedStyle(e).maskImage);
+    // Rectangles of every visible text on the page.
+    const texts = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim() || n.parentElement.closest('.mas-sr-only, script, style')) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const x of rg.getClientRects()) if (x.width > 0 && x.height > 0) texts.push({ l: x.left, r: x.right, t: x.top, b: x.bottom, s: n.textContent.trim().slice(0, 20) });
+    }
+    const hits = (b) => texts.filter((x) => x.l < b.r - 0.5 && x.r > b.l + 0.5 && x.t < b.b - 0.5 && x.b > b.t + 0.5).map((x) => x.s);
+    const out = {};
+    // 1 and 2: service cards with a 1 px gold frame, and a gold icon in a gold circle above the name.
+    const cards = [...document.querySelectorAll('.mas-service-cards > .e-con')];
+    out.cards = cards.map((c) => {
+      const s = getComputedStyle(c); const inner = c.children.length === 1 ? c.children[0] : null;
+      const icon = c.querySelector('.mas-icon'); const h3 = c.querySelector('h3');
+      return {
+        frame: isGold(s) && pad(c).every((p) => p === 1) && !!inner && opaque(getComputedStyle(inner).backgroundColor)
+          && getComputedStyle(inner).backgroundColor === 'rgb(245, 241, 250)',
+        icon: !!icon && emptyHidden(icon) && masked(icon) && isGold(getComputedStyle(icon)),
+        iconSize: icon ? Math.round(box(icon).w) : 0,
+        above: !!icon && !!h3 && box(icon).b <= box(h3).t + 0.5,
+        name: icon ? [...icon.classList].find((x) => x.startsWith('mas-icon--')) : null,
+      };
+    });
+    // 3: the hero passe-partout: 24 px from the band's edges (12 px on a phone), 1 px, with four gold corners.
+    const hero = document.querySelector('.mas-hero'); const frame = document.querySelector('.mas-hero__frame');
+    const h1 = document.querySelector('.elementor h1');
+    if (hero && frame) {
+      const hb = box(hero), fb = box(frame); const inner = frame.children.length === 1 ? frame.children[0] : null;
+      out.hero = {
+        inset: [fb.l - hb.l, hb.r - fb.r, fb.t - hb.t, hb.b - fb.b].map((x) => Math.round(x)),
+        frame: isGold(getComputedStyle(frame)) && pad(frame).every((p) => p === 1) && !!inner && opaque(getComputedStyle(inner).backgroundColor),
+        textLeft: h1 ? Math.round(box(h1).l - hb.l) : null,
+        textInside: h1 ? Math.round(box(h1).l - fb.l) : null,
+        // Four corner ornaments, one in each corner: told apart by the sides they are anchored to.
+        corners: new Set([ps(hero, '::before'), ps(hero, '::after'), ps(frame, '::before'), ps(frame, '::after')]
+          .filter((s) => has(s) && isGold(s) && s.position === 'absolute' && parseFloat(s.width) >= 10 && parseFloat(s.width) <= 16 && parseFloat(s.height) >= 10 && parseFloat(s.height) <= 16)
+          .map((s) => (parseFloat(s.top) < parseFloat(s.bottom) ? 't' : 'b') + (parseFloat(s.left) < parseFloat(s.right) ? 'l' : 'r'))).size,
+      };
+    }
+    // 4: dividers between the sections: double lines (2 px and 1 px) about 320 px long, a larger diamond.
+    const sections = [...document.querySelectorAll('.mas-section')].filter((e) => !e.parentElement.closest('.mas-section'));
+    const dividers = [...document.querySelectorAll('.mas-divider')].filter((e) => getComputedStyle(e).display !== 'none');
+    out.sections = sections.length;
+    out.dividers = dividers.map((d) => {
+      const b = box(d); const before = ps(d, '::before'); const after = ps(d, '::after');
+      const next = sections.find((s) => Math.abs(box(s).t - b.t) <= 1);
+      const lw = parseFloat(before.width);
+      const band = { l: b.l + b.w / 2 - lw / 2, r: b.l + b.w / 2 + lw / 2, t: b.t - 8, b: b.t + 8 };
+      return {
+        hidden: emptyHidden(d),
+        atEdge: !!next,
+        lines: has(before) && (before.backgroundImage.match(/linear-gradient/g) || []).length === 2 && isGold(before) && parseFloat(before.height) === 5
+          && /100% 2px.*100% 1px/.test(before.backgroundSize) && before.transform !== 'none',
+        width: Math.round(lw),
+        diamond: has(after) && isGold(after) && parseFloat(after.width) === 11 && after.transform !== 'none',
+        clear: hits(band),
+      };
+    });
+    out.vw = vw;
+    // 5: the line under each section heading: 3 px high line, 80 px long, a small diamond at its end.
+    out.headings = [...document.querySelectorAll('.elementor-widget-heading h2, .mas-emergency__title')].map((h) => {
+      const s = ps(h, '::after');
+      return has(s) && isGold(s) && s.position === 'static' && parseFloat(s.height) === 9 && parseFloat(s.width) >= 86 && parseFloat(s.width) <= 92 && s.clipPath !== 'none';
+    });
+    // 6: the "A" monogram next to the name, in the header and in the footer.
+    out.monograms = ['.mas-site-title a .mas-monogram', '.mas-footer__name .mas-monogram'].map((q) => {
+      const m = document.querySelector(q);
+      return m ? { ok: emptyHidden(m) && masked(m) && isGold(getComputedStyle(m)), size: Math.round(box(m).w), h: Math.round(box(m).h) } : null;
+    });
+    // 7: a gold line under the current menu item.
+    const cur = document.querySelector('.mas-nav [aria-current="page"]');
+    const curAfter = ps(cur, '::after');
+    out.menu = !!cur && has(curAfter) && isGold(curAfter) && curAfter.position === 'absolute' && parseFloat(curAfter.height) === 2
+      && parseFloat(curAfter.width) >= 16 && parseFloat(curAfter.bottom) <= 8;
+    // 8: the second hero button: a 2 px gold rim around an opaque white pill, violet text.
+    const gb = document.querySelector('.mas-btn-gold .elementor-button');
+    if (gb) {
+      const wrap = gb.querySelector('.elementor-button-content-wrapper'); const txt = gb.querySelector('.elementor-button-text');
+      out.goldButton = isGold(getComputedStyle(gb)) && pad(gb).every((p) => p === 2) && parseFloat(getComputedStyle(gb).borderTopWidth) === 0
+        && !!wrap && getComputedStyle(wrap).backgroundColor === 'rgb(255, 255, 255)' && !!txt && getComputedStyle(txt).color === 'rgb(109, 74, 168)';
+    }
+    // 9: reviews: no frame, a gold strip along the top, a large gold quotation mark in the corner, no stars.
+    out.reviews = [...document.querySelectorAll('.mas-review')].map((r) => {
+      const s = getComputedStyle(r); const strip = ps(r, '::before'); const q = r.querySelector('.mas-review__quote');
+      const rb = box(r); const qb = q ? box(q) : null;
+      return {
+        noFrame: !isGold(s),
+        strip: has(strip) && isGold(strip) && strip.position === 'static' && parseFloat(strip.height) === 3 && Math.abs(parseFloat(strip.width) - rb.w) <= 1,
+        quote: !!q && emptyHidden(q) && masked(q) && isGold(getComputedStyle(q)) && qb.w >= 32 && qb.w <= 48 && qb.l >= rb.l + rb.w / 2 && qb.t < rb.t + rb.h / 3,
+        quoteClear: qb ? hits(qb) : ['missing'],
+        quoteInfo: q ? `${Math.round(qb.w)}x${Math.round(qb.h)} at ${Math.round(qb.l - rb.l)},${Math.round(qb.t - rb.t)} in ${Math.round(rb.w)}x${Math.round(rb.h)} ${getComputedStyle(q).position} mask:${masked(q)} gold:${isGold(getComputedStyle(q))} empty:${emptyHidden(q)}` : 'missing',
+        stars: /[★☆✩✪✫✬✭✮✯⭐]/.test(r.textContent) || !!r.querySelector('[class*="star"], [class*="rating"], [aria-label*="star" i], [aria-label*="étoile" i]'),
+      };
+    });
+    // 10: the line above the footer: 2 px with a diamond in the middle; the header line stays 1 px.
+    const fl = document.querySelector('.mas-footer > .mas-gold-line'); const hl = document.querySelector('.mas-header > .mas-gold-line');
+    out.footerLine = !!fl && Math.round(box(fl).h) === 2 && isGold(getComputedStyle(fl)) && has(ps(fl, '::after')) && isGold(ps(fl, '::after')) && parseFloat(ps(fl, '::after').width) === 11;
+    out.headerLine = !!hl && Math.round(box(hl).h) === 1;
+    // Every gold piece is really painted gold at this moment (Elementor's lazy backgrounds would blank it).
+    out.painted = [...document.querySelectorAll('.mas-emergency, .mas-card-frame, .mas-hero__frame, .mas-btn-gold .elementor-button, .mas-icon, .mas-review__quote, .mas-monogram, .mas-gold-line')]
+      .map((e) => ({ cls: e.className.split(' ')[0], ok: isGold(getComputedStyle(e)) }));
+    // Every real gold decoration is empty, hidden and clear of every text.
+    out.decorations = [...document.querySelectorAll('.mas-icon, .mas-monogram, .mas-review__quote, .mas-gold-line, .mas-divider')]
+      .map((e) => ({ cls: e.className, hidden: emptyHidden(e), hits: hits(box(e)) }));
+    return out;
+  }, width);
+  const phone = width < 768;
+  check(`${tag} 1. the four service cards have a 1 px gold frame around an opaque light-lavender box (${g.cards.filter((c) => c.frame).length}/4)`,
+    g.cards.length === 4 && g.cards.every((c) => c.frame));
+  check(`${tag} 2. each service card has its own empty hidden gold icon above the name (${g.cards.map((c) => c.name).join(' ')})`,
+    g.cards.length === 4 && g.cards.every((c) => c.icon && c.above) && new Set(g.cards.map((c) => c.name)).size === 4);
+  check(`${tag} 2. the icons are ${phone ? 44 : 56} px (${g.cards.map((c) => c.iconSize).join(' ')})`, g.cards.length === 4 && g.cards.every((c) => c.iconSize === (phone ? 44 : 56)));
+  const h = g.hero || {};
+  check(`${tag} 3. the hero has a 1 px gold passe-partout around an opaque box`, !!g.hero && h.frame);
+  check(`${tag} 3. the passe-partout is ${phone ? 12 : 24} px from the band's edges (${(h.inset || []).join(' ')})`,
+    !!g.hero && h.inset.every((x) => Math.abs(x - (phone ? 12 : 24)) <= 1));
+  check(`${tag} 3. the hero has a gold ornament in each of its four corners (${h.corners || 0})`, h.corners === 4);
+  if (phone) check(`${tag} 3. the hero text is 28 px from the band's edge on a phone (${h.textLeft})`, h.textLeft !== null && Math.abs(h.textLeft - 28) <= 1);
+  else check(`${tag} 3. the hero text keeps at least 24 px inside the passe-partout (${h.textInside})`, h.textInside !== null && h.textInside >= 24);
+  const wantLine = Math.min(320, Math.round(g.vw * 0.8));
+  check(`${tag} 4. one divider between each two sections, empty and hidden, on the section edge (${g.dividers.length} for ${g.sections} sections)`,
+    g.sections >= 4 && g.dividers.length === g.sections - 1 && g.dividers.every((d) => d.hidden && d.atEdge));
+  check(`${tag} 4. each divider has double gold lines (2 px and 1 px) ${wantLine} px long and an 11 px diamond (${g.dividers.map((d) => d.width).join(' ')})`,
+    g.dividers.length > 0 && g.dividers.every((d) => d.lines && d.diamond && Math.abs(d.width - wantLine) <= 1));
+  check(`${tag} 4. no divider touches a text (${g.dividers.flatMap((d) => d.clear).join(' | ') || 'none'})`, g.dividers.every((d) => d.clear.length === 0));
+  check(`${tag} 5. every section heading has a 3 px gold line 80 px long with a diamond at its end (${g.headings.filter(Boolean).length}/${g.headings.length})`,
+    g.headings.length >= 3 && g.headings.every(Boolean));
+  check(`${tag} 6. a gold "A" monogram, empty and hidden, next to the name in the header and the footer (${g.monograms.map((m) => (m ? m.size : 'missing')).join(' ')})`,
+    g.monograms.every((m) => m && m.ok && m.size >= 28 && m.size <= 40 && m.size === m.h));
+  check(`${tag} 7. the current menu item has a 2 px gold line`, g.menu);
+  check(`${tag} 8. the call button has a 2 px gold rim around an opaque white pill with violet #6D4AA8 text`, g.goldButton === true);
+  check(`${tag} 9. no review card has a gold frame (${g.reviews.length})`, g.reviews.length >= 3 && g.reviews.every((r) => r.noFrame));
+  check(`${tag} 9. each review has a 3 px gold strip along its top`, g.reviews.length >= 3 && g.reviews.every((r) => r.strip));
+  check(`${tag} 9. each review has a large gold quotation mark in its upper right corner, clear of the text (${g.reviews.flatMap((r) => r.quoteClear).join(' | ') || 'none'}; ${g.reviews.length ? g.reviews[0].quoteInfo : ''})`,
+    g.reviews.length >= 3 && g.reviews.every((r) => r.quote && r.quoteClear.length === 0));
+  check(`${tag} 9. no star rating on the demo reviews`, g.reviews.every((r) => !r.stars));
+  check(`${tag} 10. the line above the footer is 2 px with an 11 px diamond in the middle; the header line stays 1 px`, g.footerLine && g.headerLine);
+  const blank = g.painted.filter((p) => !p.ok);
+  check(`${tag} every gold piece is painted when the page is shown, none blanked by lazy loading (${g.painted.length}; blank: ${[...new Set(blank.map((p) => p.cls))].join(' ') || 'none'})`,
+    g.painted.length >= 18 && blank.length === 0);
+  const bad = g.decorations.filter((d) => !d.hidden || d.hits.length);
+  check(`${tag} every gold element is empty, aria-hidden and clear of every text (${g.decorations.length}; wrong: ${bad.map((d) => d.cls + ' ' + d.hits.join(',')).join(' | ') || 'none'})`,
+    g.decorations.length >= 13 && bad.length === 0);
+}
+
+// Interaction states of the call button with the gold rim (run after the screenshot): the keyboard focus is a 3 px
+// violet outline with at least 3:1 against the hero background (WCAG 2.4.7, 1.4.11), and on hover the pill turns
+// lavender while the text keeps at least 4.5:1.
+async function goldButtonStates(page, tag) {
+  const sel = '.mas-btn-gold .elementor-button';
+  if (!(await page.locator(sel).count())) { fail(`${tag} 8. the call button with the gold rim is there`); return; }
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i += 1) {
+    await page.keyboard.press('Tab');
+    reached = await page.evaluate((s) => document.activeElement === document.querySelector(s), sel);
+  }
+  const f = await page.evaluate((s) => {
+    const b = document.querySelector(s); const st = getComputedStyle(b);
+    let e = b.parentElement; let bg = 'rgba(0, 0, 0, 0)';
+    while (e && /rgba\(0, 0, 0, 0\)/.test(bg)) { bg = getComputedStyle(e).backgroundColor; e = e.parentElement; }
+    return { style: st.outlineStyle, width: parseFloat(st.outlineWidth), color: st.outlineColor, bg };
+  }, sel);
+  const ratio = reached ? contrastRatio(f.color, f.bg) : 0;
+  check(`${tag} 8. the keyboard reaches the call button and shows a 3 px violet focus outline, ${ratio.toFixed(2)}:1 against the hero (at least 3:1)`,
+    reached && f.style === 'solid' && f.width === 3 && f.color === 'rgb(109, 74, 168)' && ratio >= 3);
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.locator(sel).scrollIntoViewIfNeeded();
+  await page.hover(sel);
+  await page.waitForTimeout(400);
+  const hv = await page.evaluate((s) => {
+    const b = document.querySelector(s);
+    return { bg: getComputedStyle(b.querySelector('.elementor-button-content-wrapper')).backgroundColor, color: getComputedStyle(b.querySelector('.elementor-button-text')).color };
+  }, sel);
+  const hr = contrastRatio(hv.color, hv.bg);
+  check(`${tag} 8. on hover the call button turns lavender #EDE7F6 and its text keeps ${hr.toFixed(2)}:1 (at least 4.5:1)`,
+    hv.bg === 'rgb(237, 231, 246)' && hr >= 4.5);
+  await page.mouse.move(0, 0);
 }
 
 async function publicChecks(shots) {
@@ -117,22 +322,117 @@ async function publicChecks(shots) {
       for (const v of contrast.violations) for (const n of v.nodes.slice(0, 5)) info(`${tag} contrast: ${n.target.join(' ')} ${(n.any[0] || {}).message || ''}`.slice(0, 260));
       const checked = contrast.passes.reduce((n, v) => n + v.nodes.length, 0);
       check(`${tag} axe really checked the text (${checked} text elements passed, at least 20)`, checked >= 20);
-      info(`${tag} axe could not decide on ${contrast.incomplete.reduce((n, v) => n + v.nodes.length, 0)} elements (needs review)`);
+      check(`${tag} axe could decide the contrast of every text (${contrast.incomplete.reduce((n, v) => n + v.nodes.length, 0)} undecided; a decoration must not hide text from the check)`,
+        contrast.incomplete.length === 0);
+      for (const v of contrast.incomplete) for (const n of v.nodes) info(`${tag} undecided: ${n.target.join(' ')} | ${((n.any[0] || {}).data || {}).messageKey || ''} | ${(n.any[0] || {}).message || ''}`.slice(0, 300));
       const wcag = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).disableRules(['color-contrast']).analyze();
       check(`${tag} no other WCAG A/AA violation found by axe (${wcag.violations.length})`, wcag.violations.length === 0);
       for (const v of wcag.violations) info(`${tag} axe ${v.id}: ${v.nodes.length} node(s), e.g. ${v.nodes[0].target.join(' ')}`.slice(0, 240));
       // Colours and fonts as rendered (they come from the kit's global colours and fonts).
       const look = await page.evaluate(() => {
         const cs = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e) : null; };
-        const h1 = cs('.elementor h1'), hero = cs('.elementor-element .elementor-heading-title'), btn = cs('.elementor-button');
-        const oak = [...document.querySelectorAll('.elementor .e-con')].some((e) => getComputedStyle(e).backgroundColor === 'rgb(217, 190, 154)');
-        const lav = [...document.querySelectorAll('.elementor .e-con')].some((e) => getComputedStyle(e).backgroundColor === 'rgb(237, 231, 246)');
+        const h1 = cs('.elementor h1'), btn = cs('.elementor-button');
+        const bgs = [...document.querySelectorAll('.elementor .e-con')].map((e) => getComputedStyle(e).backgroundColor);
         const para = cs('.elementor .elementor-widget-text-editor');
-        return { h1: h1 && [h1.color, h1.fontFamily], btn: btn && [btn.backgroundColor, btn.color, btn.fontFamily], para: para && [para.color, para.fontFamily], oak, lav };
+        const buttons = [...document.querySelectorAll('.elementor-button, .mas-button')].map((b) => {
+          const r = b.getBoundingClientRect(); return parseFloat(getComputedStyle(b).borderTopLeftRadius) >= r.height / 2 - 0.5;
+        });
+        const cards = [...document.querySelectorAll('.mas-service-cards > .e-con, .mas-review')].map((c) => {
+          const s = getComputedStyle(c); return { r: parseFloat(s.borderTopLeftRadius), shadow: s.boxShadow };
+        });
+        const headings = [...document.querySelectorAll('h1, h2, h3, .mas-site-title a, .mas-footer__name')].map((h) => getComputedStyle(h).color);
+        return {
+          h1: h1 && [h1.color, h1.fontFamily, h1.fontWeight], btn: btn && [btn.backgroundColor, btn.color, btn.fontFamily],
+          para: para && [para.color, para.fontFamily], lav: bgs.includes('rgb(237, 231, 246)'), lavLight: bgs.includes('rgb(245, 241, 250)'),
+          buttons, cards, headings,
+          gold: getComputedStyle(document.documentElement).getPropertyValue('--gold-metal').trim(),
+        };
       });
-      check(`${tag} the h1 is walnut in Cormorant Garamond`, look.h1 && look.h1[0] === 'rgb(91, 70, 54)' && /Cormorant Garamond/.test(look.h1[1]));
+      check(`${tag} the h1 is deep violet #4A3277 in Cormorant Garamond 700`, look.h1 && look.h1[0] === 'rgb(74, 50, 119)' && /Cormorant Garamond/.test(look.h1[1]) && look.h1[2] === '700');
+      check(`${tag} every heading is #2B2A33 or deep violet #4A3277 (${look.headings.length})`, look.headings.length > 5 && look.headings.every((c) => c === 'rgb(43, 42, 51)' || c === 'rgb(74, 50, 119)'));
       check(`${tag} the primary button is violet with white text in Inter`, look.btn && look.btn[0] === 'rgb(109, 74, 168)' && look.btn[1] === 'rgb(255, 255, 255)' && /Inter/.test(look.btn[2]));
-      check(`${tag} body text is #2B2A33 in Inter, and the oak and lavender blocks are rendered`, look.para && look.para[0] === 'rgb(43, 42, 51)' && /Inter/.test(look.para[1]) && look.oak && look.lav);
+      const wrapped = await page.evaluate(() => [...document.querySelectorAll('.elementor-button, .mas-button')].filter((b) => {
+        // The lines of the label: the distinct tops of the rectangles of its text nodes only.
+        const tops = new Set();
+        const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.textContent.trim()) continue;
+          const r = document.createRange(); r.selectNodeContents(n);
+          for (const x of r.getClientRects()) if (x.width > 0) tops.add(Math.round(x.top / 4));
+        }
+        return tops.size > 1;
+      }).map((b) => b.textContent.trim()));
+      check(`${tag} every button label fits on one line (wrapped: ${wrapped.join(' | ') || 'none'})`, wrapped.length === 0);
+      check(`${tag} every button is a pill (${look.buttons.length} buttons)`, look.buttons.length >= 3 && look.buttons.every(Boolean));
+      check(`${tag} cards are rounded 16-20 px with a soft shadow (${look.cards.length})`, look.cards.length >= 7 && look.cards.every((c) => c.r >= 16 && c.r <= 20 && c.shadow !== 'none'));
+      check(`${tag} body text is #2B2A33 in Inter, and both lavender blocks are rendered`, look.para && look.para[0] === 'rgb(43, 42, 51)' && /Inter/.test(look.para[1]) && look.lav && look.lavLight);
+      check(`${tag} --gold-metal is the agreed gradient`, /^linear-gradient\(90deg, #A67C2E, #E6C972, #FFF1B8, #D4AF5A, #9A722A\)$/i.test(look.gold));
+      // Palette: light oak and dark walnut are gone; gold is decoration only (no text on it, never a text colour).
+      // axe checks text only, so the gold decorations are outside its contrast check by design; the rules below keep
+      // them out of the way of the text instead.
+      const pal = await page.evaluate(() => {
+        const OLD = ['rgb(217, 190, 154)', 'rgb(91, 70, 54)'];
+        const GOLD = ['rgb(166, 124, 46)', 'rgb(230, 201, 114)', 'rgb(255, 241, 184)', 'rgb(212, 175, 90)', 'rgb(154, 114, 42)'];
+        const props = ['color', 'backgroundColor', 'borderTopColor', 'borderBottomColor', 'borderLeftColor', 'borderRightColor', 'outlineColor', 'backgroundImage', 'boxShadow'];
+        // "Goldish": any yellow-brown hue with some saturation (catches a gold that is not one of the five stops).
+        const goldish = (c) => {
+          const m = c.match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/);
+          if (!m || (m[4] !== undefined && parseFloat(m[4]) === 0)) return false;
+          const [r, g, b] = [m[1], m[2], m[3]].map((x) => x / 255);
+          const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+          if (d < 0.12) return false;
+          let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+          h = (h * 60 + 360) % 360;
+          return h >= 30 && h <= 60;
+        };
+        const old = [], goldText = [], goldBad = [], goldSolid = [];
+        let goldCount = 0;
+        for (const e of document.querySelectorAll('body, body *')) {
+          for (const pseudo of [null, '::before', '::after']) {
+            const s = getComputedStyle(e, pseudo);
+            if (pseudo && (s.content === 'none' || s.content === 'normal')) continue;
+            if (!e.getClientRects().length) continue; // not rendered (display: none here or above): nothing painted
+            const where = e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '') + (pseudo || '');
+            if (props.some((p) => OLD.some((c) => s[p].includes(c)))) old.push(where);
+            const ownText = pseudo ? s.content.replace(/^["']|["']$/g, '') : [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+            // Gold as a text colour: the colour itself, the fill colour, a gold background clipped to the text, or
+            // a gold underline.
+            if (ownText && (goldish(s.color) || goldish(s.webkitTextFillColor || '')
+              || (s.webkitBackgroundClip === 'text' || s.backgroundClip === 'text')
+              || (s.textDecorationLine !== 'none' && goldish(s.textDecorationColor)))) goldText.push(where);
+            // Gold only through --gold-metal: never as a plain background, border, outline or shadow colour.
+            if (['backgroundColor', 'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor', 'outlineColor'].some((p) => goldish(s[p])
+              && !(p !== 'backgroundColor' && parseFloat(s[p.replace('Color', 'Width')]) === 0))
+              || /rgb\((1[5-9]\d|2\d\d), (1[0-9]\d|2[0-4]\d), (\d{1,2}|1[0-9]\d)\)/.test(s.boxShadow) && GOLD.some((c) => s.boxShadow.includes(c))) goldSolid.push(where);
+            if (GOLD.some((c) => s.backgroundImage.includes(c))) {
+              goldCount += 1;
+              const w = parseFloat(s.width), h = parseFloat(s.height);
+              const pad = ['Top', 'Right', 'Bottom', 'Left'].map((x) => parseFloat(s['padding' + x]));
+              const thin = Math.min(w, h) <= 5; // lines, double lines, the top strip of a review
+              const ornament = w <= 16 && h <= 16; // diamonds, corner ornaments
+              const underline = h <= 10 && w <= 100; // the heading line with its diamond
+              // A frame: a real element with a gold background, 1-2 px padding and one child with an opaque background.
+              const frame = !pseudo && pad.every((p) => p >= 1 && p <= 2) && e.children.length === 1
+                && /rgb\(|rgba\(.*, 1\)/.test(getComputedStyle(e.children[0]).backgroundColor)
+                && !getComputedStyle(e.children[0]).backgroundColor.startsWith('rgba(0, 0, 0, 0');
+              // A masked icon: an empty, hidden real element; the mask lets only thin strokes of the gold through.
+              const icon = !pseudo && e.getAttribute('aria-hidden') === 'true' && s.maskImage !== 'none' && w <= 64 && h <= 64 && e.childNodes.length === 0;
+              // An absolutely positioned pseudo-element counts for axe as a cover over every text inside its element
+              // once it is larger than a quarter of that text: on an element with text inside it stays small (static
+              // ones take their own space; an empty element covers no text).
+              const bigCover = pseudo && s.position === 'absolute' && w * h > 400 && e.textContent.trim() !== '';
+              if (ownText || bigCover || !(thin || ornament || underline || frame || icon)) goldBad.push(`${where} ${Math.round(w)}x${Math.round(h)}`);
+            }
+          }
+        }
+        return { old: [...new Set(old)].slice(0, 5), goldText, goldBad, goldCount, goldSolid: [...new Set(goldSolid)].slice(0, 5) };
+      });
+      check(`${tag} no element uses light oak #D9BE9A or dark walnut #5B4636 (${pal.old.join(' ') || 'none'})`, pal.old.length === 0);
+      check(`${tag} gold is never a text colour, text fill, text background or underline (${pal.goldText.join(' ') || 'none'})`, pal.goldText.length === 0);
+      check(`${tag} gold is used only as thin lines, small ornaments, a heading line, a 1-2 px frame around an opaque box or a masked hidden icon, never as a large cover (${pal.goldCount} gold decorations; wrong: ${pal.goldBad.join(' ') || 'none'})`,
+        pal.goldCount >= 20 && pal.goldBad.length === 0);
+      check(`${tag} gold appears only through --gold-metal, never as a plain background, border, outline or shadow colour (${pal.goldSolid.join(' ') || 'none'})`, pal.goldSolid.length === 0);
+      await goldChecks(page, tag, width);
       await alignmentChecks(page, tag);
       // Language switcher (WCAG 2.5.3, label in name): the accessible name starts with the visible text (same case).
       const langLinks = page.locator('.mas-lang a');
@@ -167,6 +467,7 @@ async function publicChecks(shots) {
       });
       check(`${tag} the first Tab reaches the skip link`, /mas-skip-link/.test(focus.cls));
       check(`${tag} the focus is visible (outline ${focus.outlineStyle} ${focus.outlineWidth}px)`, focus.outlineStyle !== 'none' && focus.outlineWidth >= 2);
+      await goldButtonStates(page, tag);
       check(`${tag} no request left the site (${blocked.length} blocked: ${[...new Set(blocked)].join(' ') || 'none'})`, blocked.length === 0);
       await context.close();
     }

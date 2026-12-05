@@ -9,9 +9,10 @@
 defined( 'ABSPATH' ) || exit;
 ?>
 <footer class="mas-footer">
+	<span class="mas-gold-line mas-gold-line--diamond" aria-hidden="true"></span>
 	<div class="mas-footer__inner">
 		<div class="mas-footer__about">
-			<p class="mas-footer__name"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></p>
+			<p class="mas-footer__name"><span class="mas-monogram" aria-hidden="true"></span><?php echo esc_html( get_bloginfo( 'name' ) ); ?></p>
 			<p><?php echo esc_html( mas_t( 'tagline' ) ); ?></p>
 		</div>
 		<address class="mas-footer__contact">

@@ -13,6 +13,21 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/inc/i18n.php';
 require_once __DIR__ . '/inc/shortcodes.php';
 
+/**
+ * A gold divider between two sections: an empty, hidden span printed before every top-level container with the CSS
+ * class mas-section (the one before the first section is hidden by the stylesheet). It is a separate element, not a
+ * pseudo-element of the section, so it never covers the section's text.
+ *
+ * @param \Elementor\Element_Base $element The container about to be printed.
+ */
+function mas_section_divider( $element ) {
+	$classes = preg_split( '/\s+/', (string) $element->get_settings( 'css_classes' ), -1, PREG_SPLIT_NO_EMPTY );
+	if ( in_array( 'mas-section', $classes, true ) ) {
+		echo '<span class="mas-divider" aria-hidden="true"></span>';
+	}
+}
+add_action( 'elementor/frontend/container/before_render', 'mas_section_divider' );
+
 /** One menu location. Polylang lets each language have its own menu in this location. */
 function mas_child_setup() {
 	register_nav_menus( array( 'primary' => 'Primary menu / Menu principal' ) );

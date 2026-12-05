@@ -222,7 +222,7 @@ if [ "$RC_INSTALL" != 0 ]; then echo "  (last lines of the install output)"; tai
 check "the install output shows no password" 'no_secret_in "$TMP/install.txt"'
 check "no process had a password in its arguments while the install ran" '[ ! -s "$TMP/ps-leak.txt" ]'
 check "the output of start.sh and the service logs show no password" \
-  'no_secret_in "$TMP/start.txt" && for f in "$P"/run/*.log; do no_secret_in "$f" || exit 1; done'
+  'no_secret_in "$TMP/start.txt" && ( for f in "$P"/run/*.log; do no_secret_in "$f" || exit 1; done )'
 
 echo "wp-config.php"
 check "wp-config.php is at the root of the copy" '[ -f "$P/wp-config.php" ]'
@@ -406,7 +406,7 @@ check "a page with only same-origin references passes (the <a> to another site i
 echo "Fonts"
 FONTS="$P/wp-content/themes/maison-aurelia-child/assets/fonts"
 CSS_FILE="$P/wp-content/themes/maison-aurelia-child/assets/css/fonts.css"
-FONT_FILES="inter-latin-400-normal.woff2 inter-latin-600-normal.woff2 cormorant-garamond-latin-500-normal.woff2 cormorant-garamond-latin-600-normal.woff2"
+FONT_FILES="inter-latin-400-normal.woff2 inter-latin-600-normal.woff2 cormorant-garamond-latin-500-normal.woff2 cormorant-garamond-latin-600-normal.woff2 cormorant-garamond-latin-700-normal.woff2"
 for f in $FONT_FILES; do
   check "$f exists and is a woff2 file" '[ "$(head -c 4 "$FONTS/$f" 2>/dev/null)" = wOF2 ] && [ "$(wc -c < "$FONTS/$f")" -gt 5000 ]'
 done
@@ -414,12 +414,14 @@ check "the licence texts of both fonts are alongside" \
   'grep -q "SIL OPEN FONT LICENSE Version 1.1" "$FONTS/OFL-Inter.txt" && grep -q "SIL OPEN FONT LICENSE Version 1.1" "$FONTS/OFL-Cormorant-Garamond.txt"'
 check "CREDITS.md names both fonts and the OFL" \
   'grep -q "Cormorant Garamond" "$ROOT/CREDITS.md" && grep -q "Inter" "$ROOT/CREDITS.md" && grep -q "@fontsource" "$ROOT/CREDITS.md" && ! grep -q "to be added in Phase 2" "$ROOT/CREDITS.md"'
-check "fonts.css has four @font-face rules with font-display: swap" \
-  '[ "$(grep -c "@font-face" "$CSS_FILE")" = 4 ] && [ "$(grep -c "font-display: *swap" "$CSS_FILE")" = 4 ]'
-check "fonts.css declares both families and the four weights" \
-  'grep -q "font-family: *\"Inter\"" "$CSS_FILE" && grep -q "font-family: *\"Cormorant Garamond\"" "$CSS_FILE" && grep -c "font-weight: *400" "$CSS_FILE" | grep -qx 1 && grep -c "font-weight: *500" "$CSS_FILE" | grep -qx 1 && [ "$(grep -c "font-weight: *600" "$CSS_FILE")" = 2 ]'
+check "CREDITS.md lists the Cormorant Garamond weights 500, 600 and 700" 'grep -qE "^\| Cormorant Garamond \| Headings \| 500, 600, 700 \|" "$ROOT/CREDITS.md"'
+check "scripts/fetch-fonts.sh fetches Cormorant Garamond 500, 600 and 700" 'grep -qE "OFL-Cormorant-Garamond.txt 500 600 700$" "$ROOT/scripts/fetch-fonts.sh"'
+check "fonts.css has five @font-face rules with font-display: swap" \
+  '[ "$(grep -c "@font-face" "$CSS_FILE")" = 5 ] && [ "$(grep -c "font-display: *swap" "$CSS_FILE")" = 5 ]'
+check "fonts.css declares both families and the five weights" \
+  'grep -q "font-family: *\"Inter\"" "$CSS_FILE" && grep -q "font-family: *\"Cormorant Garamond\"" "$CSS_FILE" && grep -c "font-weight: *400" "$CSS_FILE" | grep -qx 1 && grep -c "font-weight: *500" "$CSS_FILE" | grep -qx 1 && [ "$(grep -c "font-weight: *600" "$CSS_FILE")" = 2 ] && grep -c "font-weight: *700" "$CSS_FILE" | grep -qx 1'
 check "fonts.css uses local woff2 files only" \
-  '! grep -qE "https?://|//fonts" "$CSS_FILE" && [ "$(grep -c "\.woff2" "$CSS_FILE")" = 4 ]'
+  '! grep -qE "https?://|//fonts" "$CSS_FILE" && [ "$(grep -c "\.woff2" "$CSS_FILE")" = 5 ]'
 check "the front page links fonts.css" 'grep -q "assets/css/fonts.css" "$TMP/home.html"'
 CSS_URL="$ORIGIN/wp-content/themes/maison-aurelia-child/assets/css/fonts.css"
 check "fonts.css is served with 200" '[ "$(http_get "$TMP/fonts.css" "$CSS_URL")" = 200 ]'
@@ -438,10 +440,22 @@ ensure_fonttools() {
 # If the tools cannot be set up, this check fails: the glyph test never passes silently.
 check "fontTools and brotli are available in .cache/venv" 'ensure_fonttools'
 glyphs() { "$VENV/bin/python" -I "$ROOT/tests/helpers/check_glyphs.py" "$@"; }
-check "all four font files cover é è ê ë à â ç ù û ô î ï œ æ « » and the capitals (fontTools)" \
-  'ensure_fonttools && glyphs "$FONTS"/inter-latin-400-normal.woff2 "$FONTS"/inter-latin-600-normal.woff2 "$FONTS"/cormorant-garamond-latin-500-normal.woff2 "$FONTS"/cormorant-garamond-latin-600-normal.woff2 > "$TMP/glyphs.txt" 2>&1'
+check "all five font files cover é è ê ë à â ç ù û ô î ï œ æ « » and the capitals (fontTools)" \
+  'ensure_fonttools && glyphs "$FONTS"/inter-latin-400-normal.woff2 "$FONTS"/inter-latin-600-normal.woff2 "$FONTS"/cormorant-garamond-latin-500-normal.woff2 "$FONTS"/cormorant-garamond-latin-600-normal.woff2 "$FONTS"/cormorant-garamond-latin-700-normal.woff2 > "$TMP/glyphs.txt" 2>&1'
 [ -s "$TMP/glyphs.txt" ] && grep -E "MISSING" "$TMP/glyphs.txt" | head -n 6 | sed 's/^/    | /'
-check "the glyph check really looked at four files with 0 missing" '[ "$(grep -c "^CHECKED .* 0 missing$" "$TMP/glyphs.txt" 2>/dev/null)" = 4 ]'
+check "the glyph check really looked at five files with 0 missing" '[ "$(grep -c "^CHECKED .* 0 missing$" "$TMP/glyphs.txt" 2>/dev/null)" = 5 ]'
+# Each file is the weight its name says (OS/2 weight class) and the family its name says (name table).
+check "each font file is the family and weight in its name (fontTools: name table and OS/2 weight class)" \
+  'ensure_fonttools && ( for f in $FONT_FILES; do "$VENV/bin/python" -I -c "
+import re, sys
+from fontTools.ttLib import TTFont
+p = sys.argv[1]
+fam = \"Inter\" if \"/inter-\" in p else \"Cormorant Garamond\"
+w = int(re.search(r\"-(\d{3})-normal\", p).group(1))
+t = TTFont(p)
+assert t[\"OS/2\"].usWeightClass == w, (p, t[\"OS/2\"].usWeightClass)
+assert t[\"name\"].getDebugName(1).startswith(fam), (p, t[\"name\"].getDebugName(1))
+" "$FONTS/$f" || exit 1; done )'
 check "the glyph check can fail: a file without the characters is reported" \
   'ensure_fonttools && printf "x" > "$TMP/notafont.woff2" && ! glyphs "$TMP/notafont.woff2" >/dev/null 2>&1'
 

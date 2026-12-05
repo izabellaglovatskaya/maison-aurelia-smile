@@ -150,6 +150,12 @@ else
 fi
 check "the hook explains that gitleaks is missing" 'grep -q "gitleaks is not installed" "$TMP/nogl.txt"'
 
+echo "Test suites"
+# A check runs its condition with eval inside the check function: a bare "exit" there would end the whole suite
+# (and hide the summary) instead of failing one check. Loops that exit early run in a subshell: "( for ... done )".
+check "no check of any test suite calls exit outside a subshell (an early exit stays one failed check)" \
+  '! grep -nE "\|\| exit [0-9]+; done'"'"'" "$ROOT"/tests/*.test.sh | grep -vE "done \)'"'"'" | grep -q .'
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

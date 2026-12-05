@@ -46,22 +46,22 @@ $typography = function ( $family, $weight ) {
 $settings = array(
 	'system_colors'      => array(
 		array( '_id' => 'primary', 'title' => 'Violet', 'color' => '#6D4AA8' ),
-		array( '_id' => 'secondary', 'title' => 'Dark walnut', 'color' => '#5B4636' ),
+		array( '_id' => 'secondary', 'title' => 'Deep violet', 'color' => '#4A3277' ),
 		array( '_id' => 'text', 'title' => 'Dark text', 'color' => '#2B2A33' ),
-		array( '_id' => 'accent', 'title' => 'Light oak', 'color' => '#D9BE9A' ),
+		array( '_id' => 'accent', 'title' => 'Light lavender', 'color' => '#F5F1FA' ),
 	),
 	'custom_colors'      => array(
 		array( '_id' => 'masw001', 'title' => 'White', 'color' => '#FFFFFF' ),
 		array( '_id' => 'masl002', 'title' => 'Lavender', 'color' => '#EDE7F6' ),
 	),
 	'system_typography'  => array(
-		array_merge( array( '_id' => 'primary', 'title' => 'Headings' ), $typography( $serif, 600 ) ),
+		array_merge( array( '_id' => 'primary', 'title' => 'Headings' ), $typography( $serif, 700 ) ),
 		array_merge( array( '_id' => 'secondary', 'title' => 'Subheadings' ), $typography( $serif, 500 ) ),
 		array_merge( array( '_id' => 'text', 'title' => 'Body' ), $typography( $sans, 400 ) ),
 		array_merge( array( '_id' => 'accent', 'title' => 'Buttons and labels' ), $typography( $sans, 600 ) ),
 	),
 	'custom_typography'  => array(),
-	// Theme style: body text in Inter, dark text colour; headings in Cormorant Garamond, walnut.
+	// Theme style: body text in Inter, dark text colour; headings in Cormorant Garamond 700, deep violet.
 	'body_color'                    => '#2B2A33',
 	'body_typography_typography'    => 'custom',
 	'body_typography_font_family'   => $sans,
@@ -72,10 +72,10 @@ $settings = array(
 
 $sizes = array( 1 => 48, 2 => 36, 3 => 28, 4 => 24, 5 => 20, 6 => 18 );
 foreach ( $sizes as $level => $size ) {
-	$settings[ "h{$level}_color" ]                  = '#5B4636';
+	$settings[ "h{$level}_color" ]                  = '#4A3277';
 	$settings[ "h{$level}_typography_typography" ]  = 'custom';
 	$settings[ "h{$level}_typography_font_family" ] = $serif;
-	$settings[ "h{$level}_typography_font_weight" ] = '600';
+	$settings[ "h{$level}_typography_font_weight" ] = '700';
 	$settings[ "h{$level}_typography_font_size" ]   = array( 'unit' => 'px', 'size' => $size, 'sizes' => array() );
 	$settings[ "h{$level}_typography_line_height" ] = array( 'unit' => 'em', 'size' => 1.2, 'sizes' => array() );
 }

@@ -93,6 +93,22 @@ SYMPTOMS = {
 }
 
 
+GOLD_CLASSES = {"mas-icon", "mas-monogram", "mas-review__quote", "mas-gold-line", "mas-divider"}
+
+
+def ancestors(node):
+    n = node.parent
+    while n is not None:
+        yield n
+        n = n.parent
+
+
+def next_element(node):
+    sib = node.parent.children if node.parent else []
+    i = sib.index(node)
+    return sib[i + 1] if i + 1 < len(sib) else None
+
+
 def main(origin, site_name):
     spec = {
         "fr": dict(path="/", lang=r"^fr-FR$", other="en", other_path="/en/", demo="Démo",
@@ -143,6 +159,45 @@ def main(origin, site_name):
         reviews = find(root, None, "mas-review")
         report("%s at least 3 demo reviews, each visibly marked as demo" % tag,
                len(reviews) >= 3 and all(any(s["rdemo"] in visible_text(b).lower() for b in find(r, None, "mas-review__demo")) for r in reviews))
+        # Gold finish (2026-12-05): every gold element is an empty, hidden decoration in its place.
+        gold = [n for n in body.walk() if set(n.classes()) & GOLD_CLASSES]
+        report("%s every gold element is empty and aria-hidden (%d)" % (tag, len(gold)),
+               len(gold) >= 13 and all(n.attrs.get("aria-hidden") == "true" and not n.children and not visible_text(n) for n in gold))
+        cards_row = find(root, None, "mas-service-cards")
+        icons = [n for n in (cards_row[0].walk() if cards_row else []) if "mas-icon" in n.classes()]
+        names = sorted(c for n in icons for c in n.classes() if c.startswith("mas-icon--"))
+        report("%s each of the four service cards has its own icon (%s)" % (tag, " ".join(names)),
+               names == ["mas-icon--brush", "mas-icon--implant", "mas-icon--sparkle", "mas-icon--tooth"])
+        site_link = [n for n in (titles[0].walk() if titles else []) if n.tag == "a"]
+        report("%s the header monogram is inside the site name link, which still reads only the site name" % tag,
+               bool(site_link) and bool(find(site_link[0], "span", "mas-monogram")) and visible_text(site_link[0]) == site_name)
+        fname = find(root, None, "mas-footer__name")
+        report("%s the footer name has the monogram and still reads only the site name" % tag,
+               bool(fname) and bool(find(fname[0], "span", "mas-monogram")) and visible_text(fname[0]) == site_name)
+        report("%s each review has exactly one quotation mark decoration" % tag,
+               bool(reviews) and all(len(find(r, None, "mas-review__quote")) == 1 for r in reviews))
+        top_sections = [n for n in find(root, None, "mas-section") if not any("mas-section" in a.classes() for a in ancestors(n))]
+        dividers = find(root, "span", "mas-divider")
+        report("%s a divider element stands right before each top-level section (%d dividers, %d sections)" % (tag, len(dividers), len(top_sections)),
+               len(top_sections) >= 4 and len(dividers) == len(top_sections)
+               and all(next_element(d) is not None and "mas-section" in next_element(d).classes() for d in dividers))
+        # Elementor lazy-loads the background images of later top-level containers (until they scroll into view), and
+        # the gold is a background image: every section with gold inside opts out with Elementor's class e-no-lazyload.
+        gold_marks = GOLD_CLASSES | {"mas-emergency", "mas-card-frame", "mas-hero__frame", "mas-btn-gold", "mas-review"}
+        gold_sections = [n for n in top_sections if any(set(c.classes()) & gold_marks for c in n.walk())]
+        report("%s every section with gold inside opts out of Elementor's lazy backgrounds (%d of %d)" % (tag, len(gold_sections), len(top_sections)),
+               len(gold_sections) >= 4 and all("e-no-lazyload" in n.classes() for n in gold_sections))
+        hero = find(root, None, "mas-hero")
+        report("%s the hero is the first top-level section (its divider is the one hidden)" % tag,
+               bool(top_sections) and "mas-hero" in top_sections[0].classes())
+        frames = find(hero[0], None, "mas-hero__frame") if hero else []
+        report("%s the hero h1 sits inside the passe-partout (mas-hero > mas-hero__frame)" % tag,
+               len(hero) == 1 and len(frames) == 1 and len(find(frames[0], "h1")) == 1)
+        gbtn = find(root, None, "mas-btn-gold")
+        report("%s the gold-rimmed button is the hero call button (tel: link)" % tag,
+               len(gbtn) == 1 and any(n.tag == "a" and n.attrs.get("href") == "tel:+41220000000" for n in gbtn[0].walk()))
+        report("%s the line above the footer has the diamond variant" % tag,
+               bool(footer) and any("mas-gold-line--diamond" in n.classes() for n in footer[0].children))
         emerg = find(root, None, "mas-emergency")
         report("%s the dental emergency block is there with the fictional phone link" % tag,
                len(emerg) == 1 and any(n.attrs.get("href") == "tel:+41220000000" for n in emerg[0].walk() if n.tag == "a"))

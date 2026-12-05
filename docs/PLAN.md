@@ -7,13 +7,13 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 3a — Elementor kit, header/footer, home page: committed** (2026-12-05, still in the old oak/walnut style). Phase 2 is installed on the working site; the 3a content is not |
-| Next step | The new design (step 2 of 4, owner's go-ahead for each step): bring the approved variant "white, lavender, violet, metallic gold" into the project with tests first, then CLAUDE.md rule 12 and the Design section, review agents, a separate commit. Later, after a separate go-ahead and a dump: the home page on the working site; then photo sources and Phase 3b |
-| Blocked on | The owner's go-ahead for step 2 (the new design) |
-| Decided (2026-12-05) | New palette approved by the owner: light oak `#D9BE9A` and dark walnut `#5B4636` are removed; white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; metallic gold only as decoration through `--gold-metal`, never a text colour, no animation. The gold finish of the home page (10 items) is approved; it was built and tested on a copy (`content-isolated` 443 passed) and is not in the project yet. Minor findings to fix in step 2: hero pseudo-element reset, `-webkit-` mask prefixes, menu line selector, `nosniff` for SVG, `ABSPATH` guard; to document as rules: hero inset and gold-button padding change in CSS and Elementor together, `e-no-lazyload` on every new section, no dividers in the Elementor editor preview |
+| Current phase | **Phase 3a and the new design: committed** (2026-12-05). The design "white, lavender, violet, metallic gold" with the gold finish of the home page is in the project (see "Design"). Phase 2 is installed on the working site; the 3a home page is not, and the working Caddy still runs the old `run/Caddyfile` (without `nosniff`) |
+| Next step | Only after a separate go-ahead from the owner: move the home page to the working site. Before it: a fresh database dump and a rollback plan, both shown to the owner. Then, once: restart the working site with `scripts/start.sh` (renders the new Caddy template) and import the content. After that: photo sources (described, shown before import) and Phase 3b |
+| Blocked on | The owner's go-ahead for moving the home page to the working site |
+| Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
+| Owner decisions pending | Moving the home page to the working site (separate go-ahead, fresh dump and rollback plan first); photo sources (before 3b). Minor findings of the 2026-12-05 review: D1 CLAUDE.md rule 12 says `--gold-metal` is "the one place where the gold colours are written" (true for the theme CSS; the plan and tests also name them); D2 no `forced-colors` fallback for the gold frames; D3 no test that the first divider is the first child of the page wrapper; D4 README does not point to the list of the 10 gold elements; D5 optional more security headers (`X-Frame-Options`, `Referrer-Policy`); D6 `MAS_SHOTS_DIR` is not validated (create-only, harmless). Earlier: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R47 (`aria-current` part only), R48–R59 |
+| Tests (2026-12-05, new design) | `content-isolated` 450, `install-isolated` 176, `scaffold` 108, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed; `local-env` not run (it checks the working site) |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Owner decisions pending | Moving the 3a content to the working site (separate go-ahead); photo sources (before 3b); minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R47 (`aria-current` part only), R48–R59 |
-| Tests (2026-12-05, before the 3a commit) | `content-isolated` 273 passed again. Earlier (2026-12-04): `content-isolated` 273, `install-isolated` 171, `env` 545, `wp-cli` 138, `scaffold` 107, `rebuild-isolated` 15 — all passed; `local-env` 33 (after the Phase 2 install) |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -75,36 +75,74 @@ Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
 
 ### Design
 
-- **Style:** premium, calm, warm.
+Approved by the owner on 2026-12-05 (white, lavender, violet, metallic gold). It replaces the first palette, light oak
+and dark walnut: it is gone from the site, and the tests forbid it.
+
+- **Style:** premium, calm, light. White page; lavender blocks and cards with soft shadows and 16–20 px corners;
+  violet is the one accent; metallic gold is a thin decorative finish.
 - **Palette:**
 
   | Role | Colour |
   |---|---|
-  | White | `#FFFFFF` |
-  | Light oak (block backgrounds, decoration) | `#D9BE9A` |
-  | Dark walnut (headings) | `#5B4636` |
-  | Violet (buttons, links) | `#6D4AA8` |
-  | Lavender | `#EDE7F6` |
-  | Dark text | `#2B2A33` |
+  | Page background, text on buttons | white `#FFFFFF` |
+  | Blocks, cards | lavender `#EDE7F6`, light lavender `#F5F1FA` |
+  | Accent: pill buttons, links | violet `#6D4AA8` |
+  | Headings | deep violet `#4A3277` |
+  | Body text | `#2B2A33` |
+  | Decoration only | metallic gold, `--gold-metal: linear-gradient(90deg, #A67C2E, #E6C972, #FFF1B8, #D4AF5A, #9A722A)` |
 
-- **Contrast rule:** text contrast must be at least 4.5:1 (WCAG AA). Measured pairs:
+- **Contrast rule:** text contrast must be at least 4.5:1 (WCAG AA), checked with axe-core at 375 px and 1440 px, in
+  French and English: 0 violations and 0 undecided elements. Measured pairs:
 
-  | Text on background | Ratio | OK |
-  |---|---|---|
-  | Dark text on white / oak / lavender | 14.17 / 7.95 / 11.72 | yes |
-  | Walnut on white / oak / lavender | 8.85 / 4.96 / 7.31 | yes |
-  | Violet on white / lavender | 6.57 / 5.43 | yes |
-  | White on violet (buttons) | 6.57 | yes |
-  | **Violet on oak** | **3.69** | **no** |
-  | **White on oak** | **1.78** | **no** |
+  | Text on background | White | Lavender `#EDE7F6` | Light lavender `#F5F1FA` |
+  |---|---|---|---|
+  | Body text `#2B2A33` | 14.17 | 11.72 | 12.72 |
+  | Deep violet `#4A3277` (headings) | 10.43 | 8.62 | 9.36 |
+  | Violet `#6D4AA8` (links) | 6.57 | 5.43 | 5.90 |
+  | White on violet (buttons) | 6.57 | | |
 
-  Consequences:
-  - Light oak is for backgrounds, borders and decoration only; it is never a text colour.
-  - Walnut is for headings (on white, lavender or oak), not for small body text.
-  - Body text is dark text `#2B2A33`. On oak backgrounds, links use dark text, not violet.
-  - Violet links appear only on white or lavender.
-  - Buttons are solid violet with white text.
-- **Fonts:** Cormorant Garamond (headings) and Inter (body), both under the SIL Open Font License.
+  The gold colours are far below 4.5:1 (from 1.07:1 for `#FFF1B8` on lavender to 4.36:1 for `#9A722A` on white),
+  so gold is never a text colour.
+- **Metallic gold, the rules:**
+  - Only through `--gold-metal`; the five gold colours appear nowhere else in the stylesheet. No animation.
+  - Never a text colour, text fill, text background or underline. Never under or over text: axe-core must be able to
+    decide the contrast of every text.
+  - Every gold element is empty and decorative: an empty `aria-hidden` element, or a pseudo-element.
+  - How it is built, so that axe-core stays decided:
+    - A frame is a wrapper. The gold is the wrapper's background, it has 1–2 px padding, and its one child is opaque.
+      This is used for the service cards, the hero passe-partout, the emergency block and the second hero button.
+    - An absolutely positioned gold pseudo-element on an element that contains text stays under 400 px². Larger
+      ones are static.
+    - Icons, the monogram and the review quotation mark are empty spans painted through an SVG mask
+      (`assets/icons/`, own drawings).
+  - Violet stays the accent: buttons stay violet.
+- **The gold finish of the home page (approved 2026-12-05):**
+  1. A 1 px frame on the service cards.
+  2. Own outline icons in a gold circle above each service name, through the shortcode `[mas_icon name=""]`.
+  3. The hero passe-partout: 24 px from the band's edges (12 px on a phone, text 28 px from the edge), with four corner
+     ornaments.
+  4. Dividers between sections: two lines (2 px and 1 px) on each side of an 11 px diamond, about 320 px long.
+  5. A 3 px × 80 px line with a diamond under the section headings.
+  6. An "A" monogram next to the site name, in the header and the footer.
+  7. A 2 px line under the current menu item.
+  8. A 2 px gold rim on the second hero button. Its text stays violet; violet 3 px focus outline; lavender on hover.
+  9. Reviews: no frame, a 3 px strip on top and a quotation mark in the corner. No star rating, because the reviews
+     are demo reviews.
+  10. A 2 px line with a diamond above the footer.
+- **Rules for future edits (keep the gold in place):**
+  - **Hero passe-partout:** the 24 px / 12 px inset is set twice, as the hero container's padding in Elementor and as
+    `--mas-hero-inset` in `style.css` (it places the bottom corner ornaments). Change both together. The same holds
+    for the 767 px phone breakpoint.
+  - **Gold-rimmed button:** its size is set twice. Elementor's padding of the button is the 2 px rim; `style.css`
+    sets the inner pill to 14 px / 29 px, which is the other buttons' 15 px / 30 px minus the rim. Change both
+    together.
+  - **New sections:** every top-level section needs the CSS classes `mas-section e-no-lazyload`. Elementor
+    lazy-loads the background images of later sections until they scroll into view, and the gold is a background
+    image: without `e-no-lazyload` it stays blank. The tests check this.
+  - **Elementor editor preview:** the dividers between sections are printed by the theme
+    (`elementor/frontend/container/before_render`), so they do not appear in the editor's preview, only on the site.
+- **Fonts:** Cormorant Garamond (headings, weight 700; 500 and 600 also shipped) and Inter (body, 400 and 600), both
+  under the SIL Open Font License.
   - Self-hosted; no requests to Google servers. Elementor's Google Fonts loading is disabled.
   - Check that the French characters (é è ê ë à â ç ù û ô î ï œ æ « ») are covered.
 - **Photos:** Unsplash or AI-generated. No real patients. Every licence is recorded in `CREDITS.md`.

@@ -28,7 +28,7 @@ $mas_home = function_exists( 'pll_home_url' ) ? pll_home_url() : home_url( '/' )
 			<span><?php echo esc_html( mas_t( 'demo_text' ) ); ?></span></p>
 	</div>
 	<div class="mas-header__inner">
-		<p class="mas-site-title"><a href="<?php echo esc_url( $mas_home ); ?>" rel="home"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></a></p>
+		<p class="mas-site-title"><a href="<?php echo esc_url( $mas_home ); ?>" rel="home"><span class="mas-monogram" aria-hidden="true"></span><?php echo esc_html( get_bloginfo( 'name' ) ); ?></a></p>
 		<nav class="mas-nav" aria-label="<?php echo esc_attr( mas_t( 'nav_main' ) ); ?>">
 			<?php
 			wp_nav_menu(
@@ -50,4 +50,5 @@ $mas_home = function_exists( 'pll_home_url' ) ? pll_home_url() : home_url( '/' )
 			</ul>
 		</nav>
 	</div>
+	<span class="mas-gold-line" aria-hidden="true"></span>
 </header>

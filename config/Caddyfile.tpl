@@ -11,6 +11,13 @@ http://127.0.0.1:${MAS_SITE_PORT}, http://localhost:${MAS_SITE_PORT} {
 	root * "${MAS_ROOT}/public"
 	encode zstd gzip
 
+	# Browsers must trust the Content-Type and never sniff (e.g. the theme's SVG icons stay images). "defer" sets the
+	# header when the response is written, so it replaces the one WordPress sends on some pages: never twice.
+	header {
+		X-Content-Type-Options nosniff
+		defer
+	}
+
 	# wp-content/ lives next to public/ (WP_CONTENT_DIR). Nothing PHP is ever run or shown from there:
 	# uploads, plugins, themes and mu-plugins answer 403 for .php, .phtml and .phar (any case, any
 	# path info such as x.php/extra, and a directory that holds an index.php).
