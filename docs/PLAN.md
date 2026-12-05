@@ -7,12 +7,14 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 3a and the new design: committed** (2026-12-05). The design "white, lavender, violet, metallic gold" with the gold finish of the home page is in the project (see "Design"). Phase 2 is installed on the working site; the 3a home page is not, and the working Caddy still runs the old `run/Caddyfile` (without `nosniff`) |
-| Next step | Only after a separate go-ahead from the owner: move the home page to the working site. Before it: a fresh database dump and a rollback plan, both shown to the owner. Then, once: restart the working site with `scripts/start.sh` (renders the new Caddy template) and import the content. After that: photo sources (described, shown before import) and Phase 3b |
-| Blocked on | The owner's go-ahead for moving the home page to the working site |
+| Current phase | **Phase 3a and the new design: installed on the working site** (2026-12-05). The home page (fr `/`, en `/en/`) with the gold finish runs on `127.0.0.1:8090`; the working Caddy sends the three security headers. Details, counts and the rollback in "Install on the working site (2026-12-05)" under Phase 3 |
+| Next step | Photo sources (described and shown to the owner before any import), then Phase 3b (R46 first). Only after the owner's go-ahead |
+| Blocked on | The owner's go-ahead for photo sources and Phase 3b |
 | Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
-| Owner decisions pending | Moving the home page to the working site (separate go-ahead, fresh dump and rollback plan first); photo sources (before 3b). Optional security headers for later (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Earlier minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R47 (`aria-current` part only), R48–R59 |
+| Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R47 (`aria-current` part only), R48–R62 |
+| Decided (2026-12-05, home page move) | Moved with the owner's go-ahead after a verified dump (`~/Backups/maison-aurelia-before-home-20261205-115249/`). A working site installed before Phase 3a must run `scripts/wp/polylang-setup.php` once (`redirect_lang`: `/en/`, not `/en/home/`); done on 8090. `tests/local-env.test.sh` accepts for localhost only 200, or a 301 to exactly `http://127.0.0.1:8090/`. CSP and `Permissions-Policy` wait for Phase 7. Rollback only on a separate go-ahead |
 | Decided (2026-12-05, after the design commit) | Review findings D1, D2, D4, D5 fixed: CLAUDE.md says the gold colours are written only once in the theme's CSS; a forced-colors fallback (system-colour outline on the gold frames, system-colour fill on the masked icons); the README points to the list of the 10 gold elements; the Caddy template also sends `X-Frame-Options: SAMEORIGIN` (not DENY: the Elementor editor uses a same-origin frame) and `Referrer-Policy: strict-origin-when-cross-origin`, each once. Skipped by the owner: D3 (a test that the first divider is the page wrapper's first child) and D6 (validating `MAS_SHOTS_DIR`, create-only). The working Caddy gets the new headers at the one restart planned with the home page move |
+| Tests (2026-12-05, home page move) | `local-env` 47, `scaffold` 110, `env` 545 — all passed. On the working site: pages 76/76, browser 282/282, editor 5/5, no external requests. The isolated suites were not re-run (no theme, content or script change) |
 | Tests (2026-12-05, after the fixes) | `content-isolated` 460, `install-isolated` 176, `scaffold` 110 — all passed. With the design commit: `content-isolated` 450, `install-isolated` 176, `scaffold` 108, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed; `local-env` not run (it checks the working site) |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
@@ -643,6 +645,57 @@ LOW: R49–R56.
 | R53 | `wp-content/mu-plugins/mas-no-external-requests.php` | The Gravatar strip only handles array-form `image`; string form or other keys would survive |
 | R54 | `tests/helpers/browser-checks.mjs` | Request blocking does not cover WebSockets |
 | R55 | `package.json`, README | Prefer `npm ci --ignore-scripts` and a committed `.npmrc` with `ignore-scripts=true`; the Chromium download is a separate, unpinned step |
+
+#### Install on the working site (2026-12-05, owner's go-ahead)
+
+The 3a home page with the new design, moved to the working site (`127.0.0.1:8090`).
+
+- **Dump first:** `~/Backups/maison-aurelia-before-home-20261205-115249/` (folder 700, files 600): database dump
+  (`mariadb-dump --single-transaction --routines --triggers`), `uploads.tar.gz`, the old `run/Caddyfile` and the row
+  count of every table. Checked before anything changed: the dump ends with "Dump completed"; it loads into a
+  throwaway MariaDB (`127.0.0.1:33309`, temporary data folder, removed afterwards); same 19 tables and the same row
+  count in every table (261 rows); `tar -tzf` reads the archive (11 entries).
+- **Rollback, if ever needed** (owner's separate go-ahead): `stop.sh`, load the dump as the MariaDB administrator,
+  unpack `uploads.tar.gz` over `wp-content/uploads/`, `start.sh`. Not needed so far.
+- **Move:** `stop.sh` and `start.sh` once (the new Caddy template: `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, each sent once; only `127.0.0.1` listens); `scripts/wp/elementor-kit.php`; `content.sh import`
+  without `--force` (fr page 11 at `/`, en page 7 at `/en/`).
+- **Counts** (read-only, numbers only):
+
+  | | Before | After |
+  |---|---|---|
+  | Pages | 0 | 2 |
+  | Menus / menu items | 0 / 0 | 2 / 2 |
+  | Front page | latest posts | static page (fr page 11) |
+  | Elementor kit colours | Elementor defaults | the six palette colours |
+  | Active theme / users | child theme / 1 | child theme / 1 |
+
+- **Finding: `redirect_lang`.** After the import two page checks failed: the language switcher and the English menu
+  linked to `/en/home/`, and `/en/` answered 301. The Polylang option `redirect_lang` (a language's front page is
+  the language home, `/en/`) was added to `scripts/wp/polylang-setup.php` in Phase 3a, after the working site was
+  installed in Phase 2. Fixed by running `polylang-setup.php` again on the working site (it keeps the existing
+  languages and only sets the options), then cleaning Polylang's language cache and flushing the rewrite rules:
+  `/en/` answers 200, `/en/home/` redirects to `/en/`. **Rule: a working site installed before Phase 3a must run
+  `scripts/wp/polylang-setup.php` once** (then clean the language cache and flush the rewrite rules).
+- **Checks on the working site:** pages 76/76, browser (axe-core contrast at 375 and 1440 px, keyboard focus, gold)
+  282/282, the Elementor editor opens both pages 5/5, no external requests on `/` and `/en/`, no password in any
+  output (checked against a 600 file). Screenshots (fr and en, 375 and 1440 px) are kept outside the repository.
+- **`tests/local-env.test.sh`:** "localhost answers" required 200, but WordPress sends every other host to its site
+  address (301 to `http://127.0.0.1:8090/`). The check now accepts 200 with no `Location`, or a 301 whose single
+  `Location` is exactly `http://127.0.0.1:8090/`; any other status, path, host, scheme or a second `Location` is
+  refused (helper with self-tests). Red run first (helper missing, 3 failed), then green; a mutation (helper always
+  "yes") makes all 12 refusal cases fail. The last recorded run of this test is from Phase 1 (placeholder, 33/33);
+  no run after the WordPress install was recorded, so it most likely failed since Phase 2.
+
+Agents: `code-reviewer` on the test change: approved, no important findings. Minor (open, the owner decides):
+
+| # | File | Finding |
+|---|---|---|
+| R60 | `tests/local-env.test.sh` | The `Location` value is not trimmed on the right: a trailing space would be refused (the safe direction; WordPress does not send one) |
+| R61 | `tests/local-env.test.sh` | The two-`Location` self-test is a multi-line literal inside single quotes; `$'…\n…'` would read better |
+| R62 | `tests/local-env.test.sh` | The header comment says the test starts the site with `start.sh` (it does; the reviewer finds the wording unclear); the `localhost_answer_ok` comment is long. Wording only |
+
+#### Phase 3b — plan
 
 - **R46 first:** the appointment button links to the appointment page (fr and en), tested; no link to `#`.
 - 5 pages × 2 languages, menus and footer.
