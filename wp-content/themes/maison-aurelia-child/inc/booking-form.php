@@ -7,7 +7,8 @@
  * The two forms live in content/forms/booking.LANG.json; scripts/content.sh import creates them and marks each with the
  * post meta _mas_form_key = booking.LANG. The filters below apply to those two forms only, and check every field again
  * on the server, whatever the browser sends:
- *   - name and email: no control character (no line break, so nothing can reach a mail header);
+ *   - name, email and phone: no control or invisible format character and no line or paragraph separator (so
+ *     nothing can reach a mail header or hide in the mail);
  *   - phone (optional): only digits, spaces, + ( ) . / - and 6 to 15 digits (the most an international number has;
  *     Contact Form 7's own phone rule, in the browser and on the server, has the same limit);
  *   - service: one of the four services of the form's language; contact language: fr or en;
@@ -161,8 +162,11 @@ function mas_booking_validate( $result, $tags ) {
 		}
 	};
 
+	// Control characters (C0 and C1, so also U+0085), invisible format characters (zero-width, bidi overrides) and the
+	// Unicode line and paragraph separators; text that is not valid UTF-8 counts as invalid too.
 	foreach ( array( 'your-name', 'your-email', 'your-phone' ) as $name ) {
-		if ( preg_match( '/[\x00-\x1F\x7F]/', $value( $name ) ) ) {
+		$found = preg_match( '/[\p{Cc}\p{Cf}\x{2028}\x{2029}]/u', $value( $name ) );
+		if ( 1 === $found || false === $found ) {
 			$fail( $name, mas_t( 'form_invalid_text', $lang ) );
 		}
 	}

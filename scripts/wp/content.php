@@ -284,9 +284,12 @@ foreach ( (array) glob( "$dir/forms/*.json" ) as $form_file ) {
 				$problem = "mail.$mail_key must be a text";
 			}
 		}
+		$known_messages = function_exists( 'wpcf7_messages' ) ? array_keys( wpcf7_messages() ) : array();
 		foreach ( $form_data['messages'] as $message_key => $message ) {
 			if ( ! is_string( $message ) ) {
 				$problem = "messages.$message_key must be a text";
+			} elseif ( ! in_array( (string) $message_key, $known_messages, true ) ) {
+				$problem = "messages.$message_key is not a Contact Form 7 message key";
 			}
 		}
 	}

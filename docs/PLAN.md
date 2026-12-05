@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 4a done** (2026-12-05, isolated copy only): the booking form on the Contact page (Contact Form 7, fr and en), server-side checks, plain-text mail to Mailpit, nothing stored; privacy policy and README updated. Details in "Phase 4a result" under Phase 4. The working site is unchanged (no form there yet) |
-| Next step | Phase 4b (spam protection: honeypot, minimum fill time, rate limit 5 per hour per address with the IP kept only as an HMAC with a secret salt from `.env.local`, at most one hour, described in the policy), only after the owner's go-ahead. Then 4c (install on the working site with a fresh dump, only on the owner's separate go-ahead) |
-| Blocked on | The owner's go-ahead for 4b and decisions on the minor findings R88–R95 |
+| Current phase | **Phase 4a done, minor fixes R88–R95 done** (2026-12-05, isolated copy only). Details in "Phase 4a result" and "Fixes R88–R95" under Phase 4. The working site is unchanged |
+| Next step | Phase 4b (spam protection: honeypot, minimum fill time, rate limit 5 per hour per address with the IP kept only as an HMAC with a secret key from `.env.local`, at most one hour, link check in the message, described in the policy), started on the owner's go-ahead. Then 4c (working site, fresh dump, owner's separate go-ahead) |
+| Blocked on | Nothing for 4b. Open minor findings for the owner: R96–R99 |
+| Decided (2026-12-05, R88–R95) | Fixed (tests first): R88, R89, R90, R91, R93, R95. R92: Contact Form 7 stays pinned (`MAS_CF7_VERSION` in `config/versions.sh`, already 6.2.6); rule: after any CF7 update, run the form's browser tests (`content-isolated`) before using it (README, `versions.sh`). R94: rule: the forms are edited in the repository (`content/forms/*.json`, then `import --force`), not in the CF7 screen, or `import --force` overwrites the change (README; client guide in Phase 7) |
+| Tests (2026-12-05, R88–R95) | `content-isolated` 2456, `scaffold` 138 — all passed (red run: 22 failed in `content-isolated` and 1 in `scaffold`, all new checks; R90 and R95 green from the start as expected, R95 with a self-test on the old layout) |
 | Decided (2026-12-05, Phase 4a) | Phone optional, email required (owner). Phone: 6–15 digits, only digits, spaces and `+ ( ) . / -` (owner accepted 15, the limit of Contact Form 7's own rule and of international numbers). The language radio group is plain `[radio]` (Contact Form 7 has no `radio*`; a radio group is always required; empty, unknown and label values refused on the server, tested). Policy: a request goes by email to the clinic only and is not stored in the database; health information written in the message is only in that email; the email is kept by the clinic; periods for a lawyer. The only database change caused by a submission is WordPress core's option `secret_key` (see "Phase 4a result"), named in the policy and the README. README: a real client site needs a real SMTP service instead of Mailpit (Phase 7). R87 resolved (the privacy text about the form is rewritten) |
 | Tests (2026-12-05, Phase 4a) | `content-isolated` 2411, `install-isolated` 179, `scaffold` 136 — all passed (red run before the code: 2066 passed, 336 failed). `env`, `wp-cli`, `rebuild-isolated` not re-run (no change to what they test); `local-env` not run (working site unchanged) |
 | Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
@@ -1018,6 +1020,34 @@ Done on the isolated copy only; the working site and its database were not touch
 | R94 | `scripts/content.sh` | `export` does not write the forms back: a change made in the Contact Form 7 screen is overwritten by the next `import --force` (README could say so) |
 | R95 | `tests/helpers/browser-checks.mjs` | No check that the consent checkbox stands before its text (the layout bug found in the screenshots) |
 
+#### Fixes R88–R95 (2026-12-05, owner's decision)
+
+Tests first (`tdd-guide`), red run, then the fix:
+
+- **R88:** README prose lines at most 120 characters (scaffold check with a fixture self-test); two lines wrapped.
+- **R89:** the `=>` arrows of each language array of `mas_t()` in one column (static check).
+- **R90:** Tab reaches the privacy link in the consent text, after the message field and before the button, with a
+  visible focus outline of at least 2 px.
+- **R91:** the import refuses a form message key that is not a Contact Form 7 key (`wpcf7_messages()`), before any
+  change.
+- **R93:** name, email and phone refuse control characters (C0, C1), invisible format characters (`\p{Cf}`: zero
+  width, bidi overrides, soft hyphen) and U+2028 / U+2029; text that is not valid UTF-8 too. Names with accents and ’
+  stay accepted (tested).
+- **R95:** the consent checkbox stands before its text (browser check at 375 and 1440 px, self-test on the old layout).
+- **R92, R94:** rules written down (Status, README, `config/versions.sh`, Phase 7 client guide).
+- Agents: `tdd-guide` (tests); `code-reviewer`: no critical or high; one medium — the re-alignment had also padded two
+  keys of an unrelated array in `mas_language_links()` — fixed (back to the committed lines); low R96–R97.
+  `security-reviewer`: no critical, high or medium; low R98.
+
+**Review of R88–R95: minor findings** (open for the owner):
+
+| # | File | Finding |
+|---|---|---|
+| R96 | `tests/helpers/check_booking.py` | The phone case with U+2028 is probably already refused by CF7's own phone rule, so it does not prove the theme's new check (the name cases do) |
+| R97 | `inc/booking-form.php` | `\p{Cf}` also refuses ZWJ / ZWNJ (U+200D, U+200C), used in some Persian and Indic names; fine for a French / English demo, could be noted in the README |
+| R98 | `inc/booking-form.php` | Some invisible or blank-looking characters are not `Cf` and still pass in the name (U+034F, Hangul fillers U+115F / U+1160 / U+3164 / U+FFA0, variation selectors, U+2800, wide spaces); no header path, only a blank-looking name in the mail |
+| R99 | `content/forms/*.json` | In the consent line the text comes before the checkbox in the HTML (so an error message follows the text), while the checkbox is shown first: Tab reaches the privacy link before the checkbox, against the visual order (WCAG 2.4.3, minor) |
+
 ### Phase 5 — SEO
 
 - Rank Math: title and description on every page.
@@ -1048,7 +1078,9 @@ Done on the isolated copy only; the working site and its database were not touch
 - **CREDITS** (fonts, photos, licences) and **LICENSE**.
 - **Deferred to this phase (R85):** a `Content-Security-Policy: sandbox` header for `.svg` files under `/wp-content/`
   in the Caddy template (defence in depth; together with the CSP and `Permissions-Policy` decision).
-- **Client guide:** how to edit text, photos, menu and footer in Elementor.
+- **Client guide:** how to edit text, photos, menu and footer in Elementor. The booking form is edited in the
+  repository (`content/forms/*.json`, then `scripts/content.sh import --force`), not in the Contact Form 7 screen:
+  `import --force` overwrites a change made there (R94).
 - **Backup:** how to make a backup of the site (database and uploads) and how to restore it.
 - Run all acceptance criteria.
 

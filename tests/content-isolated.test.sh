@@ -193,7 +193,7 @@ check "the media checker produced its checks (at least 50)" '[ "$(grep -c "^PASS
 echo "Booking form files, contact and privacy JSON, README (static)"
 python3 -I -B "$ROOT/tests/helpers/check_forms.py" "$ROOT" > "$TMP/forms-static.txt" 2>&1
 tally "$TMP/forms-static.txt"
-check "the forms checker produced its checks (at least 80)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/forms-static.txt")" -ge 80 ]'
+check "the forms checker produced its checks (at least 83)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/forms-static.txt")" -ge 83 ]'
 run_content() { (cd "$P" && bash scripts/content.sh "$@") > "$TMP/content-out.txt" 2>&1; }
 page_id() { wpx post list --post_type=page --name="$1" --lang="$2" --format=ids 2>/dev/null; }
 # The ten pages (Phase 3b-3): slug and language of each. load_ids sets one variable per page and ALL_IDS.
@@ -443,7 +443,7 @@ load_ids
 check "the pages exist again after these checks" 'all_ids_found'
 # Phase 4a: a form file that cannot be used stops the import before anything changes (copies of content/ only).
 echo "Content script: a broken form file stops the import and changes nothing (Phase 4a)"
-for variant in syntax-error no-mail-key not-an-object; do
+for variant in syntax-error no-mail-key not-an-object unknown-message-key; do
   BADF_DIR="$TMP/content-bad-form-$variant"
   cp -R "$P/content" "$BADF_DIR"
   mkdir -p "$BADF_DIR/forms"
@@ -451,6 +451,13 @@ for variant in syntax-error no-mail-key not-an-object; do
     syntax-error) printf '{"title": "Broken", "form": ' > "$BADF_DIR/forms/booking.en.json" ;;
     no-mail-key) printf '{"title": "No mail", "form": "<p>x</p>", "messages": {}}' > "$BADF_DIR/forms/booking.en.json" ;;
     not-an-object) printf '["not", "an", "object"]' > "$BADF_DIR/forms/booking.en.json" ;;
+    # R91: the real file plus one misspelled message key (it must be compared with Contact Form 7's own list of keys).
+    unknown-message-key) python3 -I -c "
+import json, sys
+d = json.load(open(sys.argv[1]))
+d[\"messages\"][\"mail_sent_okk\"] = \"Typo key\"
+json.dump(d, open(sys.argv[2], \"w\"), ensure_ascii=False)
+" "$ROOT/content/forms/booking.en.json" "$BADF_DIR/forms/booking.en.json" ;;
   esac
   SUM_BF=$(post_sum); IDS_BF=$(att_ids); MENUS_BF=$(menu_pages); NAV_BF=$(nav_menus); PAGES_BF=$ALL_IDS
   FORMS_BF="$(form_ids booking.fr)-$(form_ids booking.en)-$(form_count)"
@@ -459,6 +466,7 @@ for variant in syntax-error no-mail-key not-an-object; do
   check "$variant: the import with a broken booking.en.json fails (non-zero status)" '[ "$RC_BF" != 0 ]'
   check "$variant: the error says: Nothing was changed." 'contains "$TMP/content-out.txt" "Nothing was changed."'
   check "$variant: the error names booking.en.json" 'contains "$TMP/content-out.txt" "booking.en.json"'
+  [ "$variant" = unknown-message-key ] && check "$variant: the error names the key mail_sent_okk" 'contains "$TMP/content-out.txt" "mail_sent_okk"'
   check "$variant: no TypeError, Fatal error, Uncaught or Warning in the output" 'no_crash_in "$TMP/content-out.txt"'
   check "$variant: nothing changed in posts, post meta, translations, attachments" '[ -n "$SUM_BF" ] && [ "$(post_sum)" = "$SUM_BF" ] && [ "$(att_ids)" = "$IDS_BF" ]'
   check "$variant: the ten pages keep their IDs (an old page was not deleted)" '[ "$(page_count)" = 10 ] && load_ids && [ "$ALL_IDS" = "$PAGES_BF" ]'
@@ -821,7 +829,7 @@ SECRET_FACTS=$(mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT C
 wpx option update blogname "$SITE_NAME" >/dev/null 2>&1
 tally "$TMP/booking.txt"
 tally "$TMP/booking-title.txt"
-check "the booking checker produced its checks (at least 70)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/booking.txt")" -ge 70 ]'
+check "the booking checker produced its checks (at least 82)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/booking.txt")" -ge 82 ]'
 check "the site title is back to the value of .env.local" '[ "$(wpx option get blogname 2>/dev/null)" = "$SITE_NAME" ]'
 check "the rows of wp_posts, wp_postmeta and wp_options (without transients) are the same before and after all the submissions (nothing is stored, and at least 15 submissions were really accepted: ${ROWS_BEFORE:-none} / ${ROWS_AFTER:-none})" \
   '[ -n "$ROWS_BEFORE" ] && [ "$ROWS_BEFORE" = "$ROWS_AFTER" ] && [ "$(grep -c "^PASS \[.* status mail_sent" "$TMP/booking.txt")" -ge 15 ]'

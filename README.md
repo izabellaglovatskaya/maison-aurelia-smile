@@ -103,9 +103,10 @@ listen on localhost only:
   ```
 
   then `brew services restart mariadb`.
-- **Mailpit:** add `--smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 --allowed-hosts 127.0.0.1,localhost` to `ProgramArguments` in
-  `~/Library/LaunchAgents/sh.brew.mailpit.plist`, then reload it with `launchctl bootout gui/$(id -u)/sh.brew.mailpit`
-  and `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sh.brew.mailpit.plist`.
+- **Mailpit:** add `--smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 --allowed-hosts 127.0.0.1,localhost` to
+  `ProgramArguments` in `~/Library/LaunchAgents/sh.brew.mailpit.plist`, then reload it with
+  `launchctl bootout gui/$(id -u)/sh.brew.mailpit` and
+  `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sh.brew.mailpit.plist`.
   **`brew services restart mailpit` and Mailpit upgrades rewrite this file** and open the ports again; repeat the
   change afterwards. `--allowed-hosts` makes the web UI reject foreign `Host` headers (DNS rebinding could otherwise
   let a web page read captured mail); `start.sh` refuses to run without it. `start.sh` and `tests/local-env.test.sh`
@@ -138,6 +139,12 @@ The Contact page has a booking form (Contact Form 7). Its two forms are kept in 
   it holds no data from a request (tested).
 - Locally every mail goes to Mailpit (<http://127.0.0.1:8025/>), which keeps it on this computer. For a real client
   site, mail must go through a real SMTP service instead of Mailpit, with a real sender domain (Phase 7).
+- **Edit the forms in the repository, not in the Contact Form 7 screen.** Change `content/forms/*.json` and run
+  `scripts/content.sh import --force`: the import puts back what the files say, so a change made in the WordPress
+  admin is overwritten by the next `import --force` (`export` does not write the forms back).
+- **Contact Form 7 is pinned** (`MAS_CF7_VERSION` in `config/versions.sh`). The theme relies on details of its HTML
+  and its checks (`inc/booking-form.php`). After any Contact Form 7 update, run the form's browser tests
+  (`bash tests/content-isolated.test.sh`) before using the new version.
 
 ## Privacy policy
 
@@ -155,8 +162,9 @@ Decision (Phase 3b-3): **the public site sets no cookie, so no cookie banner is 
   not used. `scripts/install.sh` therefore sets the `wp-config.php` constant `PLL_COOKIE` to `false`. Without any
   cookie, `/en/` still opens in English and the language switcher still leads to the translation of each page
   (tested).
-- A working site installed before Phase 3b-3 needs the constant too (`wp config set PLL_COOKIE false --raw --type=constant`, as `install.sh` does): that is
-  part of installing Phase 3b on the working site (3b-4).
+- A working site installed before Phase 3b-3 needs the constant too
+  (`wp config set PLL_COOKIE false --raw --type=constant`, as `install.sh` does): that is part of installing Phase 3b
+  on the working site (3b-4).
 - Logged-in editors still get WordPress's own login cookies; they are not set for visitors.
 - Re-check in Phase 4 (booking form) and Phase 7.
 

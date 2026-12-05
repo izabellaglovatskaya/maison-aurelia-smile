@@ -299,12 +299,49 @@ def readme_checks(root):
     report("README: that sentence names Phase 7", any(re.search(r"Phase 7", s) for s in hit))
 
 
+def aligned_arrows(text):
+    """{language: sorted set of the columns of the => arrows of its 'key' => lines} for the 'fr' and 'en' arrays of mas_t()."""
+    cols, lang = {}, None
+    for line in text.splitlines():
+        m = re.match(r"^\t+'(fr|en)' => array\($", line)
+        if m:
+            lang = m.group(1)
+            cols[lang] = set()
+            continue
+        if lang and re.match(r"^\t+\),?$", line):
+            lang = None
+            continue
+        m = re.match(r"^(\t+'[A-Za-z0-9_]+'\s*)=> ", line)
+        if lang and m:
+            cols[lang].add(len(m.group(1).expandtabs(4)))
+    return cols
+
+
+def i18n_checks(root):
+    """R89: in each language array of mas_t(), the => arrows of the 'key' => lines are in the same column."""
+    path = os.path.join(root, "wp-content", "themes", "maison-aurelia-child", "inc", "i18n.php")
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
+        text = ""
+    cols = aligned_arrows(text)
+    for lang in LANGS:
+        c = cols.get(lang, set())
+        report("i18n.php: the %s array of mas_t() has its => arrows in one column (columns found: %s)"
+               % (lang, " ".join(map(str, sorted(c))) or "none"), len(c) == 1)
+    good = "\t\t\t'fr' => array(\n\t\t\t\t'a'   => 'x',\n\t\t\t\t'bcd' => 'y',\n\t\t\t),\n"
+    bad = good.replace("'a'   =>", "'a' =>")
+    report("i18n reader self-test: aligned arrows give one column, a misaligned arrow gives two",
+           len(aligned_arrows(good).get("fr", ())) == 1 and len(aligned_arrows(bad).get("fr", ())) == 2)
+
+
 def main(root):
     for lang in LANGS:
         field_checks(root, lang)
     contact_checks(root)
     privacy_checks(root)
     readme_checks(root)
+    i18n_checks(root)
     # Self-tests of the readers.
     t = parse_tags('<label>Nom [text* your-name minlength:2 maxlength:80]</label> [radio* contact-language use_label_element "Français|fr" "English|en"] [submit "Envoyer"]')
     report("form reader self-test: tags, options and quoted strings are found",

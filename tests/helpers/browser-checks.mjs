@@ -436,6 +436,21 @@ const FORM_FIELDS = ['your-name', 'your-email', 'your-phone', 'contact-language'
 const FORM_REQUIRED = ['your-name', 'your-email', 'contact-language', 'service', 'consent'];
 const FORM_OPTIONAL = ['your-phone', 'your-message'];
 
+// R95: where the consent checkbox stands compared with the first line of the consent text. Self-contained (it is sent to the
+// page): the box's right edge must be left of the first line box of the text, and its vertical centre inside that line box.
+const consentLayout = (rootSelector) => {
+  const root = document.querySelector(rootSelector);
+  const box = root && root.querySelector('input[type="checkbox"]');
+  const text = root && root.querySelector('.mas-booking-form__consent-text');
+  if (!box || !text) return null;
+  const b = box.getBoundingClientRect();
+  const lines = text.getClientRects();
+  if (!lines.length) return null;
+  const t = lines[0];
+  const mid = (b.top + b.bottom) / 2;
+  return { before: b.right <= t.left + 0.5, centred: mid >= t.top - 0.5 && mid <= t.bottom + 0.5, right: Math.round(b.right), left: Math.round(t.left) };
+};
+
 async function formChecks(page, context, tag, width, lang) {
   const block = lang === 'fr' ? '#rendez-vous' : '#appointment';
   const form = `${block} form.wpcf7-form`;
@@ -510,6 +525,35 @@ async function formChecks(page, context, tag, width, lang) {
     const stops = seq.filter((s) => s.name === name);
     check(`${tag} the keyboard focus on ${name} is visible (an outline of 2 px or more${stops.length ? '' : '; the field was not reached'})`, stops.length > 0 && stops.every((s) => s.outline));
   }
+
+  // R90: the privacy link inside the consent text is a tab stop of its own, after the message field and before the submit
+  // button (in the page it stands in the label, next to the checkbox), and its focus shows an outline of 2 px or more.
+  const posOf = (n) => seq.findIndex((s) => s.name === n);
+  const linkStops = seq.filter((s) => s.name === 'a');
+  const linkAt = posOf('a');
+  check(`${tag} Tab reaches the privacy link in the consent text, after the message field and before the submit button (stops: ${seq.map((s) => s.name).join(' ') || 'none'})`,
+    exists && linkStops.length === 1 && linkAt > posOf('your-message') && posOf('your-message') >= 0 && linkAt < posOf('submit') && posOf('submit') >= 0);
+  check(`${tag} the keyboard focus on the privacy link is visible (an outline of 2 px or more)`, linkStops.length === 1 && linkStops.every((s) => s.outline));
+
+  // R95: the consent checkbox stands before its text (right edge left of the first text line, centre within that line).
+  const cl = exists ? await page.evaluate(consentLayout, `${form} .mas-booking-form__consent`) : null;
+  check(`${tag} the consent checkbox stands before its text: right edge ${cl ? cl.right : '?'} <= left of the first text line ${cl ? cl.left : '?'}`, !!cl && cl.before);
+  check(`${tag} the consent checkbox is vertically centred on the first line of its text`, !!cl && cl.centred);
+  // Self-test: the same measurement must fail for the old layout (text first, checkbox after it) and pass for the right one.
+  const self = await page.evaluate((fn) => {
+    const measure = eval(fn);
+    const host = document.createElement('div');
+    host.id = 'mas-consent-selftest';
+    host.style.cssText = 'position:absolute;left:0;top:0;width:300px;visibility:hidden';
+    const t = '<span class="mas-booking-form__consent-text">A long consent text that wraps over several lines in a narrow box, with a link.</span>';
+    host.innerHTML = `<div id="old"><label>${t} <input type="checkbox"></label></div><div id="good"><label><input type="checkbox"> ${t}</label></div>`;
+    document.body.appendChild(host);
+    const out = { old: measure('#mas-consent-selftest #old'), good: measure('#mas-consent-selftest #good') };
+    host.remove();
+    return out;
+  }, consentLayout.toString());
+  check(`${tag} consent layout self-test: the old layout (checkbox after the text) is flagged, the checkbox-first layout passes`,
+    !!self.old && !!self.good && self.old.before === false && self.good.before === true && self.good.centred === true);
 
   // The empty form: the server answers validation_failed, no mail is sent.
   let clicked = false;

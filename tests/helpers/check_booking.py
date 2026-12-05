@@ -212,6 +212,10 @@ def invalid_cases(ctx, lang):
     # must be refused by the server too.
     add("language-empty", "contact-language", **{"contact-language": ""})
     add("language-label-not-value", "contact-language", **{"contact-language": "Français"})
+    # R93: Unicode line and paragraph separators and invisible format characters are refused in the name and the phone.
+    for n, ch in (("2028", "\u2028"), ("2029", "\u2029"), ("0085", "\u0085"), ("200b", "\u200b"), ("202e", "\u202e")):
+        add("name-u%s" % n, "your-name", **{"your-name": "Test" + ch + "Visitor"})
+    add("phone-u2028", "your-phone", **{"your-phone": "022 000" + "\u2028" + "00 00"})
     add("message-1001-chars", "your-message", **{"your-message": ("x" * 1001)})
     add("consent-missing", "consent", **{"consent": None})
     return out
@@ -421,9 +425,9 @@ def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title):
     for lang in ("fr", "en"):
         msgs = [x for x in messages[lang] if x]
         own = {"fr": r"champ|erreur|v\u00e9rif|corrig", "en": r"field|error|check|correct"}[lang]
-        report("[%s] the validation messages of the 23 validation_failed answers (the form's own and each field's, %d texts) are in the page language"
+        report("[%s] the validation messages of the 29 validation_failed answers (the form's own and each field's, %d texts) are in the page language"
                % (lang, len(msgs)),
-               len(top[lang]) == 23 and len(msgs) >= 44 and all(re.search(own, x, re.I) for x in top[lang])
+               len(top[lang]) == 29 and len(msgs) >= 56 and all(re.search(own, x, re.I) for x in top[lang])
                and not any(re.search(NOT_OWN_LANG[lang], x, re.I) for x in msgs))
 
     # ---- everything Mailpit holds for this run
@@ -438,7 +442,7 @@ def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title):
 
     # ---- no cookie on any answer, nor on the contact pages afterwards
     report("none of the %d feedback responses (%d of them mail_sent) sets a cookie (no Set-Cookie header)" % (len(cookies), statuses.count("mail_sent")),
-           len(cookies) >= 55 and statuses.count("mail_sent") >= 15 and not any(cookies))
+           len(cookies) >= 67 and statuses.count("mail_sent") >= 15 and not any(cookies))
     for lang, path in (("fr", "/contact/"), ("en", "/en/contact-us/")):
         try:
             with OPENER.open(origin + path, timeout=30) as r:

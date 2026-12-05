@@ -201,6 +201,17 @@ check "CLAUDE.md rule 12 says --gold-metal is the only place in the theme's CSS 
 check "the README points to the list of the 10 gold elements in the plan" \
   'flat "$ROOT/README.md" | grep -qF "The 10 gold elements of the home page are listed in [docs/PLAN.md](docs/PLAN.md)"'
 
+echo "README layout"
+# R88: every prose line of the README (not a table row, not inside a fenced code block) is at most 120 characters.
+readme_long_prose() {
+  awk '/^[[:space:]]*```/ { fence = !fence; next } fence { next } /^[[:space:]]*\|/ { next } length($0) > 120 { print FNR ": " length($0) " characters" }' "$1"
+}
+check "every README.md prose line is at most 120 characters (too long: $(readme_long_prose "$ROOT/README.md" | tr '\n' ',' ))" \
+  '[ -z "$(readme_long_prose "$ROOT/README.md")" ]'
+printf 'short\n| a table row %0200d |\n```\n%0200d\n```\n  ```ini\n%0200d\n  ```\n%0121d\n' 0 0 0 0 > "$FX/readme-long.md"
+check "the README line check flags a prose line of 121 characters and skips table rows and fenced code" \
+  '[ "$(readme_long_prose "$FX/readme-long.md" | wc -l | tr -d " ")" = 1 ] && readme_long_prose "$FX/readme-long.md" | grep -q "^9:"'
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
