@@ -10,7 +10,8 @@
 #   - installs and activates Elementor, Contact Form 7, Polylang and Rank Math (pinned versions);
 #   - sets up Polylang (fr default without prefix, en under /en/) and pretty permalinks;
 #   - removes WordPress's default content;
-#   - switches off tracking, Google Fonts and the set-up wizards.
+#   - switches off tracking, Google Fonts and the set-up wizards;
+#   - sets the Elementor kit (palette, fonts) and switches off four Elementor experiments (Phase 3a).
 # Pinned versions: config/versions.sh. Passwords reach WP-CLI on standard input (--prompt) only, and
 # WP-CLI's echo of the equivalent command (which contains the password) is thrown away.
 set -euo pipefail
@@ -138,6 +139,7 @@ mas_wp language theme install --all fr_FR
 mas_info "Configuring Polylang, permalinks and the plugins ..."
 mas_wp eval-file "$MAS_ROOT/scripts/wp/polylang-setup.php"
 mas_wp eval-file "$MAS_ROOT/scripts/wp/plugin-settings.php"
+mas_wp eval-file "$MAS_ROOT/scripts/wp/elementor-kit.php"
 mas_wp rewrite structure '/%postname%/'
 mas_wp rewrite flush
 chmod 600 "$CONFIG"

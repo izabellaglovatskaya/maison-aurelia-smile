@@ -2,12 +2,22 @@
 /**
  * Maison Aurelia Smile: child theme of Hello Elementor.
  *
- * Header and footer templates, menus and the language switcher come in Phase 3.
+ * header.php and footer.php replace Hello Elementor's. Texts and the language switcher: inc/i18n.php.
+ * Blocks for the Elementor Shortcode widget: inc/shortcodes.php.
  *
  * @package maison-aurelia-child
  */
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/inc/i18n.php';
+require_once __DIR__ . '/inc/shortcodes.php';
+
+/** One menu location. Polylang lets each language have its own menu in this location. */
+function mas_child_setup() {
+	register_nav_menus( array( 'primary' => 'Primary menu / Menu principal' ) );
+}
+add_action( 'after_setup_theme', 'mas_child_setup' );
 
 /**
  * Load the self-hosted fonts, the parent stylesheet and the child stylesheet, in this order.

@@ -30,7 +30,7 @@ for f in .env.local .env .env.production .env.local.example.bak .envrc .npmrc ce
   run/caddy.pid run/Caddyfile run/mailpit.db \
   playwright/.auth/admin.json storageState.json session.har .lighthouseci/lhr.json \
   .cache/wp-cli/core-fr_FR-7.1.5.tar.gz .cache/venv/bin/python .cache/fonts/x.tgz \
-  wp-content/uploads/2026/x.php wp-content/plugins/elementor/elementor.php; do
+  wp-content/uploads/2026/x.php wp-content/plugins/elementor/elementor.php node_modules/playwright/package.json; do
   check "$f" 'git -C "$ROOT" check-ignore -q "$f"'
 done
 
@@ -44,6 +44,9 @@ for f in .env.local.example .gitleaks.toml .githooks/pre-commit docs/PLAN.md tes
   wp-content/themes/maison-aurelia-child/assets/fonts/inter-latin-400-normal.woff2 \
   wp-content/themes/maison-aurelia-child/assets/fonts/OFL-Inter.txt \
   tests/install-isolated.test.sh tests/helpers/external_refs.py tests/helpers/check_glyphs.py \
+  tests/content-isolated.test.sh tests/helpers/check_pages.py tests/helpers/browser-checks.mjs package.json package-lock.json \
+  scripts/content.sh scripts/wp/content.php scripts/wp/elementor-kit.php content/pages/home.fr.json content/pages/home.en.json content/menus.json \
+  wp-content/themes/maison-aurelia-child/header.php wp-content/themes/maison-aurelia-child/footer.php \
   .claude/agents/code-reviewer.md .claude/agents/LICENSE; do
   check "$f" '! git -C "$ROOT" check-ignore -q "$f"'
 done

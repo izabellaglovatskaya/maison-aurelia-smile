@@ -78,3 +78,26 @@ function mas_drop_external_src( $src ) {
 }
 add_filter( 'style_loader_src', 'mas_drop_external_src' );
 add_filter( 'script_loader_src', 'mas_drop_external_src' );
+
+/**
+ * Rank Math's structured data uses the Gravatar picture of the administrator as the image of the "Person",
+ * a URL on gravatar.com that holds a hash of the administrator's e-mail address. Drop every "image" node
+ * that points to Gravatar from the JSON-LD.
+ *
+ * @param mixed $data The structured data (array of nodes).
+ * @return mixed The data without Gravatar images.
+ */
+function mas_strip_gravatar_images( $data ) {
+	if ( ! is_array( $data ) ) {
+		return $data;
+	}
+	foreach ( $data as $key => $value ) {
+		if ( 'image' === $key && is_array( $value ) && false !== strpos( (string) wp_json_encode( $value ), 'gravatar.com' ) ) {
+			unset( $data[ $key ] );
+			continue;
+		}
+		$data[ $key ] = mas_strip_gravatar_images( $value );
+	}
+	return $data;
+}
+add_filter( 'rank_math/json_ld', 'mas_strip_gravatar_images', 99 );

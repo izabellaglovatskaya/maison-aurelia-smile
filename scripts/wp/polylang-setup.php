@@ -49,7 +49,8 @@ $settings = array(
 	'force_lang'   => 1,
 	'rewrite'      => 1,
 	'browser'      => false,
-	'redirect_lang' => false,
+	// The URL of a language's static front page is the language home (/en/), not the page name (/en/home/).
+	'redirect_lang' => true,
 );
 foreach ( $settings as $key => $value ) {
 	$result = PLL()->options->set( $key, $value );

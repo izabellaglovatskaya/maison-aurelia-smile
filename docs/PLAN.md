@@ -7,12 +7,13 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 2 — WordPress and plugins: done.** Code in commit `6edc85d`; installed on the working site on 2026-12-04 (see "Phase 2 install result" and "Install on the working site") |
-| Next step | "Before Phase 3 — Elementor approach": describe what is scripted, what is manual, the risks; wait for the owner's go-ahead |
-| Blocked on | The owner's go-ahead for Phase 3 |
+| Current phase | **Phase 3a — Elementor kit, header/footer, home page: committed** (2026-12-05, still in the old oak/walnut style). Phase 2 is installed on the working site; the 3a content is not |
+| Next step | The new design (step 2 of 4, owner's go-ahead for each step): bring the approved variant "white, lavender, violet, metallic gold" into the project with tests first, then CLAUDE.md rule 12 and the Design section, review agents, a separate commit. Later, after a separate go-ahead and a dump: the home page on the working site; then photo sources and Phase 3b |
+| Blocked on | The owner's go-ahead for step 2 (the new design) |
+| Decided (2026-12-05) | New palette approved by the owner: light oak `#D9BE9A` and dark walnut `#5B4636` are removed; white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; metallic gold only as decoration through `--gold-metal`, never a text colour, no animation. The gold finish of the home page (10 items) is approved; it was built and tested on a copy (`content-isolated` 443 passed) and is not in the project yet. Minor findings to fix in step 2: hero pseudo-element reset, `-webkit-` mask prefixes, menu line selector, `nosniff` for SVG, `ABSPATH` guard; to document as rules: hero inset and gold-button padding change in CSS and Elementor together, `e-no-lazyload` on every new section, no dividers in the Elementor editor preview |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Owner decisions pending | Elementor approach (before Phase 3); minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R30, R31–R41 |
-| Tests (2026-12-04, after the install) | `env` 545, `wp-cli` 138, `scaffold` 93, `rebuild-isolated` 15, `install-isolated` 171, `local-env` 33 — all passed |
+| Owner decisions pending | Moving the 3a content to the working site (separate go-ahead); photo sources (before 3b); minor findings R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R47 (`aria-current` part only), R48–R59 |
+| Tests (2026-12-05, before the 3a commit) | `content-isolated` 273 passed again. Earlier (2026-12-04): `content-isolated` 273, `install-isolated` 171, `env` 545, `wp-cli` 138, `scaffold` 107, `rebuild-isolated` 15 — all passed; `local-env` 33 (after the Phase 2 install) |
 | Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
@@ -511,7 +512,30 @@ real sender (R19 applies); after updating, the working Caddy must be restarted o
   in the Rank Math set-up wizard). What cannot be switched off is listed here, with the plugin and the reason.
 - Tests run against a separate test database (CLAUDE.md rule 9).
 
-### Before Phase 3 — Elementor approach (owner)
+### Before Phase 3 — Elementor approach (owner) ✅
+
+Decided by the owner on 2026-12-04:
+
+- **The repository is the source of truth.** Pages are stored as JSON in Elementor's own export format in `content/`
+  and imported by script. A manual edit in the editor is exported back with Elementor's export. No sync logic, no
+  fingerprints: the import overwrites an existing page **only with an explicit flag** (`--force`), otherwise it
+  refuses.
+- **Repeating blocks** (demo notice, dental emergency, map, demo reviews) live in the child theme and are placed with
+  Elementor's free Shortcode widget. The demo notice is on every page automatically.
+- **Classic Elementor widgets**, not the version 4 atomic elements. Check on 2026-12-04 (read-only, Elementor 4.4.2):
+  all classic widgets are registered (69, incl. heading, text, image, button, icon list, shortcode, accordion), but on
+  sites installed with 4.x Elementor switches on `e_atomic_elements` (beta), `e_opt_in_v4` (alpha), `editor_events`
+  (alpha, editor event collection) and `e_mcp_revision_snapshots` (beta). Phase 3a switches these four off (tested);
+  the stable ones stay (containers, optimized markup, SVG icons).
+- **Demo reviews:** a static grid, no carousel.
+- **Phase 3 in two steps.** 3a: global colours and fonts, child-theme header and footer, the home page in French and
+  English, the demo notice, tests; screenshots at 375 px and desktop width go to the owner, who judges the style
+  before 3b. 3b: the other pages in the same style.
+- **Photos:** before proposing photos, the sources and their licences are described, and the chosen photos are shown
+  to the owner before import. All licences go into `CREDITS.md`.
+- **French texts are written by AI;** the README says a native speaker must check them before publication.
+
+Original task (kept for reference):
 
 Describe the following and wait for the go-ahead:
 
@@ -524,6 +548,64 @@ Describe the following and wait for the go-ahead:
 - Child-theme header and footer (decided before Phase 2); the site title must fit at 375 px (Hello's default header
   cuts it off) and use the palette.
 
+#### Phase 3a result (2026-12-04, tested in isolation only; not yet on the working site)
+
+- Built test first by `tdd-guide` in a throwaway copy (`tests/content-isolated.test.sh`): red 84 failed (nothing
+  existed), then green. Review fixes (below): red 14 failed, then green — `content-isolated` 183 passed.
+- Elementor kit: the six palette colours as global colours, Cormorant Garamond / Inter as global fonts, default
+  schemes off; experiments `e_atomic_elements`, `e_opt_in_v4`, `editor_events`, `e_mcp_revision_snapshots` off.
+  Every colour in the page JSON is a reference to a global colour (no raw hex); fonts come from the kit.
+- Child-theme header (site name, menu per language, FR/EN switcher, skip link) and footer (fictional address,
+  `+41 22 000 00 00`, `contact@example.com`); demo notice on every page; home page fr (`/`) and en (`/en/`) from
+  `content/pages/home.*.json` (Elementor's export format), dental emergency and demo reviews as shortcodes.
+- `scripts/content.sh`: import refuses existing pages without `--force`; with `--force` it imports the new pages
+  first and switches over only when all succeeded (tested with an injected failure); export helper for editor changes.
+- Checks: contrast with axe-core (0 violations, 375 and 1440 px, both languages), no horizontal overflow at 375 px,
+  the Elementor editor opens both pages without console errors, no external requests, forbidden claims absent,
+  reviews marked demo. Dev dependencies (tests only): `playwright` 1.65.2, `@axe-core/playwright` 4.14.1.
+- Until 3b: the "Prendre rendez-vous / Book an appointment" button links to `#`; no privacy link in the footer yet.
+- Style judged by the owner (2026-12-04). Fixed on the owner's request, test first (red 30 failed, then green
+  `content-isolated` 221 passed): the demo notice, header, footer columns and footer copyright line now share the
+  edges of the Elementor content (1140 px, side padding 20 px up to 767 px, 24 px above), checked in the browser at
+  375 and 1440 px in both languages; the service cards grow to fill their row (Elementor "Size: Grow",
+  `_flex_size`); the language links are read as "FR (Français)" / "EN (English)" (R47, label in name).
+  `code-reviewer` on these fixes: no critical or high; two MEDIUM fixed test first (red 12 failed, then green
+  `content-isolated` 273 passed): the alignment is now also checked at 768, 1024, 1180 and 1200 px, and the card row
+  is found by its CSS class `mas-service-cards` instead of by page structure (cards in one row are grouped with a
+  2 px tolerance). LOW: R58, R59; the `aria-current` part of R47 again.
+- **Required in Phase 3b (R46):** the "Prendre rendez-vous / Book an appointment" button must link to the real
+  appointment page in each language, not `#`, with a test that no internal link or button points to `#`.
+- Also cannot be switched off (admin-side): the Elementor editor in the browser calls `https://assets.elementor.com`.
+
+Agents: `tdd-guide` (tests, code, fixes); `code-reviewer`: two MEDIUM fixed test first (the test deleted a screenshot
+folder given from outside and held a session path; `--force` deleted the old pages before importing); plus the raw
+hex colours (against the agreed approach) fixed; LOW: R42–R48, R57. `security-reviewer`: no critical, high or medium;
+LOW: R49–R56.
+
+**Phase 3a review: minor findings (open, the owner decides):**
+
+| # | File | Finding |
+|---|---|---|
+| R42 | `scripts/wp/content.php` | `setAccessible(true)` is deprecated in PHP 8.5+ (may print "Deprecated" on export); calling Elementor's protected export method by reflection is fragile across versions |
+| R43 | `scripts/wp/content.php` | Loop variable `$args` shadows WP-CLI's `$args` (harmless) |
+| R44 | `scripts/content.sh` | Menus are always rebuilt from scratch: menu items edited by hand are lost; not said in the script header |
+| R45 | `tests/content-isolated.test.sh` | No direct check that menu items point to the new page IDs after `--force` |
+| R46 | `content/pages/home.*.json` | **Required in Phase 3b** (owner): the appointment button links to `#`; it must link to the appointment page |
+| R47 | `wp-content/themes/maison-aurelia-child/header.php` | Switcher: `aria-current="true"` (use `"page"`). The label-in-name part (WCAG 2.5.3) is **fixed** |
+| R48 | `scripts/content.sh` export | Links edited in the editor may embed `http://127.0.0.1:8090/…` into the exported JSON |
+| R49 | `scripts/wp/content.php` | `--force` permanently deletes any page with the same slug and language, also one made by hand |
+| R50 | `scripts/wp/content.php` | A menu with the same name, made by hand, would be emptied |
+| R51 | `scripts/wp/content.php` | A failure in the final switch step (after the old pages are deleted) has no rollback: the new pages stay as unkeyed drafts, `page_on_front` points to a deleted page, and a re-run without `--force` could duplicate them. Trashing the old pages until the end would allow a rollback |
+| R56 | `scripts/wp/content.php` | If Elementor's import throws after it created the post, that draft is left behind (not public) |
+| R57 | `scripts/wp/content.php` | The fallback to `mas_content_pages_by_key()` and the missing-page error in the menu loop are unreachable after the up-front validation (dead code) |
+| R58 | `tests/helpers/browser-checks.mjs` | The content edges are taken from the h1 widget; a later layout with the h1 in a narrower column would make every alignment check fail (loudly; noted in a comment) |
+| R59 | `tests/helpers/browser-checks.mjs` | The accessible name is read from `ariaSnapshot()` with a regex that would break on a name containing `"` (fails, never passes by mistake) |
+| R52 | `tests/` | No test scans `content/*.json` for `<script`, `on*=`, `javascript:` (content is stored raw; admin has `unfiltered_html`) |
+| R53 | `wp-content/mu-plugins/mas-no-external-requests.php` | The Gravatar strip only handles array-form `image`; string form or other keys would survive |
+| R54 | `tests/helpers/browser-checks.mjs` | Request blocking does not cover WebSockets |
+| R55 | `package.json`, README | Prefer `npm ci --ignore-scripts` and a committed `.npmrc` with `ignore-scripts=true`; the Chromium download is a separate, unpinned step |
+
+- **R46 first:** the appointment button links to the appointment page (fr and en), tested; no link to `#`.
 - 5 pages × 2 languages, menus and footer.
 - FAQ, demo reviews, "dental emergency" block, static map image, site-wide demo notice.
 - **Cookie notice decision:** check for analytics, third-party scripts and non-essential cookies. Record the decision

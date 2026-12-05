@@ -1,0 +1,12 @@
+{
+  "name": "maison-aurelia-smile-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Development tools for the browser tests only (headless Chromium, axe-core). Nothing here runs on the site.",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.65.2"
+  }
+}

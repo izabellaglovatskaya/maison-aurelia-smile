@@ -1,0 +1,17 @@
+{
+  "location": "primary",
+  "menus": {
+    "fr": {
+      "name": "Menu principal",
+      "items": [
+        { "label": "Accueil", "page": "home" }
+      ]
+    },
+    "en": {
+      "name": "Main menu",
+      "items": [
+        { "label": "Home", "page": "home" }
+      ]
+    }
+  }
+}

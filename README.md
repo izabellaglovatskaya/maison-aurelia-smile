@@ -11,6 +11,9 @@ details are edited in WordPress (Appearance → Menus, one menu per language), b
 cannot be rebuilt in the Elementor editor. If Elementor Pro is bought later, they can be moved to Pro's Theme Builder.
 The booking form is Contact Form 7, with one form per language.
 
+**French texts:** every French text of the site (page content in `content/`, the child theme) is written by an AI
+and must be checked by a native French speaker before publication. The English texts are the reference.
+
 **Status:** work in progress. Phase 1 (local environment) and Phase 2 (WordPress install by `scripts/install.sh`) are done; content follows in Phase 3.
 
 ## Requirements (macOS)

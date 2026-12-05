@@ -1,0 +1,68 @@
+<?php
+/**
+ * Shortcodes for the Elementor Shortcode widget: repeating blocks that live in the theme.
+ *   [mas_demo_reviews]  a static grid of demo reviews (every one visibly marked as demo)
+ *   [mas_emergency]     the dental emergency block with the fictional phone number
+ * Both follow the language of the page (or the attribute lang="fr|en").
+ *
+ * @package maison-aurelia-child
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/** The demo reviews. Invented people and texts; no result is promised. */
+function mas_demo_reviews_data() {
+	return array(
+		'fr' => array(
+			array( 'Camille D.', 'Accueil chaleureux et explications claires à chaque étape.' ),
+			array( 'Marc L.', 'Une salle d’attente calme et un rendez-vous à l’heure.' ),
+			array( 'Sofia R.', 'L’équipe a pris le temps de répondre à toutes mes questions.' ),
+		),
+		'en' => array(
+			array( 'Camille D.', 'Warm welcome and clear explanations at every step.' ),
+			array( 'Marc L.', 'A calm waiting room and an appointment on time.' ),
+			array( 'Sofia R.', 'The team took the time to answer all my questions.' ),
+		),
+	);
+}
+
+/**
+ * [mas_demo_reviews]
+ *
+ * @param array|string $atts Shortcode attributes.
+ * @return string HTML.
+ */
+function mas_shortcode_demo_reviews( $atts ) {
+	$atts = shortcode_atts( array( 'lang' => '' ), $atts, 'mas_demo_reviews' );
+	$lang = in_array( $atts['lang'], array( 'fr', 'en' ), true ) ? $atts['lang'] : mas_lang();
+	$data = mas_demo_reviews_data();
+	$html = '<div class="mas-reviews"><ul class="mas-reviews__list">';
+	foreach ( $data[ $lang ] as $review ) {
+		$html .= '<li class="mas-review">'
+			. '<p class="mas-review__demo">' . esc_html( mas_t( 'review_demo', $lang ) ) . '</p>'
+			. '<blockquote class="mas-review__text"><p>' . esc_html( $review[1] ) . '</p></blockquote>'
+			. '<p class="mas-review__author">' . esc_html( $review[0] ) . '</p>'
+			. '</li>';
+	}
+	$html .= '</ul><p class="mas-reviews__note">' . esc_html( mas_t( 'reviews_note', $lang ) ) . '</p></div>';
+	return $html;
+}
+add_shortcode( 'mas_demo_reviews', 'mas_shortcode_demo_reviews' );
+
+/**
+ * [mas_emergency]
+ *
+ * @param array|string $atts Shortcode attributes.
+ * @return string HTML.
+ */
+function mas_shortcode_emergency( $atts ) {
+	$atts = shortcode_atts( array( 'lang' => '' ), $atts, 'mas_emergency' );
+	$lang = in_array( $atts['lang'], array( 'fr', 'en' ), true ) ? $atts['lang'] : mas_lang();
+	return '<div class="mas-emergency">'
+		. '<h2 class="mas-emergency__title">' . esc_html( mas_t( 'emergency_h', $lang ) ) . '</h2>'
+		. '<p>' . esc_html( mas_t( 'emergency_text', $lang ) ) . '</p>'
+		. '<p><a class="mas-button mas-button--light" href="tel:+41220000000">' . esc_html( mas_t( 'emergency_call', $lang ) ) . '</a></p>'
+		. '<p class="mas-emergency__note">' . esc_html( mas_t( 'emergency_note', $lang ) ) . '</p>'
+		. '</div>';
+}
+add_shortcode( 'mas_emergency', 'mas_shortcode_emergency' );
