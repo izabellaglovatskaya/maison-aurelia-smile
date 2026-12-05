@@ -108,6 +108,18 @@ working site database. This covers:
 
 This also applies to agents. Read-only checks print counts only.
 
+### 9a. Test runs never touch the working services
+
+Tests and checks that run in a temporary copy (the isolated suites, scratch copies, mutation runs) never call the
+working site's `start.sh` or `stop.sh` and never create, change or delete the pid files (or anything else in `run/`)
+of the working services.
+
+- They run `start.sh` and `stop.sh` only inside their own copy, whose `run/` is a real folder of that copy.
+- A copy never links to project folders (`ln -s` to `scripts/`, `run/` or the project root): through a link, the
+  copy's scripts act on the working site.
+- Only `tests/local-env.test.sh` starts the working site, because checking it is that suite's job.
+- `tests/scaffold.test.sh` checks the test suites for this. This also applies to agents.
+
 ### 10. Fictional data only
 
 - README, docs, tests, fixtures, comments, commit messages and screenshots use **fictional data only**: names, phone

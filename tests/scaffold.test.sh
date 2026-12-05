@@ -11,6 +11,20 @@ ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }
 fail() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
 # check NAME CONDITION: CONDITION is a fixed string from this file, evaluated as a shell test.
 check() { if eval "$2"; then ok "$1"; else fail "$1"; fi; }
+# flat FILE: the file's text on one line (Markdown wraps lines anywhere).
+flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
+# touches_working_services FILE: true if a line of FILE (comments ignored) runs the working site's start.sh or stop.sh
+# from "$ROOT", writes under "$ROOT/run" (the working pid files and logs), or links to the project root or to its
+# scripts, run, config, public or wp-content folder (or a folder named by a variable). Reading a script (grep "$ROOT/scripts/start.sh") and the shared
+# download cache link ($ROOT/.cache) are fine. Tests run start.sh and stop.sh only inside their own temporary copy,
+# whose run/ is a real folder of that copy.
+touches_working_services() {
+  grep -vE '^[[:space:]]*#' "$1" | grep -qE \
+    -e 'cd "?\$\{?ROOT\}?"? *&& *(ba)?sh +(\./)?scripts/(start|stop)\.sh' \
+    -e '(^|[;&|(]|(ba)?sh)[[:space:]]*"?\$\{?ROOT\}?/scripts/(start|stop)\.sh' \
+    -e '\$\{?ROOT\}?/run([/"[:space:]]|$)' \
+    -e 'ln +-[a-zA-Z]*s[a-zA-Z]* +"?\$\{?(ROOT|PWD)\}?(/(scripts|run|config|public|wp-content|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?))?/?"?([[:space:]]|$)'
+}
 
 echo "Repository settings"
 check "user.email is a GitHub noreply address" \
@@ -156,9 +170,31 @@ echo "Test suites"
 check "no check of any test suite calls exit outside a subshell (an early exit stays one failed check)" \
   '! grep -nE "\|\| exit [0-9]+; done'"'"'" "$ROOT"/tests/*.test.sh | grep -vE "done \)'"'"'" | grep -q .'
 
+echo "Test suites never touch the working services (CLAUDE.md rule 9a)"
+# Fixture lines are built with printf so that this file holds none of the patterns literally.
+FX="$TMP/fixtures"; mkdir -p "$FX"
+printf '(cd "$ROOT" && bash scripts/%s.sh) > "$TMP/x.txt"\n' start > "$FX/cd-root-start.sh"
+printf 'bash "$ROOT/scripts/%s.sh"\n' stop > "$FX/root-stop.sh"
+printf 'echo 1 > "$ROOT/%s/php-fpm.pid"\n' run > "$FX/root-pid.sh"
+printf 'ln -s "$ROOT/%s" "$P/run"\n' run > "$FX/link-run.sh"
+printf 'ln -sfn "$ROOT/%s" "$M/root/scripts"\n' scripts > "$FX/link-scripts.sh"
+printf 'ln -s "$%s" "$M/root"\n' ROOT > "$FX/link-root.sh"
+printf 'for f in scripts run; do ln -sfn "$%s/$f" "$M/root/$f"; done\n' PWD > "$FX/link-loop.sh"
+printf '(cd "$P" && bash scripts/%s.sh) > "$TMP/start.txt"\n# (cd "$ROOT" && bash scripts/%s.sh) in a comment\n' start start > "$FX/copy-start.sh"
+printf 'grep -q "guard" "$ROOT/scripts/%s.sh"\nln -s "$ROOT/.cache" "$P/.cache"\n' start > "$FX/read-and-cache.sh"
+for f in cd-root-start root-stop root-pid link-run link-scripts link-root link-loop; do
+  check "the scan flags fixture $f" 'touches_working_services "$FX/$f.sh"'
+done
+check "the scan accepts start.sh in the test's own copy and ignores comments" '! touches_working_services "$FX/copy-start.sh"'
+check "the scan accepts reading start.sh with grep and the shared .cache link" '! touches_working_services "$FX/read-and-cache.sh"'
+for f in "$ROOT"/tests/*.test.sh "$ROOT"/tests/helpers/*; do
+  [ "$(basename "$f")" = local-env.test.sh ] && continue  # the one suite that checks the working site itself
+  check "$(basename "$f") does not start, stop or link the working services" '! touches_working_services "$f"'
+done
+check "CLAUDE.md says test runs in temporary copies never touch the working services" \
+  'flat "$ROOT/CLAUDE.md" | grep -qF "never call the working site'"'"'s \`start.sh\` or \`stop.sh\`" && flat "$ROOT/CLAUDE.md" | grep -qF "pid files"'
+
 echo "Design documentation"
-# flat FILE: the file's text on one line (Markdown wraps lines anywhere).
-flat() { tr '\n' ' ' < "$1" | tr -s ' '; }
 check "CLAUDE.md rule 12 says --gold-metal is the only place in the theme's CSS where the gold colours are written" \
   'flat "$ROOT/CLAUDE.md" | grep -qF "the only place in the theme'"'"'s CSS where the gold colours are written" && ! flat "$ROOT/CLAUDE.md" | grep -qF "the one place where the gold colours are written"'
 check "the README points to the list of the 10 gold elements in the plan" \
