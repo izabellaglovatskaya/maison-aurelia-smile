@@ -1,12 +1,13 @@
 <?php
 /**
  * Footer of the Maison Aurelia Smile child theme (replaces Hello Elementor's). Fictional data only.
- * The link to the privacy policy comes with the other pages (Phase 3b).
+ * The link to the privacy policy leads to the policy page of the current language (Phase 3b-3).
  *
  * @package maison-aurelia-child
  */
 
 defined( 'ABSPATH' ) || exit;
+$mas_privacy = mas_privacy_url();
 ?>
 <footer class="mas-footer">
 	<span class="mas-gold-line mas-gold-line--diamond" aria-hidden="true"></span>
@@ -25,6 +26,9 @@ defined( 'ABSPATH' ) || exit;
 				<a href="mailto:contact@example.com">contact@example.com</a></p>
 		</address>
 	</div>
+	<?php if ( $mas_privacy ) : ?>
+		<p class="mas-footer__links"><a href="<?php echo esc_url( $mas_privacy ); ?>"><?php echo esc_html( mas_t( 'privacy_link' ) ); ?></a></p>
+	<?php endif; ?>
 	<p class="mas-footer__copy">© <?php echo esc_html( wp_date( 'Y' ) ); ?> <?php echo esc_html( get_bloginfo( 'name' ) ); ?>. <?php echo esc_html( mas_t( 'copyright' ) ); ?></p>
 </footer>
 

@@ -58,6 +58,7 @@ def walk(e):
 PAGES = {  # page key -> {lang: (title, slug)}
     "home": {"fr": "Accueil", "en": "Home"}, "services": {"fr": "Soins", "en": "Services"},
     "about": {"fr": "La clinique", "en": "About"}, "contact": {"fr": "Contact", "en": "Contact us"},
+    "privacy": {"fr": "Confidentialité", "en": "Privacy"},  # Phase 3b-3: slugs confidentialite and privacy, not in the menu
 }
 APPT = {"fr": ("Prendre rendez-vous", "/contact/#rendez-vous"), "en": ("Book an appointment", "/en/contact-us/#appointment")}
 BOOKING_ID = {"fr": "rendez-vous", "en": "appointment"}
@@ -117,7 +118,7 @@ def page_checks(root, meta):
             report("%s: every in-page #fragment link points to an element id on the page" % name, all(f in ids for f in frags))
             appt_text, appt_url = APPT[lang]
             appts = [x for x in els if x.get("widgetType") == "button" and x["settings"].get("text") == appt_text]
-            if key != "contact":
+            if key not in ("contact", "privacy"):
                 report("%s: has at least one %r button" % (name, appt_text), len(appts) >= 1)
             report("%s: every %r button links to %s" % (name, appt_text, appt_url),
                    all(x["settings"].get("link", {}).get("url") == appt_url for x in appts))
@@ -209,10 +210,11 @@ def page_checks(root, meta):
             pass
     report("\"Photo d’illustration\" is written with ’ everywhere (straight apostrophe in: %s)" % (" ".join(bad) or "none"), not bad)
     files = sorted(f for f in os.listdir(pages_dir) if f.endswith(".json")) if os.path.isdir(pages_dir) else []
-    report("content/pages holds exactly the 8 page files", files == sorted("%s.%s.json" % (k, l) for k in PAGES for l in ("fr", "en")))
-    report("page titles give the agreed slugs (soins, services, la-clinique, about, contact, contact-us)",
-           [PAGES[k][l] for k, l in (("services", "fr"), ("services", "en"), ("about", "fr"), ("about", "en"), ("contact", "fr"), ("contact", "en"))]
-           == ["Soins", "Services", "La clinique", "About", "Contact", "Contact us"])
+    report("content/pages holds exactly the 10 page files", files == sorted("%s.%s.json" % (k, l) for k in PAGES for l in ("fr", "en")))
+    report("page titles give the agreed slugs (soins, services, la-clinique, about, contact, contact-us, confidentialite, privacy)",
+           [PAGES[k][l] for k, l in (("services", "fr"), ("services", "en"), ("about", "fr"), ("about", "en"), ("contact", "fr"), ("contact", "en"),
+                                     ("privacy", "fr"), ("privacy", "en"))]
+           == ["Soins", "Services", "La clinique", "About", "Contact", "Contact us", "Confidentialité", "Privacy"])
     m = load(root, "content", "menus.json") or {}
     for lang, want in MENUS.items():
         items = ((m.get("menus") or {}).get(lang) or {}).get("items") or []
@@ -323,6 +325,202 @@ def main(root):
         report("%s: the hero image has no background-image setting under text" % name,
                not any("background_image" in json.dumps(x.get("settings", {})) for x in els if x.get("id") in ("a70001", "a70002")))
     page_checks(root, meta)
+    phase_3b3_checks(root, meta)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Phase 3b-3: the drawn map (SVG), the contact and privacy page files, French typography in the sources.
+PALETTE = {"#ffffff", "#ede7f6", "#f5f1fa", "#6d4aa8", "#4a3277", "#2b2a33"}
+COLOUR_PROPS = ("fill", "stroke", "stop-color", "color", "flood-color", "lighting-color")
+SHAPES = {"path", "rect", "circle", "ellipse", "polygon", "polyline", "text"}
+GOLD_STOPS = ("A67C2E", "E6C972", "FFF1B8", "D4AF5A", "9A722A")
+SVG_MAX_BYTES = 30 * 1024
+
+
+def svg_problems(raw):
+    """Return the list of rule violations of an SVG file (bytes); an empty list means the file is acceptable."""
+    import xml.etree.ElementTree as ET
+    bad = []
+    if len(raw) > SVG_MAX_BYTES:
+        bad.append("larger than 30 KB")
+    text = raw.decode("utf-8", "replace")
+    if re.search(r"<!DOCTYPE|<!ENTITY", text, re.I):
+        bad.append("DOCTYPE or ENTITY")
+    if any(g.lower() in text.lower() for g in GOLD_STOPS):
+        bad.append("gold colour")
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        return bad + ["not well-formed XML"]
+    if root.tag != "{http://www.w3.org/2000/svg}svg":
+        bad.append("root is not an svg in the SVG namespace")
+    if not root.get("viewBox"):
+        bad.append("no viewBox")
+    parents = {c: p for p in root.iter() for c in p}
+
+    def effective(e, prop):
+        n = e
+        while n is not None:
+            if prop in n.attrib:
+                return n.attrib[prop]
+            st = dict((k.strip(), v.strip()) for k, _, v in (d.partition(":") for d in n.attrib.get("style", "").split(";")) if k.strip())
+            if prop in st:
+                return st[prop]
+            n = parents.get(n)
+        return None
+
+    def colour_ok(v):
+        v = v.strip().lower()
+        return v in PALETTE or v in ("none", "currentcolor")
+
+    n_shapes = 0
+    for e in root.iter():
+        tag = e.tag.split("}")[-1]
+        if tag in ("script", "image", "foreignObject", "iframe"):
+            bad.append("<%s>" % tag)
+        for k, v in e.attrib.items():
+            k = k.split("}")[-1]
+            if k.lower().startswith("on"):
+                bad.append("attribute " + k)
+            if k == "href" and not v.startswith("#"):
+                bad.append("href to " + v[:30])
+            if re.search(r"https?:|(^|[\s(\"'=])//|javascript:", v, re.I):
+                bad.append("external reference in " + k)
+            for u in re.findall(r"url\(\s*['\"]?([^)'\"]*)", v, re.I):
+                if not u.startswith("#"):
+                    bad.append("url() to " + u[:30])
+            if k in COLOUR_PROPS and not colour_ok(v):
+                bad.append("%s=%s" % (k, v))
+            if k == "style":
+                for d in v.split(";"):
+                    name, _, val = d.partition(":")
+                    if name.strip() in COLOUR_PROPS and not colour_ok(val):
+                        bad.append("style %s:%s" % (name.strip(), val.strip()))
+        if tag == "style":
+            css = e.text or ""
+            if re.search(r"@import|url\(", css, re.I):
+                bad.append("<style> with @import or url()")
+            for name, val in re.findall(r"([a-z-]+)\s*:\s*([^;}]+)", css, re.I):
+                if name in COLOUR_PROPS and not colour_ok(val):
+                    bad.append("css %s:%s" % (name, val.strip()))
+        if tag in SHAPES:
+            n_shapes += 1
+            # The default fill is black, which is not in the palette: every shape must get its fill from itself or an ancestor.
+            if effective(e, "fill") is None:
+                bad.append("<%s> without an explicit fill (the default is black)" % tag)
+    if n_shapes < 3:
+        bad.append("fewer than 3 drawn shapes")
+    return sorted(set(bad))
+
+
+GOOD_SVG = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" fill="#EDE7F6" stroke="#4A3277">'
+            b'<g fill="none"><path d="M0 0L5 5" stroke="#6d4aa8"/></g><rect width="4" height="4" fill="#FFFFFF"/>'
+            b'<circle cx="2" cy="2" r="1" fill="currentColor"/></svg>')
+BAD_SVGS = {
+    "script": GOOD_SVG.replace(b"</svg>", b"<script>alert(1)</script></svg>"),
+    "onload": GOOD_SVG.replace(b"<g ", b'<g onclick="x()" '),
+    "image": GOOD_SVG.replace(b"</svg>", b'<image href="#a"/></svg>'),
+    "foreignObject": GOOD_SVG.replace(b"</svg>", b"<foreignObject/></svg>"),
+    "external href": GOOD_SVG.replace(b"</svg>", b'<a href="http://example.com"/></svg>'),
+    "xlink href": GOOD_SVG.replace(b"<svg ", b'<svg xmlns:xlink="http://www.w3.org/1999/xlink" ').replace(b"</svg>", b'<use xlink:href="map.svg#a"/></svg>'),
+    "url()": GOOD_SVG.replace(b'fill="#FFFFFF"', b'style="fill:url(http://x/y.svg#a)"'),
+    "off-palette": GOOD_SVG.replace(b"#FFFFFF", b"#FF0000"),
+    "gold": GOOD_SVG.replace(b"#FFFFFF", b"#D4AF5A"),
+    "no viewBox": GOOD_SVG.replace(b'viewBox="0 0 10 10"', b""),
+    "protocol-relative": GOOD_SVG.replace(b"</svg>", b'<g stroke="#4A3277" data-x="//evil.example/a"/></svg>'),
+    "default black": GOOD_SVG.replace(b' fill="#EDE7F6"', b"").replace(b'<g fill="none">', b"<g>").replace(b'fill="#FFFFFF"', b"").replace(b'fill="currentColor"', b""),
+    "not xml": b"<svg><path></svg>",
+    "doctype": b'<!DOCTYPE svg [<!ENTITY x "y">]>' + GOOD_SVG,
+    "too big": GOOD_SVG.replace(b"</svg>", b"<!--" + b"x" * 31000 + b"--></svg>"),
+}
+
+
+def phase_3b3_checks(root, meta):
+    theme = os.path.join(root, "wp-content", "themes", "maison-aurelia-child")
+    # The SVG rules, shown on good and bad samples first.
+    report("svg checker: the good sample (palette colours, currentColor, none) has no problem", svg_problems(GOOD_SVG) == [])
+    for name, raw in BAD_SVGS.items():
+        report("svg checker: the bad sample %r is refused (%s)" % (name, ", ".join(svg_problems(raw))[:60] or "NOT refused"), svg_problems(raw) != [])
+    path = os.path.join(theme, "assets", "map-demo.svg")
+    try:
+        raw = open(path, "rb").read()
+    except OSError:
+        raw = None
+    report("the theme has assets/map-demo.svg", raw is not None)
+    problems = svg_problems(raw) if raw is not None else ["missing"]
+    report("map-demo.svg: valid XML with a viewBox, no script, event attribute, external reference, image or foreignObject, palette colours only, no gold, at most 30 KB (%s)" % (", ".join(problems) or "ok"),
+           raw is not None and not problems)
+
+    # The contact page files.
+    for lang in ("fr", "en"):
+        name = "contact.%s.json" % lang
+        d = load(root, "content", "pages", name) or {"content": []}
+        els = [x for top in d["content"] for x in walk(top)]
+        h2 = [str(x["settings"].get("title")) for x in els if x.get("settings", {}).get("header_size") == "h2"]
+        want = ("Horaires", "Accès") if lang == "fr" else ("Opening hours", "Getting here")
+        report("%s: h2 headings %r and %r are there" % (name, want[0], want[1]), all(w in h2 for w in want))
+        sc = [x["settings"].get("shortcode") for x in els if x.get("widgetType") == "shortcode"]
+        report("%s: the shortcode widgets include [mas_emergency] and [mas_map], once each" % name, sc.count("[mas_emergency]") == 1 and sc.count("[mas_map]") == 1)
+        imgs = [x for x in els if x.get("widgetType") == "image"]
+        report("%s: exactly one image widget, mas_media geneva-lake-aerial, no caption" % name,
+               len(imgs) == 1 and imgs[0]["settings"].get("mas_media") == "geneva-lake-aerial" and not imgs[0]["settings"].get("caption"))
+        txt = " ".join(str(x.get("settings", {}).get("editor", "")) for x in els)
+        report("%s: the times are written like 08:00\u201318:00 and never like 8 h" % name,
+               re.search(r"\d{2}:\d{2}\u2013\d{2}:\d{2}", txt) is not None and not re.search(r"\b\d{1,2}\s?h\b", txt))
+        report("%s: the booking block is still there (id %s)" % (name, BOOKING_ID[lang]),
+               sum(1 for x in els if x.get("settings", {}).get("_element_id") == BOOKING_ID[lang]) == 1)
+
+    # The privacy page files.
+    for lang, want_h1 in (("fr", "Politique de confidentialité"), ("en", "Privacy policy")):
+        name = "privacy.%s.json" % lang
+        d = load(root, "content", "pages", name) or {"content": []}
+        els = [x for top in d["content"] for x in walk(top)]
+        h1 = [x["settings"].get("title") for x in els if x.get("settings", {}).get("header_size") == "h1"]
+        report("%s: exactly one h1, %r" % (name, want_h1), len(h1) == 1 and str(h1[0]).replace("\u00a0", " ") == want_h1)
+        h2 = [x for x in els if x.get("settings", {}).get("header_size") == "h2"]
+        report("%s: at least 6 h2 sections" % name, len(h2) >= 6)
+        report("%s: no image and no button (plain text page)" % name, bool(els) and not any(x.get("widgetType") in ("image", "button") for x in els))
+        blob = json.dumps(els, ensure_ascii=False)
+        report("%s: the controller is fictional: Rue de l’Exemple 1, 1200 Genève, contact@example.com" % name,
+               "Rue de l’Exemple 1" in blob and "1200 Genève" in blob and "contact@example.com" in blob)
+
+    # E: French typography and apostrophes in the sources.
+    def french_loose(text):
+        return [text[max(0, m.start() - 12):m.end() + 1] for m in re.finditer(r"[ \t\r\n][:;?!]", text)]
+
+    def strings(o):
+        if isinstance(o, str):
+            yield o
+        elif isinstance(o, dict):
+            for v in o.values():
+                yield from strings(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from strings(v)
+
+    self_ok = (french_loose("Qui ?") and french_loose("a :b") and french_loose("x\n!")
+               and not french_loose("Qui\u00a0?") and not french_loose("Qui\u202f?") and not french_loose("08:00\u201318:00 http://x.test/a?b=1"))
+    report("french spacing rule: a normal space or line break before : ; ? ! is found, NBSP, U+202F, times and URLs are not", bool(self_ok))
+    for key in PAGES:
+        name = "%s.fr.json" % key
+        d = load(root, "content", "pages", name) or {"content": []}
+        bad = [b for t in d["content"] for x in walk(t) for v in strings(x.get("settings", {})) for b in french_loose(re.sub(r"<[^>]+>", "", v))]
+        report("%s: every space before : ; ? ! is a non-breaking space (%d found: %s)" % (name, len(bad), " | ".join(bad[:3]) or "none"), bool(d["content"]) and not bad)
+    bad = [(k, b) for k, e in meta.items() if isinstance(e, dict) and isinstance(e.get("alt"), dict)
+           for b in french_loose(str(e["alt"].get("fr", "")))]
+    report("media.json: the French alt texts have a non-breaking space before : ; ? ! (%d found)" % len(bad), not bad)
+    bad = [k for k, e in meta.items() if isinstance(e, dict) and isinstance(e.get("alt"), dict) and "'" in str(e["alt"].get("fr", ""))]
+    report("media.json: no straight apostrophe in the French alt texts (%s)" % (" ".join(bad) or "none"), not bad)
+    try:
+        i18n = open(os.path.join(theme, "inc", "i18n.php"), encoding="utf-8").read()
+    except OSError:
+        i18n = ""
+    block = re.search(r"'fr'\s*=>\s*array\((.*?)\n\t\t\t\),", i18n, re.S)
+    vals = [v.replace("\\'", "'") for v in re.findall(r"=>\s*'((?:[^'\\]|\\.)*)'", block.group(1))] if block else []
+    bad = [b for v in vals for b in french_loose(v)]
+    report("i18n.php: the French strings (%d found) have a non-breaking space before : ; ? ! (%d found: %s)" % (len(vals), len(bad), " | ".join(bad[:3]) or "none"),
+           len(vals) >= 20 and not bad)
+    report("i18n.php: the French strings contain no straight apostrophe (the escaped \\' form)", block is not None and "\\'" not in block.group(1))
 
 
 if __name__ == "__main__":

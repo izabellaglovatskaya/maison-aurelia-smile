@@ -165,7 +165,7 @@
                                             "elType": "widget",
                                             "widgetType": "text-editor",
                                             "settings": {
-                                                "editor": "<p>Maison Aurelia Smile est une clinique dentaire fictive, imaginée pour cette démonstration. Prenez rendez-vous ou appelez-nous : nous répondons volontiers à vos questions.</p>",
+                                                "editor": "<p>Maison Aurelia Smile est une clinique dentaire fictive, imaginée pour cette démonstration. Prenez rendez-vous ou appelez-nous : nous répondons volontiers à vos questions.</p>",
                                                 "typography_typography": "custom",
                                                 "typography_font_weight": "400",
                                                 "typography_font_size": {

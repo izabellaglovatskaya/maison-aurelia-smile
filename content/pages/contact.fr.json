@@ -74,7 +74,7 @@
                     "id": "6877e0a",
                     "elType": "widget",
                     "settings": {
-                        "editor": "<p>Pour prendre rendez-vous ou poser une question, appelez-nous ou écrivez-nous. Maison Aurelia Smile est une clinique fictive : les coordonnées de cette page sont celles d’une démonstration.</p>",
+                        "editor": "<p>Pour prendre rendez-vous ou poser une question, appelez-nous ou écrivez-nous. Maison Aurelia Smile est une clinique fictive : les coordonnées de cette page sont celles d’une démonstration.</p>",
                         "typography_typography": "custom",
                         "typography_font_weight": "400",
                         "typography_font_size": {
@@ -231,7 +231,7 @@
                                     "id": "753816d",
                                     "elType": "widget",
                                     "settings": {
-                                        "editor": "<p>Téléphone : <a href=\"tel:+41220000000\">+41 22 000 00 00</a><br>Email : <a href=\"mailto:contact@example.com\">contact@example.com</a><br>Adresse : Rue de l’Exemple 1, 1200 Genève</p>",
+                                        "editor": "<p>Téléphone : <a href=\"tel:+41220000000\">+41 22 000 00 00</a><br>Email : <a href=\"mailto:contact@example.com\">contact@example.com</a><br>Adresse : Rue de l’Exemple 1, 1200 Genève</p>",
                                         "typography_typography": "custom",
                                         "typography_font_weight": "400",
                                         "typography_font_size": {
@@ -270,6 +270,442 @@
                         }
                     ],
                     "isInner": true
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "9e8db27",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload"
+            },
+            "elements": [
+                {
+                    "id": "68cf22f",
+                    "elType": "container",
+                    "settings": {
+                        "content_width": "full",
+                        "flex_direction": "row",
+                        "flex_direction_mobile": "column",
+                        "flex_gap": {
+                            "unit": "px",
+                            "column": "48",
+                            "row": "48",
+                            "isLinked": true
+                        },
+                        "flex_gap_mobile": {
+                            "unit": "px",
+                            "column": "32",
+                            "row": "32",
+                            "isLinked": true
+                        },
+                        "padding": {
+                            "unit": "px",
+                            "top": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "left": "0",
+                            "isLinked": true
+                        }
+                    },
+                    "elements": [
+                        {
+                            "id": "aede2dc",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "flex_gap": {
+                                    "unit": "px",
+                                    "column": "16",
+                                    "row": "16",
+                                    "isLinked": true
+                                },
+                                "width": {
+                                    "unit": "%",
+                                    "size": 46,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "0",
+                                    "right": "0",
+                                    "bottom": "0",
+                                    "left": "0",
+                                    "isLinked": true
+                                }
+                            },
+                            "elements": [
+                                {
+                                    "id": "90059f3",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "title": "Horaires",
+                                        "header_size": "h2",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "700",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 40,
+                                            "sizes": []
+                                        },
+                                        "typography_font_size_mobile": {
+                                            "unit": "px",
+                                            "size": 30,
+                                            "sizes": []
+                                        },
+                                        "typography_line_height": {
+                                            "unit": "em",
+                                            "size": 1.15,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "title_color": "globals/colors?id=secondary"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "heading"
+                                },
+                                {
+                                    "id": "114b095",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "editor": "<p>Du lundi au vendredi : 08:00–18:00<br>Samedi et dimanche : fermé</p><p>Horaires fictifs, pour la démonstration.</p>",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "400",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 17,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "text_color": "globals/colors?id=text"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "text-editor"
+                                }
+                            ],
+                            "isInner": true
+                        },
+                        {
+                            "id": "1999a91",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "flex_gap": {
+                                    "unit": "px",
+                                    "column": "16",
+                                    "row": "16",
+                                    "isLinked": true
+                                },
+                                "width": {
+                                    "unit": "%",
+                                    "size": 46,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "0",
+                                    "right": "0",
+                                    "bottom": "0",
+                                    "left": "0",
+                                    "isLinked": true
+                                }
+                            },
+                            "elements": [
+                                {
+                                    "id": "7c54ae9",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "title": "Accès",
+                                        "header_size": "h2",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "700",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 40,
+                                            "sizes": []
+                                        },
+                                        "typography_font_size_mobile": {
+                                            "unit": "px",
+                                            "size": 30,
+                                            "sizes": []
+                                        },
+                                        "typography_line_height": {
+                                            "unit": "em",
+                                            "size": 1.15,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "title_color": "globals/colors?id=secondary"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "heading"
+                                },
+                                {
+                                    "id": "e7507d2",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "editor": "<p>La clinique fictive se trouve dans un quartier calme, près du lac. Un arrêt de transports publics est à quelques minutes à pied, et l’entrée est de plain-pied.</p>",
+                                        "typography_typography": "custom",
+                                        "typography_font_weight": "400",
+                                        "typography_font_size": {
+                                            "unit": "px",
+                                            "size": 17,
+                                            "sizes": []
+                                        },
+                                        "__globals__": {
+                                            "text_color": "globals/colors?id=text"
+                                        }
+                                    },
+                                    "elements": [],
+                                    "widgetType": "text-editor"
+                                }
+                            ],
+                            "isInner": true
+                        }
+                    ],
+                    "isInner": true
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "3bfa629",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload"
+            },
+            "elements": [
+                {
+                    "id": "1024be0",
+                    "elType": "container",
+                    "settings": {
+                        "content_width": "full",
+                        "flex_direction": "row",
+                        "flex_direction_mobile": "column",
+                        "flex_gap": {
+                            "unit": "px",
+                            "column": "32",
+                            "row": "32",
+                            "isLinked": true
+                        },
+                        "flex_gap_mobile": {
+                            "unit": "px",
+                            "column": "24",
+                            "row": "24",
+                            "isLinked": true
+                        },
+                        "flex_align_items": "flex-start",
+                        "padding": {
+                            "unit": "px",
+                            "top": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "left": "0",
+                            "isLinked": true
+                        }
+                    },
+                    "elements": [
+                        {
+                            "id": "8d75288",
+                            "elType": "container",
+                            "settings": {
+                                "content_width": "full",
+                                "flex_direction": "column",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 55,
+                                    "sizes": []
+                                },
+                                "width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "padding": {
+                                    "unit": "px",
+                                    "top": "0",
+                                    "right": "0",
+                                    "bottom": "0",
+                                    "left": "0",
+                                    "isLinked": true
+                                }
+                            },
+                            "elements": [
+                                {
+                                    "id": "f6b9d3c",
+                                    "elType": "widget",
+                                    "settings": {
+                                        "shortcode": "[mas_map]"
+                                    },
+                                    "elements": [],
+                                    "widgetType": "shortcode"
+                                }
+                            ],
+                            "isInner": true
+                        },
+                        {
+                            "id": "6750050",
+                            "elType": "widget",
+                            "settings": {
+                                "mas_media": "geneva-lake-aerial",
+                                "image": {
+                                    "id": "",
+                                    "url": ""
+                                },
+                                "image_size": "full",
+                                "width": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                },
+                                "image_border_radius": {
+                                    "unit": "px",
+                                    "top": "16",
+                                    "right": "16",
+                                    "bottom": "16",
+                                    "left": "16",
+                                    "isLinked": true
+                                },
+                                "_css_classes": "mas-photo",
+                                "_element_width": "initial",
+                                "_element_custom_width": {
+                                    "unit": "%",
+                                    "size": 41,
+                                    "sizes": []
+                                },
+                                "_element_custom_width_mobile": {
+                                    "unit": "%",
+                                    "size": 100,
+                                    "sizes": []
+                                }
+                            },
+                            "elements": [],
+                            "widgetType": "image"
+                        }
+                    ],
+                    "isInner": true
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "0c0a0f8",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload"
+            },
+            "elements": [
+                {
+                    "id": "fbac523",
+                    "elType": "widget",
+                    "settings": {
+                        "shortcode": "[mas_emergency]"
+                    },
+                    "elements": [],
+                    "widgetType": "shortcode"
                 }
             ],
             "isInner": false

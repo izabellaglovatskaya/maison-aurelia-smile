@@ -7,13 +7,15 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 3b-2 (Services, About, short Contact): committed** (2026-12-05), tested in the isolated copy only. Pages `/soins/`, `/la-clinique/`, `/contact/` and `/en/services/`, `/en/about/`, `/en/contact-us/`; menus with 4 items; appointment buttons lead to the booking block of the contact page (R46); `aria-current="page"` in the switcher (R47). The working site still has the 3a home page only. Details in "Phase 3b-2 result" under Phase 3 |
-| Next step | Phase 3b-3 (Contact completed: map, photo 9 and the rest; Privacy policy; cookie decision), only after the owner's go-ahead. Then 3b-4 (install on the working site: dump, `polylang-setup.php` once for `media_support`, import) |
-| Blocked on | The owner's go-ahead for Phase 3b-3 (short plan given). Photo 6 (`care-aesthetic-smile`): the owner decides after the screenshots; kept for now |
+| Current phase | **Phase 3b-3 (Contact completed, Privacy policy, no cookie): committed** (2026-12-05), tested in the isolated copy only. Contact has opening hours, access, a drawn map (`[mas_map]`, `assets/map-demo.svg`), photo 9 and the emergency block; Privacy policy template at `/confidentialite/` and `/en/privacy/` (lawyer notice), linked in the footer; `PLL_COOKIE` false, so the public site sets no cookie. The working site still has the 3a home page only. Details in "Phase 3b-3 result" under Phase 3 |
+| Next step | Phase 3b-4: install Phase 3b on the working site — dump first and check it, then `polylang-setup.php` once (`media_support`), `wp config set PLL_COOKIE false --raw --type=constant`, import the 10 pages, check, screenshots; only after the owner's separate go-ahead |
+| Blocked on | The owner's go-ahead for Phase 3b-4 and the owner's decision on the minor findings R80–R86. Photo 6 (`care-aesthetic-smile`): the owner decides after the screenshots; kept for now |
 | Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
-| Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R48–R62 (R46 and the `aria-current` part of R47 fixed in 3b-2); deferred from the Phase 3b-1 review: R64, R65, R70, R73 (rare cases), R74 (Phase 5). R75–R79 fixed (owner's decision) |
+| Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R48–R62 (R46 and the `aria-current` part of R47 fixed in 3b-2); deferred from the Phase 3b-1 review: R64, R65, R70, R73 (rare cases), R74 (Phase 5). R75–R79 fixed (owner's decision); from the Phase 3b-3 reviews: R80–R86 |
 | Decided (2026-12-05, Phase 3b) | Plan of 3b approved: four steps 3b-1…3b-4, one commit each; page addresses `/soins/`, `/la-clinique/`, `/contact/`, `/confidentialite/` and `/en/services/`, `/en/about/`, `/en/contact/` (changed in 3b-2 to `/en/contact-us/`, see below), `/en/privacy/`. Photos chosen by the owner (the 8 recommended ones, Geneva: `yEsQzAhDKQs`). Photo 1 in the hero next to the text, inside the gold frame, not lazy. "Photo d’illustration / Illustrative photo" under photos 6 and 7. Doctors: demo profile only, no diploma, licence or certification words (CLAUDE.md rule 11, tested). Photos in the media library with Polylang media translations (`media_support` on) |
 | Decided (2026-12-05, Phase 3b-2) | English contact page at `/en/contact-us/` (owner's choice): free Polylang cannot give the fr and en pages the same slug; Polylang Pro (shared slugs, €99/year ex VAT for one site) declined. R46: in 3b-2 a short Contact page with the booking block (`#rendez-vous` / `#appointment`: heading, phone, email); 3b-3 adds the map, photo 9 and the rest. Every appointment button leads there; no link may be a bare `#` (tested). Services texts and FAQ: no medical advice, no promise of results; prices and durations only in general words ("à titre indicatif, discuté lors du rendez-vous"), tested by the price and duration checks. Fictional team: Élise Varenne, Mathieu Delorme, Inès Fontanel (names checked against Geneva dentists, no match), each "Profil de démonstration" / "Demo profile", initials instead of a portrait. Nested Elementor containers must have `isInner: true` (otherwise Elementor treats them as top-level and its lazy backgrounds blank the gold frames; tested) |
+| Decided (2026-12-05, Phase 3b-3) | Cookies measured on the isolated copy first (headers and a real browser, all public pages): only Polylang's `pll_language` (365 days), no analytics, no third-party request, no storage. Decision: `PLL_COOKIE` false in `wp-config.php` through `install.sh` (not a mu-plugin: `wp-content` is shared with the working site, which must not change before 3b-4); no cookie banner; README "Cookies". French typography: U+00A0 before `:` `;` `?` `!` in all French texts (pages, theme strings, alt texts), ’ in French alt texts (tested). Map: own drawn SVG, palette colours only, no map service. Privacy policy: template marked for a lawyer; it does not claim access logs the server does not keep |
+| Tests (2026-12-05, Phase 3b-3) | `content-isolated` 2020, `install-isolated` 179, `scaffold` 134 — all passed. `env`, `wp-cli`, `rebuild-isolated` not re-run (no change to what they test); `local-env` not run (working site unchanged) |
 | Tests (2026-12-05, R75–R79 fixes) | `content-isolated` 1581, `scaffold` 131 — all passed (red run before the fixes: 27 failed, all from the new checks) |
 | Tests (2026-12-05, Phase 3b-2) | `content-isolated` 1569, `install-isolated` 176, `scaffold` 131 — all passed. `env`, `wp-cli`, `rebuild-isolated` not re-run (no change to the scripts they test); `local-env` not run (working site unchanged) |
 | Tests (2026-12-05, Phase 3b-1) | `content-isolated` 602, `install-isolated` 176, `scaffold` 131, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed. `local-env` not run (it checks the working site, unchanged) |
@@ -825,6 +827,50 @@ page checker must give exactly `PAGE_CHECKS` checks (380; update it with every n
 booking block shows the fictional address, the FAQ languages answer names the languages of the profiles (tested
 against `about.*.json`), "Photo d’illustration" with ’ everywhere (tested). Red run 27 failed, then green.
 Screenshots: `~/Desktop/screens-3b/3b-2-fixes/`.
+
+#### Phase 3b-3 result (2026-12-05, isolated copy only; not yet on the working site)
+
+- Contact (`content/pages/contact.{fr,en}.json`): booking block (unchanged id), "Horaires" / "Opening hours"
+  (08:00–18:00, fictional), "Accès" / "Getting here" in general words, the drawn map and photo 9 side by side
+  (stacked on phones), the emergency block. Map: `wp-content/themes/maison-aurelia-child/assets/map-demo.svg`
+  (a fictional lakeside neighbourhood, palette colours only, no text, no script, no external reference), shown by the
+  new shortcode `[mas_map]` as a figure with alt text and the caption "Plan schématique (fictif)" / "Schematic map
+  (fictional)".
+- Privacy policy (`content/pages/privacy.{fr,en}.json`, `/confidentialite/`, `/en/privacy/`, not in the menu): the
+  notice "template to be checked by a lawyer" at the top; controller (fictional), data collected, cookies, retention,
+  rights (LPD / RGPD, FADP / GDPR), contact. After the reviews the "data collected" text no longer says "no personal
+  data" next to the IP address, and no longer claims access logs (Caddy keeps none): "may record technical data, such
+  as the IP address, in its error logs; to be confirmed with the hosting provider".
+- Footer: link to the privacy page of the current language (`mas_privacy_url()` in `inc/i18n.php`).
+- Cookies: see the Status and README "Cookies". `scripts/install.sh` sets `PLL_COOKIE` false. Tested: no `Set-Cookie`
+  on any public page, no cookie and no storage in a real browser also after the language switcher, `/en/` in English
+  without a cookie.
+- French typography and apostrophes (owner's decision on the 3b-2 notes): non-breaking space before `:` `;` `?` `!`
+  in the French pages, theme strings and alt texts; ’ in the five French alt texts of `media.json`.
+- CSS: links in running text are underlined (axe `link-in-text-block` on the privacy page); map and footer link.
+- Tests written first by `tdd-guide`: red content 275 failed, install 3 failed (all from the missing change), then
+  green. Two test bugs found during the green run and fixed: the "menus stay at four items" check counted lines with
+  `wc -l` on output without a final newline (7 for 8); `text_between()` joined the text across `<br>` ("18:00Samedi").
+  The browser minimums for contact and privacy were set to the real counts. One full run broke while I edited page
+  files during its install (563 failed in the Elementor kit step); the rerun on the finished files passed.
+- Screenshots: `~/Desktop/screens-3b/3b-3/` (20 files).
+
+Agents: `tdd-guide` (tests, red run); `code-reviewer`: no critical or high; one medium (privacy text contradicts itself:
+"no personal data" and IP logs) — fixed; low R80–R83. `security-reviewer`: no critical or high; medium: the privacy
+text claims access logs that Caddy does not keep — fixed; the other medium (server-side blocking does not prove
+browser-side behaviour) is answered by the browser measurement tests; low R84–R86.
+
+**Phase 3b-3 review: minor findings** (open, the owner decides):
+
+| # | File | Finding |
+|---|---|---|
+| R80 | `tests/helpers/check_pages.py` | The hours regex has a stray optional `“?`; harmless, remove it |
+| R81 | `tests/helpers/check_pages.py` | `text_between()` now adds a space at every element boundary, also inside inline elements (`<strong>`, `<a>`); fine for the hours and access checks it serves |
+| R82 | `tests/helpers/check_pages.py` | The "first photo not lazy" check skips the contact page (photo 9 is below the fold); it could assert `loading="lazy"` there instead |
+| R83 | `content/pages/privacy.*.json` | The privacy page says nothing about editors' login cookies (the README does); fine for a visitor-facing policy |
+| R84 | `README.md` | The working-site command `wp config set PLL_COOKIE false --raw` should also say `--type=constant`, like `install.sh` |
+| R85 | `config/Caddyfile.tpl` | Defence in depth: no `Content-Security-Policy: sandbox` for `.svg` under `/wp-content/` (only trusted theme files today; matters if SVG uploads are ever allowed; Phase 7 with the CSP) |
+| R86 | `content/pages/privacy.*.json` | "Data is kept only as long as needed, then deleted" reads as a promise; the periods are left to a lawyer and the page is marked as a template; could add "demo" wording |
 
 #### Phase 3b — remaining plan
 

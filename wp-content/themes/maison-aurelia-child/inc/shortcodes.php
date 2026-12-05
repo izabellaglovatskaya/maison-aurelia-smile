@@ -90,3 +90,17 @@ function mas_shortcode_icon( $atts ) {
 	return '<span class="mas-icon mas-icon--' . esc_attr( $name ) . '" aria-hidden="true"></span>';
 }
 add_shortcode( 'mas_icon', 'mas_shortcode_icon' );
+
+/**
+ * [mas_map]
+ * The drawn schematic map of the contact page (assets/map-demo.svg, a fictional neighbourhood): a figure with an image
+ * and a caption. Nothing is loaded from another server (no map service, no iframe).
+ *
+ * @return string HTML.
+ */
+function mas_shortcode_map() {
+	$src = get_stylesheet_directory_uri() . '/assets/map-demo.svg';
+	return '<figure class="mas-map"><img src="' . esc_url( $src ) . '" alt="' . esc_attr( mas_t( 'map_alt' ) ) . '" width="800" height="480" loading="lazy" decoding="async">'
+		. '<figcaption>' . esc_html( mas_t( 'map_caption' ) ) . '</figcaption></figure>';
+}
+add_shortcode( 'mas_map', 'mas_shortcode_map' );

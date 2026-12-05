@@ -20,7 +20,8 @@ done, with the design "white, lavender, violet, metallic gold". Phase 3b-1 added
 their credits in `CREDITS.md`) and the photo in the home page's first block. Phase 3b-2 added the Services
 (`/soins/`, `/en/services/`), About (`/la-clinique/`, `/en/about/`, with three fictional demo profiles) and a short
 Contact page (`/contact/`, `/en/contact-us/`: Polylang's free version cannot give two languages the same address).
-Contact (map, photo) and the privacy policy are completed later in Phase 3b.
+Phase 3b-3 completed Contact (opening hours, access, drawn map, photo, emergency block) and added the privacy
+policy template; the site sets no cookie (see "Cookies").
 
 ## Design rules for future edits
 
@@ -118,12 +119,29 @@ listen on localhost only:
 | `bash tests/wp-cli.test.sh` | the WP-CLI wrapper `mas_wp`: only allow-listed environment variables reach PHP and WP-CLI, fixed binaries, working directory and config, no caller config files, passwords only on stdin (`--prompt`), never in arguments (with a fake PHP); one read-only `wp cli info` with the real WP-CLI | PHP and WP-CLI installed for the last check (otherwise it is skipped out loud) |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
 | `bash tests/install-isolated.test.sh` | the real `install.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): versions, plugins, Polylang, no default content, no tracking, no external requests on `/` and `/en/`, fonts (glyphs checked with fontTools), `.php` under `/wp-content/` refused, a test mail to Mailpit (deleted afterwards). The first run downloads WordPress and the plugins into `.cache/` | MariaDB, Caddy, PHP-FPM, Mailpit running, network on the first run |
-| `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the eight pages (home, services, about, contact × fr/en), menus, links and their import, export and rollback, the photos (files, `media.json`, credits, media library in both languages, alt texts, `srcset`), the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, photos (loaded, alt, never over text, hero layout, weight at 375 px), keyboard focus, the Elementor editor. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
+| `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the ten pages (home, services, about, contact, privacy × fr/en), menus, links, the drawn map, no cookie, and their import, export and rollback, the photos (files, `media.json`, credits, media library in both languages, alt texts, `srcset`), the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, photos (loaded, alt, never over text, hero layout, weight at 375 px), keyboard focus, the Elementor editor. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
 | `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
 
 ## Privacy policy
 
-The privacy policy text on the site is a **template**. It must be checked by a lawyer before any real use.
+The privacy policy text on the site (`/confidentialite/`, `/en/privacy/`, linked in the footer) is a **template**. It
+must be checked by a lawyer before any real use.
+
+## Cookies
+
+Decision (Phase 3b-3): **the public site sets no cookie, so no cookie banner is needed.**
+
+- Measured on an isolated copy before the decision, on all public pages (HTTP headers and a real browser): the only
+  cookie was Polylang's language cookie `pll_language` (365 days). No analytics, no third-party request, no
+  `localStorage` or `sessionStorage`.
+- That cookie is not needed here: the language is in the URL (`/` French, `/en/` English) and the browser language is
+  not used. `scripts/install.sh` therefore sets the `wp-config.php` constant `PLL_COOKIE` to `false`. Without any
+  cookie, `/en/` still opens in English and the language switcher still leads to the translation of each page
+  (tested).
+- A working site installed before Phase 3b-3 needs the constant too (`wp config set PLL_COOKIE false --raw`): that is
+  part of installing Phase 3b on the working site (3b-4).
+- Logged-in editors still get WordPress's own login cookies; they are not set for visitors.
+- Re-check in Phase 4 (booking form) and Phase 7.
 
 ## Licence
 

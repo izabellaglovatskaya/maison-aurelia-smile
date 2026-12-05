@@ -95,7 +95,10 @@ const MIN = {
   home: { sections: 4, headingLines: 3, painted: 18, decorations: 13, frames: 7, icons: 9, headings: 6, buttons: 3, cards: 7, gold: 20 },
   services: { sections: 7, headingLines: 6, painted: 5, decorations: 11, frames: 1, icons: 2, headings: 9, buttons: 2, cards: 1, gold: 25 },
   about: { sections: 5, headingLines: 4, painted: 7, decorations: 9, frames: 3, icons: 2, headings: 10, buttons: 1, cards: 3, gold: 21 },
-  contact: { sections: 2, headingLines: 1, painted: 5, decorations: 6, frames: 1, icons: 2, headings: 4, buttons: 0, cards: 1, gold: 10 },
+  // Phase 3b-3: the real counts of the contact page (intro, booking, hours and access, map and photo 9, emergency).
+  contact: { sections: 5, headingLines: 4, painted: 6, decorations: 9, frames: 2, icons: 2, headings: 7, buttons: 1, cards: 1, gold: 20 },
+  // Privacy: plain text (intro with the lawyer notice, the policy); the real counts of Phase 3b-3.
+  privacy: { sections: 2, headingLines: 6, painted: 4, decorations: 6, frames: 0, icons: 2, headings: 9, buttons: 0, cards: 0, gold: 13 },
 };
 let pageKey = 'home';
 const least = (name) => MIN[pageKey][name];
@@ -184,6 +187,7 @@ async function goldChecks(page, tag, width, home) {
     // 7: a gold line under the current menu item.
     const cur = document.querySelector('.mas-nav [aria-current="page"]');
     const curAfter = ps(cur, '::after');
+    out.menuCurrent = document.querySelectorAll('.mas-nav [aria-current]').length;
     out.menu = !!cur && has(curAfter) && isGold(curAfter) && curAfter.position === 'absolute' && parseFloat(curAfter.height) === 2
       && parseFloat(curAfter.width) >= 16 && parseFloat(curAfter.bottom) <= 8;
     // 8: the second hero button: a 2 px gold rim around an opaque white pill, violet text.
@@ -243,7 +247,8 @@ async function goldChecks(page, tag, width, home) {
     g.headings.length >= least('headingLines') && g.headings.every(Boolean));
   check(`${tag} 6. a gold "A" monogram, empty and hidden, next to the name in the header and the footer (${g.monograms.map((m) => (m ? m.size : 'missing')).join(' ')})`,
     g.monograms.every((m) => m && m.ok && m.size >= 28 && m.size <= 40 && m.size === m.h));
-  check(`${tag} 7. the current menu item has a 2 px gold line`, g.menu);
+  if (pageKey === 'privacy') check(`${tag} 7. the privacy page is not in the menu: no menu link is current`, g.menuCurrent === 0);
+  else check(`${tag} 7. the current menu item has a 2 px gold line`, g.menu);
   if (home) {
     check(`${tag} 8. the call button has a 2 px gold rim around an opaque white pill with violet #6D4AA8 text`, g.goldButton === true);
     check(`${tag} 9. no review card has a gold frame (${g.reviews.length})`, g.reviews.length >= 3 && g.reviews.every((r) => r.noFrame));
@@ -264,7 +269,7 @@ async function goldChecks(page, tag, width, home) {
 // Phase 3b-1 (photos): every photo in the page content really loaded, has an alt, never lies under or over a text,
 // sits below the hero text on a phone and to its right on a wide screen, and stays light on a phone.
 async function mediaChecks(page, tag, width, key) {
-  const wantsImg = ['home', 'services', 'about'].includes(key);
+  const wantsImg = ['home', 'services', 'about', 'contact'].includes(key);
   const home = key === 'home';
   // Lazy images load when they come near the viewport: walk down the page once, then back up.
   await page.evaluate(async () => {
@@ -275,7 +280,8 @@ async function mediaChecks(page, tag, width, key) {
   await page.waitForTimeout(300);
   const g = await page.evaluate(() => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top + window.scrollY, b: r.bottom + window.scrollY, w: r.width, h: r.height }; };
-    const imgs = [...document.querySelectorAll('main#content img, #content img')];
+    // The drawn map (figure.mas-map, Phase 3b-3) is checked by mapChecks, not as a photo.
+    const imgs = [...document.querySelectorAll('main#content img, #content img')].filter((i) => !i.closest('.mas-map'));
     const uniq = [...new Set(imgs)];
     const TEXT = 'h1, h2, h3, h4, h5, h6, p, li, a, button, label, figcaption, blockquote, span';
     const texts = [...document.querySelectorAll('main#content, #content')].flatMap((m) => [...m.querySelectorAll(TEXT)])
@@ -302,6 +308,7 @@ async function mediaChecks(page, tag, width, key) {
     };
   });
   const minImgs = key === 'services' ? 4 : key === 'about' ? 3 : wantsImg ? 1 : 0;
+  if (key === 'privacy') check(`${tag} the privacy page has no image at all (${g.images.length})`, g.images.length === 0);
   check(`${tag} the page content has ${minImgs ? 'at least ' + minImgs : 'any'} photo(s), each loaded (complete, naturalWidth > 0) with a non-empty alt (${g.images.length})`,
     g.images.length >= minImgs && g.images.every((i) => i.complete && i.nw > 0 && i.alt.trim() !== ''));
   check(`${tag} no photo touches any text element (${g.images.flatMap((i) => i.overlaps).join(' | ') || 'none'})`,
@@ -399,12 +406,61 @@ async function forcedColorsChecks(page, tag, home) {
     fc.icons.length >= least('icons') && badI.length === 0);
 }
 
+// Phase 3b-3 (A): the drawn map on the contact page is a loaded local image with an alt text and a caption below it,
+// never wider than the screen, and no map service frame is on the page.
+async function mapChecks(page, tag, width) {
+  const m = await page.evaluate((vw) => {
+    const fig = document.querySelector('main#content figure.mas-map, #content figure.mas-map');
+    const img = fig && fig.querySelector('img'); const cap = fig && fig.querySelector('figcaption');
+    const ib = img ? img.getBoundingClientRect() : null; const cb = cap ? cap.getBoundingClientRect() : null;
+    return {
+      figures: document.querySelectorAll('figure.mas-map').length,
+      loaded: !!img && img.complete && img.naturalWidth > 0, alt: img ? img.getAttribute('alt') || '' : '',
+      src: img ? img.currentSrc || img.src : '', width: ib ? Math.round(ib.width) : 0, height: ib ? Math.round(ib.height) : 0,
+      fits: !!ib && ib.left >= -0.5 && ib.right <= vw + 0.5,
+      captionBelow: !!ib && !!cb && cb.top >= ib.bottom - 0.5 && !!cap.textContent.trim(),
+      frames: document.querySelectorAll('iframe, embed, object').length,
+    };
+  }, width);
+  check(`${tag} the page has one drawn map figure whose image loaded (${m.width}x${m.height}) from the theme's map-demo.svg`,
+    m.figures === 1 && m.loaded && /\/wp-content\/themes\/maison-aurelia-child\/assets\/map-demo\.svg/.test(m.src) && m.width > 100 && m.height > 50);
+  check(`${tag} the map image has an alt text and fits the screen, with its caption below it`, m.alt.trim() !== '' && m.fits && m.captionBelow);
+  check(`${tag} no iframe, embed or object on the page (${m.frames})`, m.frames === 0);
+}
+
+// Phase 3b-3 (D): without the pll_language cookie nothing is stored in the browser. A fresh context visits each page
+// and clicks the language switcher: no cookie, no localStorage key, no sessionStorage key, and the switcher leads to
+// the translation.
+async function storageChecks(browser, pages) {
+  for (const [lang, ps] of Object.entries(pages)) {
+    const other = lang === 'fr' ? 'en' : 'fr';
+    for (const [key, p] of Object.entries(ps)) {
+      const tag = `[${lang} ${key}] cookies`;
+      const { context } = await newContext(browser, { width: 1024, height: 800 });
+      const page = await context.newPage();
+      await page.goto(origin + p, { waitUntil: 'networkidle' });
+      const keys = () => page.evaluate(() => ({ local: Object.keys(window.localStorage), session: Object.keys(window.sessionStorage) }));
+      let st = await keys();
+      let cookies = await context.cookies();
+      check(`${tag}: a fresh visit leaves no cookie and no localStorage/sessionStorage key (cookies ${cookies.length}, local ${st.local.length}, session ${st.session.length})`,
+        cookies.length === 0 && st.local.length === 0 && st.session.length === 0);
+      const want = pages[other][key];
+      await Promise.all([page.waitForURL((u) => u.pathname === want, { timeout: 15000 }).catch(() => null), page.click(`.mas-lang a[hreflang="${other}"]`)]);
+      st = await keys();
+      cookies = await context.cookies();
+      check(`${tag}: after the language switcher led to ${want} there is still no cookie and no storage key (at ${new URL(page.url()).pathname}; cookies ${cookies.length}, local ${st.local.length}, session ${st.session.length})`,
+        new URL(page.url()).pathname === want && cookies.length === 0 && st.local.length === 0 && st.session.length === 0);
+      await context.close();
+    }
+  }
+}
+
 async function publicChecks(shots) {
   fs.mkdirSync(shots, { recursive: true });
   const browser = await chromium.launch();
   const pages = {
-    fr: { home: '/', services: '/soins/', about: '/la-clinique/', contact: '/contact/' },
-    en: { home: '/en/', services: '/en/services/', about: '/en/about/', contact: '/en/contact-us/' },
+    fr: { home: '/', services: '/soins/', about: '/la-clinique/', contact: '/contact/', privacy: '/confidentialite/' },
+    en: { home: '/en/', services: '/en/services/', about: '/en/about/', contact: '/en/contact-us/', privacy: '/en/privacy/' },
   };
   const targets = Object.entries(pages).flatMap(([lang, ps]) => Object.entries(ps).map(([key, p]) => ({ lang, key, p })));
   for (const { lang, key, p } of targets) {
@@ -575,6 +631,7 @@ async function publicChecks(shots) {
       }
       await mediaChecks(page, tag, width, key);
       if (key === 'services') await servicesLayoutChecks(page, tag, width);
+      if (key === 'contact') await mapChecks(page, tag, width);
       // The screenshot is checked at the moment it is taken: nothing focused and the skip link out of view.
       const shoot = async () => {
         const clean = await page.evaluate(() => {
@@ -600,6 +657,7 @@ async function publicChecks(shots) {
       await context.close();
     }
   }
+  await storageChecks(browser, pages);
   // Widths between the phone and the wide desktop: Elementor's tablet range (24 px padding, fluid width) and both
   // sides of 1188 px, where the 1140 px content stops filling the window. Alignment only.
   for (const [lang, p] of Object.entries(pages).map(([l, ps]) => [l, ps.home])) {

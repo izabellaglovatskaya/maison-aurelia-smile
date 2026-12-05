@@ -92,6 +92,9 @@ mas_info "Creating wp-config.php ..."
   # No outgoing HTTP request from WordPress anywhere (web, cron, WP-CLI hooks). Under WP-CLI only, the
   # three wordpress.org hosts that installs and language packs need are accessible; the web side has none.
   set_const WP_HTTP_BLOCK_EXTERNAL true raw
+  # No cookie: Polylang's language cookie (pll_language) is not needed, the language is in the URL and the browser
+  # language is not used. With it off, public pages set no cookie at all (README, "Cookies").
+  set_const PLL_COOKIE false raw
   set_const WP_ACCESSIBLE_HOSTS "( defined( 'WP_CLI' ) && WP_CLI ) ? 'api.wordpress.org,downloads.wordpress.org,translate.wordpress.org' : ''" raw
 )
 chmod 600 "$CONFIG"

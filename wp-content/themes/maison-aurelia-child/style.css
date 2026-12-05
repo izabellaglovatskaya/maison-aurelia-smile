@@ -61,6 +61,12 @@ a {
 	color: var(--mas-violet);
 }
 
+/* A link inside running text is underlined, not told apart by its colour only (WCAG 1.4.1, axe link-in-text-block). */
+.elementor-widget-text-editor a {
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
 /* Visible keyboard focus everywhere. */
 a:focus-visible,
 button:focus-visible,
@@ -699,6 +705,32 @@ textarea:focus-visible {
 
 .mas-doctor__label {
 	font-weight: 600;
+}
+
+/* Contact page (Phase 3b-3): the drawn map with its caption; footer link to the privacy policy. */
+.mas-map {
+	margin: 0;
+}
+
+.mas-map img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--mas-radius);
+	box-shadow: var(--mas-shadow);
+}
+
+.mas-map figcaption {
+	margin-top: 0.5rem;
+	font-size: 0.875rem;
+}
+
+.mas-footer .mas-footer__links {
+	box-sizing: border-box;
+	max-width: calc(var(--mas-content) + 2 * var(--mas-gutter));
+	margin: 0 auto;
+	padding: 0 var(--mas-gutter) 0.75rem;
+	font-size: 0.875rem;
 }
 
 /*

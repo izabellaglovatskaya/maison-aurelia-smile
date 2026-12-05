@@ -31,7 +31,7 @@ function mas_t( $key, $lang = null ) {
 			'fr' => array(
 				'skip'           => 'Aller au contenu',
 				'demo_label'     => 'Démo',
-				'demo_text'      => 'Site de démonstration : la clinique, l’adresse, les médecins, les tarifs et les avis sont fictifs.',
+				'demo_text'      => 'Site de démonstration : la clinique, l’adresse, les médecins, les tarifs et les avis sont fictifs.',
 				'nav_main'       => 'Navigation principale',
 				'nav_lang'       => 'Langues',
 				'lang_fr'        => 'Français',
@@ -45,10 +45,13 @@ function mas_t( $key, $lang = null ) {
 				'copyright'      => 'Site de démonstration, toutes les données sont fictives.',
 				'review_demo'    => 'Avis démo',
 				'reviews_note'   => 'Ces avis sont des exemples inventés pour la démonstration.',
-				'emergency_h'    => 'Urgence dentaire ?',
+				'emergency_h'    => 'Urgence dentaire ?',
 				'emergency_text' => 'Appelez le cabinet. Pendant les heures d’ouverture, nous vous proposons un rendez-vous dès que possible.',
 				'emergency_call' => 'Appeler le +41 22 000 00 00',
 				'emergency_note' => 'Numéro fictif, pour la démonstration.',
+				'map_alt'        => 'Plan schématique d’un quartier au bord du lac, avec la clinique et un arrêt de transports publics ; plan fictif',
+				'map_caption'    => 'Plan schématique (fictif)',
+				'privacy_link'   => 'Politique de confidentialité',
 			),
 			'en' => array(
 				'skip'           => 'Skip to content',
@@ -71,11 +74,29 @@ function mas_t( $key, $lang = null ) {
 				'emergency_text' => 'Call the practice. During opening hours we offer an appointment as soon as possible.',
 				'emergency_call' => 'Call +41 22 000 00 00',
 				'emergency_note' => 'Fictional number, for the demonstration.',
+				'map_alt'        => 'Schematic map of a lakeside neighbourhood with the clinic and a public transport stop; the map is fictional',
+				'map_caption'    => 'Schematic map (fictional)',
+				'privacy_link'   => 'Privacy policy',
 			),
 		);
 	}
 	$lang = $lang && isset( $texts[ $lang ] ) ? $lang : mas_lang();
 	return $texts[ $lang ][ $key ] ?? '';
+}
+
+/**
+ * The URL of the privacy policy page in the current language: the French page has the slug confidentialite
+ * (content/pages/privacy.fr.json), the other languages use its Polylang translation. Empty when there is none.
+ *
+ * @return string
+ */
+function mas_privacy_url() {
+	$page = get_page_by_path( 'confidentialite' );
+	if ( ! $page || 'publish' !== $page->post_status ) {
+		return '';
+	}
+	$id = function_exists( 'pll_get_post' ) ? pll_get_post( $page->ID, mas_lang() ) : $page->ID;
+	return $id ? (string) get_permalink( $id ) : '';
 }
 
 /**

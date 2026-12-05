@@ -61,6 +61,7 @@ for f in .env.local.example .gitleaks.toml .githooks/pre-commit docs/PLAN.md tes
   tests/content-isolated.test.sh tests/helpers/check_pages.py tests/helpers/browser-checks.mjs package.json package-lock.json \
   scripts/content.sh scripts/wp/content.php scripts/wp/elementor-kit.php content/pages/home.fr.json content/pages/home.en.json content/menus.json \
   wp-content/themes/maison-aurelia-child/header.php wp-content/themes/maison-aurelia-child/footer.php \
+  content/pages/privacy.fr.json content/pages/privacy.en.json wp-content/themes/maison-aurelia-child/assets/map-demo.svg \
   .claude/agents/code-reviewer.md .claude/agents/LICENSE; do
   check "$f" '! git -C "$ROOT" check-ignore -q "$f"'
 done

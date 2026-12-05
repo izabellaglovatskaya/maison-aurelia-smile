@@ -1,0 +1,454 @@
+{
+    "content": [
+        {
+            "id": "e88e622",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "20",
+                    "row": "20",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "88",
+                    "right": "24",
+                    "bottom": "72",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "56",
+                    "right": "20",
+                    "bottom": "48",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload mas-page-intro",
+                "background_background": "classic",
+                "__globals__": {
+                    "background_color": "globals/colors?id=masl002"
+                }
+            },
+            "elements": [
+                {
+                    "id": "5a7ebc9",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "Privacy policy",
+                        "header_size": "h1",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 48,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 34,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "7503115",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p><strong>Template to be checked by a lawyer.</strong> This text is a demo template for a fictional clinic; a lawyer must check and adapt it before any real use.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                }
+            ],
+            "isInner": false
+        },
+        {
+            "id": "d30ad0c",
+            "elType": "container",
+            "settings": {
+                "content_width": "boxed",
+                "boxed_width": {
+                    "unit": "px",
+                    "size": 1140,
+                    "sizes": []
+                },
+                "flex_direction": "column",
+                "flex_gap": {
+                    "unit": "px",
+                    "column": "16",
+                    "row": "16",
+                    "isLinked": true
+                },
+                "padding": {
+                    "unit": "px",
+                    "top": "104",
+                    "right": "24",
+                    "bottom": "56",
+                    "left": "24",
+                    "isLinked": false
+                },
+                "padding_mobile": {
+                    "unit": "px",
+                    "top": "64",
+                    "right": "20",
+                    "bottom": "40",
+                    "left": "20",
+                    "isLinked": false
+                },
+                "css_classes": "mas-section e-no-lazyload"
+            },
+            "elements": [
+                {
+                    "id": "5be587a",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "Data controller",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "733fb80",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>Maison Aurelia Smile (fictional clinic), Rue de l’Exemple 1, 1200 Genève, <a href=\"mailto:contact@example.com\">contact@example.com</a>.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "58482c8",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "Data we collect",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "1f4ed3f",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>For now this demo site has no active form. The appointment form, added later, will ask only for what is needed to contact you again (name, phone or email, preferred time), never for information about your health.</p><p>Like any web server, the server hosting the site may record technical data, such as the IP address, in its error logs for its operation and security. An IP address is personal data. The logs actually kept are to be confirmed with the hosting provider.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "81afba3",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "Cookies",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "7e5a7ac",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>This site sets no cookies. It uses no analytics and no third-party services (maps, fonts, statistics): the language is given by the address of the page. No cookie banner is therefore needed.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "bb0de3d",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "How long we keep data",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "f73fa6d",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>Data is kept only as long as needed for the purpose it was sent for, then deleted. The exact periods are to be set with a lawyer.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "66463a9",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "Your rights",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "12f60e0",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>Under the Swiss Federal Act on Data Protection (FADP) and, where it applies, the General Data Protection Regulation (GDPR), you can ask to access your data, to have it corrected or deleted, and object to its processing.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "94d7d11",
+                    "elType": "widget",
+                    "settings": {
+                        "title": "Contact",
+                        "header_size": "h2",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "700",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 40,
+                            "sizes": []
+                        },
+                        "typography_font_size_mobile": {
+                            "unit": "px",
+                            "size": 30,
+                            "sizes": []
+                        },
+                        "typography_line_height": {
+                            "unit": "em",
+                            "size": 1.15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "title_color": "globals/colors?id=secondary"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "heading"
+                },
+                {
+                    "id": "83f184c",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>For any question about your data: <a href=\"mailto:contact@example.com\">contact@example.com</a> (fictional address, for the demo).</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 17,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                },
+                {
+                    "id": "76eaabc",
+                    "elType": "widget",
+                    "settings": {
+                        "editor": "<p>Last updated: December 2026.</p>",
+                        "typography_typography": "custom",
+                        "typography_font_weight": "400",
+                        "typography_font_size": {
+                            "unit": "px",
+                            "size": 15,
+                            "sizes": []
+                        },
+                        "__globals__": {
+                            "text_color": "globals/colors?id=text"
+                        }
+                    },
+                    "elements": [],
+                    "widgetType": "text-editor"
+                }
+            ],
+            "isInner": false
+        }
+    ],
+    "page_settings": {
+        "hide_title": "yes"
+    },
+    "version": "0.4",
+    "title": "Privacy",
+    "type": "wp-page"
+}

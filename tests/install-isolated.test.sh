@@ -243,6 +243,13 @@ check "WP_CONTENT_DIR is the wp-content/ of the project" \
 check "WP_ENVIRONMENT_TYPE is local" '[ "$(wpx config get WP_ENVIRONMENT_TYPE 2>/dev/null)" = local ]'
 check "DISALLOW_FILE_EDIT and AUTOMATIC_UPDATER_DISABLED are true" \
   '[ "$(const_flags)" = 11 ]'
+# Phase 3b-3 (D): the only cookie any public page set was Polylang's pll_language; the constant PLL_COOKIE false removes it.
+# wp-config.php holds secrets: only grep -q, never print it.
+check "install.sh adds the constant PLL_COOKIE as raw false (set_const PLL_COOKIE false raw)" \
+  'grep -qE "^[[:space:]]*set_const PLL_COOKIE false raw[[:space:]]*(#.*)?$" "$ROOT/scripts/install.sh"'
+check "the generated wp-config.php defines PLL_COOKIE as the boolean false (not the string)" \
+  'grep -qE "^define\( *.PLL_COOKIE., *false *\);" "$P/wp-config.php"'
+check "WordPress sees PLL_COOKIE as false" '[ "$(ev "echo defined( \"PLL_COOKIE\" ) && false === PLL_COOKIE ? \"off\" : \"on\";")" = off ]'
 check "the mail host and port constants are the pinned Mailpit values" \
   '[ "$(smtp_const)" = "127.0.0.1:1025" ]'
 check "WP_HTTP_BLOCK_EXTERNAL is on under WP-CLI too" '[ "$(cli_block)" = on ]'
