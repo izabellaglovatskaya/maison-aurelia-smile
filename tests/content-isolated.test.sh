@@ -350,8 +350,13 @@ IDS_NJ=$(att_ids); SUM_NJ=$(post_sum)
 run_content import --force --dir "$NOJSON_DIR"
 RC_NJ=$?
 check "R67a: without media.json a page that names a photo fails the import" '[ "$RC_NJ" != 0 ]'
-check "R67a: the error names a photo key of the pages and says it is unknown or not in media.json" \
-  'grep -qE "(unknown photo|photo) [a-z0-9-]+ .*(unknown|not in media)|unknown photo [a-z0-9-]+" "$TMP/content-out.txt"'
+# R75: the exact message of content.php, for whichever photo key the first page in glob order names.
+R67A_RE='unknown photo [a-z0-9-]+ \(not in media/media\.json\)'
+check "R67a self-test: the message pattern takes the real message and refuses looser ones" \
+  'printf "%s\n" "x.json: unknown photo clinic-reception (not in media/media.json). Nothing was changed." | grep -qE "$R67A_RE" &&
+   ! printf "%s\n" "photo clinic-reception is unknown" | grep -qE "$R67A_RE" &&
+   ! printf "%s\n" "unknown photo clinic-reception" | grep -qE "$R67A_RE"'
+check "R67a: the error says: unknown photo KEY (not in media/media.json)" 'grep -qE "$R67A_RE" "$TMP/content-out.txt"'
 check "R67a: nothing changed" '[ "$(post_sum)" = "$SUM_NJ" ] && [ "$(att_ids)" = "$IDS_NJ" ]'
 NOKEY_DIR="$TMP/content-no-such-photo"
 cp -R "$P/content" "$NOKEY_DIR"
@@ -674,7 +679,9 @@ done
 echo "Rendered pages"
 python3 -I "$ROOT/tests/helpers/check_pages.py" "$ORIGIN" "$SITE_NAME" "$P/content/media/media.json" > "$TMP/pages.txt" 2>&1
 tally "$TMP/pages.txt"
-check "the page checker produced its checks (at least 370 for the eight pages)" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -ge 370 ]'
+# R76: the exact number of checks, so that a check cannot disappear unnoticed (update it with every new check).
+PAGE_CHECKS=380
+check "the page checker produced exactly $PAGE_CHECKS checks for the eight pages" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -eq "$PAGE_CHECKS" ]'
 
 echo "No external requests"
 for pair in "/:fr-home" "/soins/:fr-services" "/la-clinique/:fr-about" "/contact/:fr-contact" "/en/:en-home" "/en/services/:en-services" "/en/about/:en-about" "/en/contact-us/:en-contact"; do

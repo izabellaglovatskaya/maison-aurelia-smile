@@ -9,11 +9,12 @@ It is the single source of truth for continuing the work in a new session.
 |---|---|
 | Current phase | **Phase 3b-2 (Services, About, short Contact): committed** (2026-12-05), tested in the isolated copy only. Pages `/soins/`, `/la-clinique/`, `/contact/` and `/en/services/`, `/en/about/`, `/en/contact-us/`; menus with 4 items; appointment buttons lead to the booking block of the contact page (R46); `aria-current="page"` in the switcher (R47). The working site still has the 3a home page only. Details in "Phase 3b-2 result" under Phase 3 |
 | Next step | Phase 3b-3 (Contact completed: map, photo 9 and the rest; Privacy policy; cookie decision), only after the owner's go-ahead. Then 3b-4 (install on the working site: dump, `polylang-setup.php` once for `media_support`, import) |
-| Blocked on | The owner's go-ahead for Phase 3b-3, and the owner's decision on the minor findings R75–R79 |
+| Blocked on | The owner's go-ahead for Phase 3b-3 (short plan given). Photo 6 (`care-aesthetic-smile`): the owner decides after the screenshots; kept for now |
 | Decided (2026-12-05) | New palette approved by the owner and in the project: white `#FFFFFF`, lavender `#EDE7F6` / `#F5F1FA`, violet `#6D4AA8` (buttons, links), deep violet `#4A3277` (headings), text `#2B2A33`; light oak and dark walnut removed. Metallic gold only as decoration through `--gold-metal`: never a text colour, never under or over text, no animation. Gold finish of the home page (10 items) approved. Fixed after review: hero ornament reset stronger than Elementor's overlay, `-webkit-` mask twins, menu line only on `a[aria-current="page"]`, `X-Content-Type-Options: nosniff` in the Caddy template, every theme PHP file guarded by `ABSPATH`, an early `exit` in a test loop now runs in a subshell. Kept as documented rules (Design, README): hero inset and gold-button padding change in CSS and Elementor together; `e-no-lazyload` on every new section; no dividers in the Elementor editor preview. The working site's theme files are the project's own, so the new theme already shows on 8090; its database and Caddy are unchanged |
-| Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R48–R62 (R46 and the `aria-current` part of R47 fixed in 3b-2); deferred from the Phase 3b-1 review: R64, R65, R70, R73 (rare cases), R74 (Phase 5); from the Phase 3b-2 review: R75–R79 |
-| Decided (2026-12-05, Phase 3b) | Plan of 3b approved: four steps 3b-1…3b-4, one commit each; page addresses `/soins/`, `/la-clinique/`, `/contact/`, `/confidentialite/` and `/en/services/`, `/en/about/`, `/en/contact/` (changed in 3b-2 to `/en/contact-us/`, see below), `/en/privacy/`. Photos chosen by the owner (the 8 recommended ones, Geneva: `yEsQzAhDKQs`). Photo 1 in the hero next to the text, inside the gold frame, not lazy. "Photo d'illustration / Illustrative photo" under photos 6 and 7. Doctors: demo profile only, no diploma, licence or certification words (CLAUDE.md rule 11, tested). Photos in the media library with Polylang media translations (`media_support` on) |
+| Owner decisions pending | Photo sources (before 3b). Security headers for Phase 7 (security review 2026-12-05, Low): `Content-Security-Policy: frame-ancestors 'self'`, a report-only CSP (a strict CSP would break Elementor), `Permissions-Policy` for camera, microphone and geolocation; no HSTS on plain-HTTP localhost. Minor findings: R2, R4, R5, R6, R8, R10, R11, R13, R14, R15, R17, R18, R22–R45, R48–R62 (R46 and the `aria-current` part of R47 fixed in 3b-2); deferred from the Phase 3b-1 review: R64, R65, R70, R73 (rare cases), R74 (Phase 5). R75–R79 fixed (owner's decision) |
+| Decided (2026-12-05, Phase 3b) | Plan of 3b approved: four steps 3b-1…3b-4, one commit each; page addresses `/soins/`, `/la-clinique/`, `/contact/`, `/confidentialite/` and `/en/services/`, `/en/about/`, `/en/contact/` (changed in 3b-2 to `/en/contact-us/`, see below), `/en/privacy/`. Photos chosen by the owner (the 8 recommended ones, Geneva: `yEsQzAhDKQs`). Photo 1 in the hero next to the text, inside the gold frame, not lazy. "Photo d’illustration / Illustrative photo" under photos 6 and 7. Doctors: demo profile only, no diploma, licence or certification words (CLAUDE.md rule 11, tested). Photos in the media library with Polylang media translations (`media_support` on) |
 | Decided (2026-12-05, Phase 3b-2) | English contact page at `/en/contact-us/` (owner's choice): free Polylang cannot give the fr and en pages the same slug; Polylang Pro (shared slugs, €99/year ex VAT for one site) declined. R46: in 3b-2 a short Contact page with the booking block (`#rendez-vous` / `#appointment`: heading, phone, email); 3b-3 adds the map, photo 9 and the rest. Every appointment button leads there; no link may be a bare `#` (tested). Services texts and FAQ: no medical advice, no promise of results; prices and durations only in general words ("à titre indicatif, discuté lors du rendez-vous"), tested by the price and duration checks. Fictional team: Élise Varenne, Mathieu Delorme, Inès Fontanel (names checked against Geneva dentists, no match), each "Profil de démonstration" / "Demo profile", initials instead of a portrait. Nested Elementor containers must have `isInner: true` (otherwise Elementor treats them as top-level and its lazy backgrounds blank the gold frames; tested) |
+| Tests (2026-12-05, R75–R79 fixes) | `content-isolated` 1581, `scaffold` 131 — all passed (red run before the fixes: 27 failed, all from the new checks) |
 | Tests (2026-12-05, Phase 3b-2) | `content-isolated` 1569, `install-isolated` 176, `scaffold` 131 — all passed. `env`, `wp-cli`, `rebuild-isolated` not re-run (no change to the scripts they test); `local-env` not run (working site unchanged) |
 | Tests (2026-12-05, Phase 3b-1) | `content-isolated` 602, `install-isolated` 176, `scaffold` 131, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed. `local-env` not run (it checks the working site, unchanged) |
 | Decided (2026-12-05, home page move) | Moved with the owner's go-ahead after a verified dump (`~/Backups/maison-aurelia-before-home-20261205-115249/`). A working site installed before Phase 3a must run `scripts/wp/polylang-setup.php` once (`redirect_lang`: `/en/`, not `/en/home/`); done on 8090. `tests/local-env.test.sh` accepts for localhost only 200, or a 301 to exactly `http://127.0.0.1:8090/`. CSP and `Permissions-Policy` wait for Phase 7. Rollback only on a separate go-ahead. New CLAUDE.md rule 9a: test runs in temporary copies never call the working `start.sh` / `stop.sh` and never touch the working pid files or `run/`; no links from a copy to project folders; checked by `tests/scaffold.test.sh` (R60–R62 skipped by the owner) |
@@ -711,7 +712,7 @@ on the working site (dump first, separate go-ahead). Each step: tests first, red
 - Photos (owner's choice): 1 `clinic-treatment-room` (home, first block, text left and photo right inside the gold
   frame, photo under the text on phones, not lazy), 2 `clinic-reception`, 8 `clinic-violet-room` (About), 3–6
   `care-*` (Services), 7 `team-implant-demonstration` (About, team), 9 `geneva-lake-aerial` (Contact). Under photos 6
-  and 7: "Photo d'illustration" / "Illustrative photo".
+  and 7: "Photo d’illustration" / "Illustrative photo".
 - Doctors: "demo profile" only; no diploma, licence, certification or accreditation words (CLAUDE.md rule 11, tested).
 - Limits: a file in `content/media/` ≤ 250 KB; at 375 px each photo ≤ 800 px wide and ≤ 120 KB transferred, all photos
   of a page ≤ 500 KB; no photo box meets a text box at 375 and 1440 px.
@@ -744,7 +745,7 @@ on the working site (dump first, separate go-ahead). Each step: tests first, red
   and R72 passed at once, a mutation run made the R67 and R68 checks fail): R63 temp file removed when the copy
   fails; R66 a page whose content is not a list stops with "Nothing was changed"; R67 tests for a missing
   `media.json`, an unknown photo key and the alt refresh; R68 the credential-words check skips the privacy-policy
-  pages (`credential_claims()`); R69 CREDITS.md says the "Photo d'illustration" captions come in 3b-2; R72 a photo
+  pages (`credential_claims()`); R69 CREDITS.md says the "Photo d’illustration" captions come in 3b-2; R72 a photo
   entry that is not an object stops with a clear message. Deferred by the owner: R64, R65, R70, R73 (rare cases),
   R71 (in the Status), R74 (Phase 5).
 - Note: the R63 test looks for leftover `unreadable-test*` files in WordPress's temp dir, which is the shared
@@ -766,7 +767,7 @@ critical, high or medium; low R72–R74.
 | R66 | `scripts/wp/content.php` | A page file whose `content` is not an array gives a PHP TypeError instead of a clean "Nothing was changed" message |
 | R67 | `tests/` | No test for: `media.json` missing while a page names a photo; an unknown photo key; alt refresh on reuse |
 | R68 | `tests/helpers/check_pages.py` | The credential words (`licen[cs]`, `certifi`) run on every public page: a future privacy or credits page mentioning "licence" would fail; scope it to the doctors and team content |
-| R69 | `CREDITS.md` | "Pages that show people say 'Photo d'illustration'…" describes 3b-2, not yet built |
+| R69 | `CREDITS.md` | "Pages that show people say 'Photo d’illustration'…" describes 3b-2, not yet built |
 | R70 | `tests/content-isolated.test.sh` | The WebP sub-size check depends on the server's WebP support; its message should say so |
 | R71 | `docs/PLAN.md` | Existing installs need `polylang-setup.php` again for `media_support` (recorded above and in the Status) |
 | R72 | `scripts/wp/content.php` | `media.json` entries are not type-checked (a string or null entry gives a PHP warning or TypeError, still before any change) |
@@ -779,7 +780,7 @@ critical, high or medium; low R72–R74.
   Contact / Contact us; the slug comes from the title): built with the same conventions as the home page (global
   colours only, `mas-section e-no-lazyload` on every top-level section, card frames for the gold).
   - Services: intro with the appointment button; four sections, photo beside the text on wide screens (sides
-    alternate), stacked on phones; "Photo d'illustration" / "Illustrative photo" under photo 6; FAQ of six native
+    alternate), stacked on phones; "Photo d’illustration" / "Illustrative photo" under photo 6; FAQ of six native
     `<details>` questions (prices, duration, booking, check-up, languages, insurance) with a demo note; closing
     appointment section.
   - About: intro with photo 2 (heading first on phones), premises with photo 8, team of three demo profiles (initials
@@ -807,7 +808,7 @@ note (caption colour key `text_color` might be wrong) is not a defect: `text_col
 Elementor's image widget. No `security-reviewer`: no user input, database, mail, secrets or server configuration
 change.
 
-**Phase 3b-2 review: minor findings** (open, the owner decides):
+**Phase 3b-2 review: minor findings** (all fixed on the owner's decision, tests first, commit `chore: tests and content fixes (R75-R79)`):
 
 | # | File | Finding |
 |---|---|---|
@@ -815,7 +816,15 @@ change.
 | R76 | `tests/content-isolated.test.sh` | The page-checker count minimum 370 lets up to 9 checks disappear unnoticed; use the exact count or compute it |
 | R77 | `tests/helpers/browser-checks.mjs` | On the non-home pages some minimums are 0 or low (forced-colors frames, pill buttons, cards, headings) although the pages have them; require at least 1 |
 | R78 | `tests/helpers/check_pages.py` | A leftover `if True:` block from the refactor (works, but noise) |
-| R79 | `content/pages/*.json` | FAQ "languages" answer says French and English while the profiles also list German and Italian; `Photo d'illustration` uses a straight apostrophe (the rest of the French text uses ’); the contact note says "number and address" but the page shows no address (the footer does) |
+| R79 | `content/pages/*.json` | FAQ "languages" answer says French and English while the profiles also list German and Italian; `Photo d’illustration` uses a straight apostrophe (the rest of the French text uses ’); the contact note says "number and address" but the page shows no address (the footer does) |
+
+Fixes R75–R79 (2026-12-05): R75 the R67a check matches the exact message, with a self-test of the pattern; R76 the
+page checker must give exactly `PAGE_CHECKS` checks (380; update it with every new check); R77 per-page minimums in
+`browser-checks.mjs` (table `MIN`, the real counts) and the gold card frames count as cards — this found that
+`.mas-card-frame` had no soft shadow (design rule), now added; R78 the `if True:` block removed; R79 the contact
+booking block shows the fictional address, the FAQ languages answer names the languages of the profiles (tested
+against `about.*.json`), "Photo d’illustration" with ’ everywhere (tested). Red run 27 failed, then green.
+Screenshots: `~/Desktop/screens-3b/3b-2-fixes/`.
 
 #### Phase 3b — remaining plan
 

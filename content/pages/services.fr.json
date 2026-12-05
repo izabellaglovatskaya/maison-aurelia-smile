@@ -864,7 +864,7 @@
                                     "sizes": []
                                 },
                                 "caption_source": "custom",
-                                "caption": "Photo d'illustration",
+                                "caption": "Photo d’illustration",
                                 "caption_align": "start",
                                 "caption_typography_typography": "custom",
                                 "caption_typography_font_size": {
@@ -1112,7 +1112,7 @@
                                     "id": "2bb654a",
                                     "elType": "widget",
                                     "settings": {
-                                        "editor": "<details><summary>Combien coûte un soin ?</summary><p>Le tarif dépend du soin choisi. Il est donné à titre indicatif et discuté lors du rendez-vous, avant tout traitement.</p></details><details><summary>Combien de temps dure une séance ?</summary><p>La durée varie selon le soin. Elle vous est indiquée à titre indicatif au moment de prendre rendez-vous.</p></details><details><summary>Comment prendre rendez-vous ?</summary><p>Par téléphone ou par email : les coordonnées figurent sur la page <a href=\"/contact/#rendez-vous\">Contact</a>. Sur ce site de démonstration, elles sont fictives.</p></details><details><summary>Puis-je venir pour un simple contrôle ?</summary><p>Oui. Un contrôle est l’occasion de faire le point et de poser vos questions.</p></details><details><summary>Dans quelles langues l’équipe vous reçoit-elle ?</summary><p>En français et en anglais. Les langues de chaque membre de l’équipe figurent sur la page <a href=\"/la-clinique/\">La clinique</a>.</p></details><details><summary>Les soins sont-ils remboursés ?</summary><p>Cela dépend de votre assurance. Renseignez-vous auprès d’elle ; nous vous remettons volontiers les documents utiles.</p></details>",
+                                        "editor": "<details><summary>Combien coûte un soin ?</summary><p>Le tarif dépend du soin choisi. Il est donné à titre indicatif et discuté lors du rendez-vous, avant tout traitement.</p></details><details><summary>Combien de temps dure une séance ?</summary><p>La durée varie selon le soin. Elle vous est indiquée à titre indicatif au moment de prendre rendez-vous.</p></details><details><summary>Comment prendre rendez-vous ?</summary><p>Par téléphone ou par email : les coordonnées figurent sur la page <a href=\"/contact/#rendez-vous\">Contact</a>. Sur ce site de démonstration, elles sont fictives.</p></details><details><summary>Puis-je venir pour un simple contrôle ?</summary><p>Oui. Un contrôle est l’occasion de faire le point et de poser vos questions.</p></details><details><summary>Dans quelles langues l’équipe vous reçoit-elle ?</summary><p>En français, en anglais, en allemand et en italien, selon les membres de l’équipe. Les langues de chacun figurent sur la page <a href=\"/la-clinique/\">La clinique</a>.</p></details><details><summary>Les soins sont-ils remboursés ?</summary><p>Cela dépend de votre assurance. Renseignez-vous auprès d’elle ; nous vous remettons volontiers les documents utiles.</p></details>",
                                         "typography_typography": "custom",
                                         "typography_font_weight": "400",
                                         "typography_font_size": {

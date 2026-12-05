@@ -423,6 +423,7 @@ textarea:focus-visible {
 /* Service cards: the card is the gold frame (1 px padding), its one child the opaque light-lavender box. */
 .mas-card-frame {
 	background: var(--gold-metal);
+	box-shadow: var(--mas-shadow);
 }
 
 .mas-card-frame > .e-con {

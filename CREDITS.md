@@ -19,7 +19,7 @@ typography (checked with fontTools in `tests/install-isolated.test.sh`).
 Illustrative photos from [Unsplash](https://unsplash.com), cropped and saved as WebP (1440 px wide, metadata removed)
 by `cwebp`. The violet treatment room was also cropped tightly and its white balance corrected (the background
 only; the violet of the chair is unchanged). No real patients of the clinic appear in any photo (the clinic is
-fictional). From Phase 3b-2 on, the pages that show people (the smile, the hands) say "Photo d'illustration /
+fictional). From Phase 3b-2 on, the pages that show people (the smile, the hands) say "Photo d’illustration /
 Illustrative photo" under the photo. The Unsplash License allows free use, also commercial, and changes, without
 attribution; the authors are named here anyway. The alt texts and these
 details are also in `content/media/media.json`.

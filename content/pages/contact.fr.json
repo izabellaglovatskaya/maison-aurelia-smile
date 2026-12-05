@@ -231,7 +231,7 @@
                                     "id": "753816d",
                                     "elType": "widget",
                                     "settings": {
-                                        "editor": "<p>Téléphone : <a href=\"tel:+41220000000\">+41 22 000 00 00</a><br>Email : <a href=\"mailto:contact@example.com\">contact@example.com</a></p>",
+                                        "editor": "<p>Téléphone : <a href=\"tel:+41220000000\">+41 22 000 00 00</a><br>Email : <a href=\"mailto:contact@example.com\">contact@example.com</a><br>Adresse : Rue de l’Exemple 1, 1200 Genève</p>",
                                         "typography_typography": "custom",
                                         "typography_font_weight": "400",
                                         "typography_font_size": {
@@ -250,7 +250,7 @@
                                     "id": "d965c01",
                                     "elType": "widget",
                                     "settings": {
-                                        "editor": "<p>Numéro et adresse fictifs, pour la démonstration. Un formulaire de rendez-vous en ligne sera ajouté prochainement.</p>",
+                                        "editor": "<p>Numéro, email et adresse fictifs, pour la démonstration. Un formulaire de rendez-vous en ligne sera ajouté prochainement.</p>",
                                         "typography_typography": "custom",
                                         "typography_font_weight": "400",
                                         "typography_font_size": {

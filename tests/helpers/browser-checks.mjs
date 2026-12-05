@@ -89,6 +89,17 @@ function contrastRatio(a, b) {
 
 // The gold finish of the home page (owner's list, 2026-12-05): every decoration is where it belongs, empty, hidden
 // from assistive technology, and clear of the text.
+// R77: the least number of each element on each page (the real counts of Phase 3b-2), so that no page passes a check
+// on zero elements. Home keeps its earlier minimums.
+const MIN = {
+  home: { sections: 4, headingLines: 3, painted: 18, decorations: 13, frames: 7, icons: 9, headings: 6, buttons: 3, cards: 7, gold: 20 },
+  services: { sections: 7, headingLines: 6, painted: 5, decorations: 11, frames: 1, icons: 2, headings: 9, buttons: 2, cards: 1, gold: 25 },
+  about: { sections: 5, headingLines: 4, painted: 7, decorations: 9, frames: 3, icons: 2, headings: 10, buttons: 1, cards: 3, gold: 21 },
+  contact: { sections: 2, headingLines: 1, painted: 5, decorations: 6, frames: 1, icons: 2, headings: 4, buttons: 0, cards: 1, gold: 10 },
+};
+let pageKey = 'home';
+const least = (name) => MIN[pageKey][name];
+
 async function goldChecks(page, tag, width, home) {
   const g = await page.evaluate((vw) => {
     const GOLD = /166, 124, 46.*230, 201, 114.*255, 241, 184.*212, 175, 90.*154, 114, 42/;
@@ -224,12 +235,12 @@ async function goldChecks(page, tag, width, home) {
   }
   const wantLine = Math.min(320, Math.round(g.vw * 0.8));
   check(`${tag} 4. one divider between each two sections, empty and hidden, on the section edge (${g.dividers.length} for ${g.sections} sections)`,
-    g.sections >= (home ? 4 : 2) && g.dividers.length === g.sections - 1 && g.dividers.every((d) => d.hidden && d.atEdge));
+    g.sections >= least('sections') && g.dividers.length === g.sections - 1 && g.dividers.every((d) => d.hidden && d.atEdge));
   check(`${tag} 4. each divider has double gold lines (2 px and 1 px) ${wantLine} px long and an 11 px diamond (${g.dividers.map((d) => d.width).join(' ')})`,
     g.dividers.length > 0 && g.dividers.every((d) => d.lines && d.diamond && Math.abs(d.width - wantLine) <= 1));
   check(`${tag} 4. no divider touches a text (${g.dividers.flatMap((d) => d.clear).join(' | ') || 'none'})`, g.dividers.every((d) => d.clear.length === 0));
   check(`${tag} 5. every section heading has a 3 px gold line 80 px long with a diamond at its end (${g.headings.filter(Boolean).length}/${g.headings.length})`,
-    g.headings.length >= (home ? 3 : 1) && g.headings.every(Boolean));
+    g.headings.length >= least('headingLines') && g.headings.every(Boolean));
   check(`${tag} 6. a gold "A" monogram, empty and hidden, next to the name in the header and the footer (${g.monograms.map((m) => (m ? m.size : 'missing')).join(' ')})`,
     g.monograms.every((m) => m && m.ok && m.size >= 28 && m.size <= 40 && m.size === m.h));
   check(`${tag} 7. the current menu item has a 2 px gold line`, g.menu);
@@ -244,10 +255,10 @@ async function goldChecks(page, tag, width, home) {
   check(`${tag} 10. the line above the footer is 2 px with an 11 px diamond in the middle; the header line stays 1 px`, g.footerLine && g.headerLine);
   const blank = g.painted.filter((p) => !p.ok);
   check(`${tag} every gold piece is painted when the page is shown, none blanked by lazy loading (${g.painted.length}; blank: ${[...new Set(blank.map((p) => p.cls))].join(' ') || 'none'})`,
-    g.painted.length >= (home ? 18 : 4) && blank.length === 0);
+    g.painted.length >= least('painted') && blank.length === 0);
   const bad = g.decorations.filter((d) => !d.hidden || d.hits.length);
   check(`${tag} every gold element is empty, aria-hidden and clear of every text (${g.decorations.length}; wrong: ${bad.map((d) => d.cls + ' ' + d.hits.join(',')).join(' | ') || 'none'})`,
-    g.decorations.length >= (home ? 13 : 4) && bad.length === 0);
+    g.decorations.length >= least('decorations') && bad.length === 0);
 }
 
 // Phase 3b-1 (photos): every photo in the page content really loaded, has an alt, never lies under or over a text,
@@ -383,9 +394,9 @@ async function forcedColorsChecks(page, tag, home) {
   await page.emulateMedia({ forcedColors: 'none' });
   const badF = fc.frames.filter((f) => !f.ok); const badI = fc.icons.filter((f) => !f.ok);
   check(`${tag} forced colors: every gold frame keeps a solid system-colour border (${fc.frames.length}; missing: ${[...new Set(badF.map((f) => f.cls))].join(' ') || 'none'})`,
-    fc.frames.length >= (home ? 7 : 0) && badF.length === 0);
+    fc.frames.length >= least('frames') && badF.length === 0);
   check(`${tag} forced colors: every masked icon keeps a system-colour fill (${fc.icons.length}; missing: ${[...new Set(badI.map((f) => f.cls))].join(' ') || 'none'})`,
-    fc.icons.length >= (home ? 9 : 2) && badI.length === 0);
+    fc.icons.length >= least('icons') && badI.length === 0);
 }
 
 async function publicChecks(shots) {
@@ -398,6 +409,7 @@ async function publicChecks(shots) {
   const targets = Object.entries(pages).flatMap(([lang, ps]) => Object.entries(ps).map(([key, p]) => ({ lang, key, p })));
   for (const { lang, key, p } of targets) {
     const home = key === 'home';
+    pageKey = key;
     for (const width of [375, 1440]) {
       const tag = home ? `[${lang} ${width}px]` : `[${lang} ${key} ${width}px]`;
       const { context, blocked } = await newContext(browser, { width, height: 900 });
@@ -450,7 +462,7 @@ async function publicChecks(shots) {
         const buttons = [...document.querySelectorAll('.elementor-button, .mas-button')].map((b) => {
           const r = b.getBoundingClientRect(); return parseFloat(getComputedStyle(b).borderTopLeftRadius) >= r.height / 2 - 0.5;
         });
-        const cards = [...document.querySelectorAll('.mas-service-cards > .e-con, .mas-review')].map((c) => {
+        const cards = [...new Set(document.querySelectorAll('.mas-service-cards > .e-con, .mas-review, .mas-card-frame'))].map((c) => {
           const s = getComputedStyle(c); return { r: parseFloat(s.borderTopLeftRadius), shadow: s.boxShadow };
         });
         const headings = [...document.querySelectorAll('h1, h2, h3, .mas-site-title a, .mas-footer__name')].map((h) => getComputedStyle(h).color);
@@ -462,7 +474,7 @@ async function publicChecks(shots) {
         };
       });
       check(`${tag} the h1 is deep violet #4A3277 in Cormorant Garamond 700`, look.h1 && look.h1[0] === 'rgb(74, 50, 119)' && /Cormorant Garamond/.test(look.h1[1]) && look.h1[2] === '700');
-      check(`${tag} every heading is #2B2A33 or deep violet #4A3277 (${look.headings.length})`, look.headings.length > (home ? 5 : 2) && look.headings.every((c) => c === 'rgb(43, 42, 51)' || c === 'rgb(74, 50, 119)'));
+      check(`${tag} every heading is #2B2A33 or deep violet #4A3277 (${look.headings.length})`, look.headings.length >= least('headings') && look.headings.every((c) => c === 'rgb(43, 42, 51)' || c === 'rgb(74, 50, 119)'));
       check(`${tag} the primary button is violet with white text in Inter`, (!home && !look.btn) || look.btn && look.btn[0] === 'rgb(109, 74, 168)' && look.btn[1] === 'rgb(255, 255, 255)' && /Inter/.test(look.btn[2]));
       const wrapped = await page.evaluate(() => [...document.querySelectorAll('.elementor-button, .mas-button')].filter((b) => {
         // The lines of the label: the distinct tops of the rectangles of its text nodes only.
@@ -476,8 +488,8 @@ async function publicChecks(shots) {
         return tops.size > 1;
       }).map((b) => b.textContent.trim()));
       check(`${tag} every button label fits on one line (wrapped: ${wrapped.join(' | ') || 'none'})`, wrapped.length === 0);
-      check(`${tag} every button is a pill (${look.buttons.length} buttons)`, look.buttons.length >= (home ? 3 : 0) && look.buttons.every(Boolean));
-      check(`${tag} cards are rounded 16-20 px with a soft shadow (${look.cards.length})`, look.cards.length >= (home ? 7 : 0) && look.cards.every((c) => c.r >= 16 && c.r <= 20 && c.shadow !== 'none'));
+      check(`${tag} every button is a pill (${look.buttons.length} buttons)`, look.buttons.length >= least('buttons') && look.buttons.every(Boolean));
+      check(`${tag} cards are rounded 16-20 px with a soft shadow (${look.cards.length})`, look.cards.length >= least('cards') && look.cards.every((c) => c.r >= 16 && c.r <= 20 && c.shadow !== 'none'));
       check(`${tag} body text is #2B2A33 in Inter, and both lavender blocks are rendered`, look.para && look.para[0] === 'rgb(43, 42, 51)' && /Inter/.test(look.para[1]) && (!home || (look.lav && look.lavLight)));
       check(`${tag} --gold-metal is the agreed gradient`, /^linear-gradient\(90deg, #A67C2E, #E6C972, #FFF1B8, #D4AF5A, #9A722A\)$/i.test(look.gold));
       // Palette: light oak and dark walnut are gone; gold is decoration only (no text on it, never a text colour).
@@ -543,7 +555,7 @@ async function publicChecks(shots) {
       check(`${tag} no element uses light oak #D9BE9A or dark walnut #5B4636 (${pal.old.join(' ') || 'none'})`, pal.old.length === 0);
       check(`${tag} gold is never a text colour, text fill, text background or underline (${pal.goldText.join(' ') || 'none'})`, pal.goldText.length === 0);
       check(`${tag} gold is used only as thin lines, small ornaments, a heading line, a 1-2 px frame around an opaque box or a masked hidden icon, never as a large cover (${pal.goldCount} gold decorations; wrong: ${pal.goldBad.join(' ') || 'none'})`,
-        pal.goldCount >= (home ? 20 : 3) && pal.goldBad.length === 0);
+        pal.goldCount >= least('gold') && pal.goldBad.length === 0);
       check(`${tag} gold appears only through --gold-metal, never as a plain background, border, outline or shadow colour (${pal.goldSolid.join(' ') || 'none'})`, pal.goldSolid.length === 0);
       await goldChecks(page, tag, width, home);
       if (home) await alignmentChecks(page, tag);

@@ -61,7 +61,7 @@ PAGES = {  # page key -> {lang: (title, slug)}
 }
 APPT = {"fr": ("Prendre rendez-vous", "/contact/#rendez-vous"), "en": ("Book an appointment", "/en/contact-us/#appointment")}
 BOOKING_ID = {"fr": "rendez-vous", "en": "appointment"}
-CAPTION = {"fr": "Photo d'illustration", "en": "Illustrative photo"}
+CAPTION = {"fr": "Photo d’illustration", "en": "Illustrative photo"}  # R79: typographic apostrophe
 CARE = ["care-dental-instruments", "care-hygiene-toothbrushes", "care-implant-model", "care-aesthetic-smile"]
 DOCTORS = ["Élise Varenne", "Mathieu Delorme", "Inès Fontanel"]
 DOCTOR_LABEL = {"fr": "Profil de démonstration", "en": "Demo profile"}
@@ -166,6 +166,11 @@ def page_checks(root, meta):
                        len(docs) == 3 and all(DOCTOR_LABEL[lang] in text_of(dc) and re.search(r"Langues|Languages", text_of(dc))
                                               and not any(x.get("widgetType") == "image" for x in walk(dc))
                                               and sum(1 for x in walk(dc) if x.get("elType") == "widget") >= 4 for dc in docs))
+            if lang == "fr":
+                # R79: French texts use the typographic apostrophe (’), never the straight one.
+                straight = [re.sub(r"<[^>]+>", "", str(v))[:40] for x in els for k, v in x.get("settings", {}).items()
+                            if k in ("title", "text", "editor", "caption") and "'" in re.sub(r"<[^>]+>", "", str(v))]
+                report("%s: no straight apostrophe in the French texts (%s)" % (name, " | ".join(straight) or "none"), not straight)
             if key == "contact":
                 bid = BOOKING_ID[lang]
                 blk = [x for x in els if x.get("settings", {}).get("_element_id") == bid]
@@ -177,6 +182,32 @@ def page_checks(root, meta):
                        len(blk) == 1 and any(x.get("widgetType") == "heading" for x in sub)
                        and "tel:+41220000000" in dump and "mailto:contact@example.com" in dump
                        and re.search(r"fictif|fictional", text_of(b), re.I) is not None)
+                # R79: the note says "number and address"; the fictional address is shown in the same block.
+                report("%s: the booking block shows the fictional address Rue de l’Exemple 1, 1200 Genève" % name,
+                       "Rue de l’Exemple 1" in text_of(b) and "1200 Genève" in text_of(b))
+    # R79: the FAQ answer about languages names every language of the team profiles on the About page.
+    for lang in ("fr", "en"):
+        about = load(root, "content", "pages", "about.%s.json" % lang) or {"content": []}
+        services = load(root, "content", "pages", "services.%s.json" % lang) or {"content": []}
+        spoken = set()
+        for x in (y for t in about["content"] for y in walk(t)):
+            m = re.search(r"(?:Langues|Languages)\s*:\s*([^<]+)", str(x.get("settings", {}).get("editor", "")))
+            if m:
+                spoken |= {w.strip().lower() for w in m.group(1).split(",") if w.strip()}
+        faq = " ".join(str(x.get("settings", {}).get("editor", "")) for t in services["content"] for x in walk(t))
+        answer = [d for d in re.findall(r"<details>(.*?)</details>", faq, re.S) if re.search(r"langues|languages", d, re.I)]
+        report("services.%s.json: the FAQ answer about languages names every language of the profiles (%s)" % (lang, ", ".join(sorted(spoken))),
+               len(spoken) >= 2 and len(answer) == 1 and all(w in answer[0].lower() for w in spoken))
+    # R79: "Photo d'illustration" with a straight apostrophe nowhere in the project's texts.
+    bad = []
+    for rel in ["CREDITS.md", "README.md", os.path.join("docs", "PLAN.md")] + [os.path.join("content", "pages", f) for f in
+                                                                               (os.listdir(pages_dir) if os.path.isdir(pages_dir) else [])]:
+        try:
+            if "Photo d'illustration" in open(os.path.join(root, rel), encoding="utf-8").read():
+                bad.append(rel)
+        except OSError:
+            pass
+    report("\"Photo d’illustration\" is written with ’ everywhere (straight apostrophe in: %s)" % (" ".join(bad) or "none"), not bad)
     files = sorted(f for f in os.listdir(pages_dir) if f.endswith(".json")) if os.path.isdir(pages_dir) else []
     report("content/pages holds exactly the 8 page files", files == sorted("%s.%s.json" % (k, l) for k in PAGES for l in ("fr", "en")))
     report("page titles give the agreed slugs (soins, services, la-clinique, about, contact, contact-us)",
@@ -250,8 +281,8 @@ def main(root):
                    and meta.get(f[:-5], {}).get("author", "\0") in r for r in rows) for f in files))
 
     flat = re.sub(r"\s+", " ", section)
-    sentences = [x for x in re.split(r"(?<=[.!?])\s+", flat) if "Photo d'illustration" in x]
-    report("the CREDITS.md sentence about \"Photo d'illustration\" says it is planned (names Phase 3b-2)",
+    sentences = [x for x in re.split(r"(?<=[.!?])\s+", flat) if "Photo d’illustration" in x]
+    report("the CREDITS.md sentence about \"Photo d’illustration\" names Phase 3b-2",
            len(sentences) == 1 and "Phase 3b-2" in sentences[0])
 
     try:
