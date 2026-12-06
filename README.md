@@ -14,15 +14,20 @@ The booking form is Contact Form 7, with one form per language.
 **French texts:** every French text of the site (page content in `content/`, the child theme) is written by an AI
 and must be checked by a native French speaker before publication. The English texts are the reference.
 
-**Status:** work in progress. Phase 1 (local environment), Phase 2 (WordPress install by `scripts/install.sh`) and
-Phase 3a (Elementor kit, header and footer, the home page in French and English, imported by `scripts/content.sh`) are
-done, with the design "white, lavender, violet, metallic gold". Phase 3b-1 added the photos (`content/media/`, with
-their credits in `CREDITS.md`) and the photo in the home page's first block. Phase 3b-2 added the Services
-(`/soins/`, `/en/services/`), About (`/la-clinique/`, `/en/about/`, with three fictional demo profiles) and a short
-Contact page (`/contact/`, `/en/contact-us/`: Polylang's free version cannot give two languages the same address).
-Phase 3b-3 completed Contact (opening hours, access, drawn map, photo, emergency block) and added the privacy
-policy template; the site sets no cookie (see "Cookies").
-Phase 4a added the booking form on the Contact page (Contact Form 7, one form per language, see "Booking form").
+**Status:** complete as a local demo (Phases 0–7, see [docs/PLAN.md](docs/PLAN.md)). Phase 1 (local environment),
+Phase 2 (WordPress install by `scripts/install.sh`) and Phase 3a (Elementor kit, header and footer, the home page in
+French and English, imported by `scripts/content.sh`) are done, with the design "white, lavender, violet, metallic
+gold". Phase 3b-1 added the photos (`content/media/`, with their credits in `CREDITS.md`) and the photo in the home
+page's first block. Phase 3b-2 added the Services (`/soins/`, `/en/services/`), About (`/la-clinique/`,
+`/en/about/`, with three fictional demo profiles) and a short Contact page (`/contact/`, `/en/contact-us/`:
+Polylang's free version cannot give two languages the same address). Phase 3b-3 completed Contact (opening hours,
+access, drawn map, photo, emergency block) and added the privacy policy template; the site sets no cookie (see
+"Cookies"). Phase 4a added the booking form on the Contact page (Contact Form 7, one form per language, see "Booking
+form"), Phase 4b its spam protection. Phase 5 added the search-engine data (see "SEO"), Phase 6 the speed work (see
+"Speed"), Phase 7 the backups, the security headers and this documentation.
+
+**For the person who edits the site:** [docs/CLIENT-GUIDE.md](docs/CLIENT-GUIDE.md) explains how to change texts,
+photos, the menu, the header and footer, and what is changed by the developer.
 
 ## Design rules for future edits
 
@@ -121,7 +126,8 @@ listen on localhost only:
 | `bash tests/wp-cli.test.sh` | the WP-CLI wrapper `mas_wp`: only allow-listed environment variables reach PHP and WP-CLI, fixed binaries, working directory and config, no caller config files, passwords only on stdin (`--prompt`), never in arguments (with a fake PHP); one read-only `wp cli info` with the real WP-CLI | PHP and WP-CLI installed for the last check (otherwise it is skipped out loud) |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
 | `bash tests/install-isolated.test.sh` | the real `install.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): versions, plugins, Polylang, no default content, no tracking, no external requests on `/` and `/en/`, fonts (glyphs checked with fontTools), `.php` under `/wp-content/` refused, a test mail to Mailpit (deleted afterwards). The first run downloads WordPress and the plugins into `.cache/` | MariaDB, Caddy, PHP-FPM, Mailpit running, network on the first run |
-| `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the ten pages (home, services, about, contact, privacy × fr/en), menus, links, the drawn map, no cookie, and their import, export and rollback, the photos (files, `media.json`, credits, media library in both languages, alt texts, `srcset`), the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, photos (loaded, alt, never over text, hero layout, weight at 375 px), keyboard focus, the Elementor editor. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
+| `bash tests/content-isolated.test.sh` | `install.sh` and `scripts/content.sh` in a throwaway copy with its own MariaDB (port 33308), Caddy (8091) and PHP-FPM (9091): the Elementor kit (palette, fonts), the ten pages (home, services, about, contact, privacy × fr/en), menus, links, the drawn map, no cookie, and their import, export and rollback, the photos (files, `media.json`, credits, media library in both languages, alt texts, `srcset`), the theme's shortcodes, SVG icons and stylesheet rules (gold only through `--gold-metal`), the `nosniff` header; then headless Chromium with axe-core at 375 px and 1440 px in French and English: contrast (0 violations, 0 undecided), the gold finish, buttons on one line, no horizontal scroll, alignment, photos (loaded, alt, never over text, hero layout, weight at 375 px), keyboard focus, the Elementor editor; the SEO data (`check_seo.py`), the speed rules (`check_perf.py`) and Lighthouse on mobile against the speed target; the security headers and no Content-Security-Policy violation in the browser. Screenshots go to `MAS_SHOTS_DIR` if set | MariaDB, Caddy, PHP-FPM installed; `npm install` once (Playwright, axe-core) |
+| `bash tests/backup-isolated.test.sh` | `scripts/backup.sh` and `scripts/restore.sh` against a throwaway MariaDB (port 33307) and a temporary project copy: what a backup holds, modes, checksums, a full restore (database, uploads, `--with-config`), and every refusal (wrong answer, damaged backup, crafted dump or archive) | MariaDB installed |
 | `bash tests/local-env.test.sh` | starts the site, then: it answers; no port is reachable from the network; Mailpit rejects a foreign `Host` header; the database user's rights (read-only checks) | `.env.local`, shared services running |
 
 ## Booking form
@@ -133,12 +139,13 @@ The Contact page has a booking form (Contact Form 7). Its two forms are kept in 
   request. The form never asks for symptoms or a diagnosis, and its hint asks not to write health information.
 - The server checks every field again (lengths, phone characters and digits, the list of services and languages, no
   line break in a single-line field), whatever the browser sends.
-- A request is sent as a plain-text email to `rendez-vous@example.com` with `Reply-To` set to the visitor. Nothing is
-  stored in the database (no Flamingo). The only database change is WordPress's own: on the first request it creates
-  the option `secret_key`, a random 64-character key for `wp_hash()` (Contact Form 7 hashes each submission with it);
-  it holds no data from a request (tested).
+- A request is sent as a plain-text email to `rendez-vous@example.com` with `Reply-To` set to the visitor. The content
+  of a request is not stored in the database (no Flamingo). WordPress itself creates, on the first request, the option
+  `secret_key`, a random 64-character key for `wp_hash()` (Contact Form 7 hashes each submission with it); it holds no
+  data from a request (tested). The spam protection keeps only short-lived rows (see below).
 - Locally every mail goes to Mailpit (<http://127.0.0.1:8025/>), which keeps it on this computer. For a real client
-  site, mail must go through a real SMTP service instead of Mailpit, with a real sender domain (Phase 7).
+  site, mail must go through a real SMTP service instead of Mailpit, with a real sender domain (see "Moving to a real
+  site").
 - **Spam protection (Phase 4b, no CAPTCHA, no cookie).** A request that fails one of these checks gets Contact Form
   7's "spam" answer and sends no mail:
   - The form has a honeypot: a hidden field that real visitors never see or fill in.
@@ -165,7 +172,7 @@ The Contact page has a booking form (Contact Form 7). Its two forms are kept in 
     inside it and get a new counter each time.
   - An expired entry is no longer used, but its row stays in the database until the next request that passes the
     field checks or the next WP-cron run, which needs a visit to the site. Strict removal on the hour without
-    visitors needs a system scheduler (Phase 7).
+    visitors needs a system scheduler, which this demo does not set up.
   - The link check is a heuristic: a domain with an unusual top-level domain or other disguises can still pass.
 - **The form's secret key:** the key FORM_HMAC_KEY lives in `.env.local` and never in git; `init-env.sh` creates it
   and `install.sh` writes it into `wp-config.php` as `MAS_FORM_HMAC_KEY` (through standard input, never shown).
@@ -183,6 +190,115 @@ The Contact page has a booking form (Contact Form 7). Its two forms are kept in 
 - **Contact Form 7 is pinned** (`MAS_CF7_VERSION` in `config/versions.sh`). The theme relies on details of its HTML
   and its checks (`inc/booking-form.php`). After any Contact Form 7 update, run the form's browser tests
   (`bash tests/content-isolated.test.sh`) before using the new version.
+
+## SEO
+
+Each page's search title and description (Rank Math) are in its file in `content/pages/` (the `seo` part) and written
+by `scripts/content.sh import`. The theme (`inc/seo.php`) adds `hreflang="x-default"` (French), turns Rank Math's
+structured data into a `Dentist` with the site's fictional address, phone, opening hours and a fictional CHF price
+range, and keeps the administrator's user name off the public site (no author archive, no public user list in the
+REST API, no author in oEmbed). Rank Math's sitemap (`/sitemap_index.xml`) lists the ten pages.
+
+## Speed
+
+Measured with Lighthouse on mobile; the target, the changes and the before / after numbers are in
+[docs/perf/README.md](docs/perf/README.md). The public pages load no Elementor or jQuery script (the editor still does),
+Contact Form 7's files only on the contact pages, and only the first photo of a page early.
+
+## Backup and restore
+
+Back up before any larger change (an update of WordPress or a plugin, a forced import, a restore):
+
+```bash
+bash scripts/backup.sh
+```
+
+It writes a new folder `backups/site-YYYYmmdd-HHMMSS/` (folder mode 700, files mode 600; `backups/` is git-ignored and
+outside the web root) with:
+
+| File | What it is |
+|---|---|
+| `database.sql` | a consistent dump of the database `maison_aurelia` only (the site keeps running) |
+| `uploads.tar.gz` | `wp-content/uploads` (the photos and other media) |
+| `wp-config.php` | a copy of the site's configuration |
+| `counts.txt` | the number of rows of each table, to check a restore |
+| `SHA256SUMS` | checksums of the four files |
+
+`wp-config.php` holds the database password and the form key, and the dump holds the users' password hashes: keep
+the backup private, copy it to an encrypted disk if it leaves this computer, and delete old backups. The code itself
+is in git; `.env.local` is not in the backup (keep your own copy of it, it holds the passwords).
+
+To restore:
+
+```bash
+bash scripts/restore.sh backups/site-YYYYmmdd-HHMMSS
+```
+
+- It first checks private copies of the backup's files: the checksums, a complete dump with nothing but the site's
+  tables, and an uploads archive with nothing outside `uploads/` and no links. A damaged backup is refused and nothing
+  changes. The checksums detect damage, not deliberate changes: restore only your own backups.
+- The dump is loaded by the site's own database user, which has rights on its database only, with the MariaDB
+  client's `--sandbox` (no file or shell command).
+- It asks you to type the database name, then **makes a backup of the current state** (so a restore can be undone
+  the same way).
+- It replaces the database (other databases and the database user are not touched) and the uploads folder (unpacked
+  next to it first, then swapped in), and compares the row counts with the backup. The counts are taken just after the
+  dump while the site runs, so a visit in between can change a few rows of `wp_options`: that is shown as a warning.
+- Every error after the confirmation names the backup of the previous state and how to restore it.
+- `wp-config.php` is kept, because it must match `.env.local` (database password, form key). Add `--with-config` only
+  to go back to the backup's own copy (checked with `php -l`; it is code, so only from your own backups).
+- A link or special file in `wp-content/uploads` stops `backup.sh` (and so a restore, which backs up first).
+- Reload the site afterwards. A restore never changes `.env.local`, the code or the server configs.
+
+Restores are tested only on a throwaway database server (`tests/backup-isolated.test.sh`), never on the working site.
+
+## Security headers
+
+Caddy (`config/Caddyfile.tpl`) sends on every response, each header exactly once:
+
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`;
+- `Permissions-Policy`: no camera, microphone, location, payment, USB or interest-based topics;
+- `Content-Security-Policy`:
+  - public pages: scripts, styles, images, fonts and requests from this site only; inline scripts and styles are
+    allowed (WordPress and Elementor print some); no plugins, no framing by other sites, forms post only to this site;
+  - SVG files under `/wp-content/`: sandboxed, they run and load nothing when opened on their own (R85);
+  - the admin, the login page and the Elementor preview: only `frame-ancestors 'self'`, `object-src 'none'` and
+    `base-uri 'self'`, so the editor keeps working.
+- No HSTS: the local site is plain HTTP. A real site needs HTTPS and then HSTS.
+
+A running Caddy keeps its old headers until `bash scripts/stop.sh && bash scripts/start.sh`.
+
+## Known limitations
+
+Accepted for this demo; each one is listed with its number in [docs/PLAN.md](docs/PLAN.md).
+
+- **Spam protection** (see "Booking form"): no lock around the counters (R101); each IPv6 address counted on its own
+  (R102); expired rows stay until the next check or WP-cron run (R103); the link check is a heuristic (R113, R114).
+- **Form input:** invisible format characters (Unicode `Cf`) are refused in the name, which also refuses the joiners
+  used in some Persian and Indic names (R97); some other blank-looking characters still pass and only make a blank
+  name in the mail (R98). A refused message whose characters cannot be checked gets the generic "no links" message
+  (R116).
+- **Clean-up:** one clean-up run reads every expired row at once (R108); after a hard kill, a temporary
+  `wp-config.php` file can stay in the project root (R110).
+- **Form key script:** a PHP warning could be printed as the backup path (R111); a folder entry is not flushed after
+  the rename (R112); the backup file name uses UTC time (R115).
+- **Tests:** one phone test case does not prove the theme's own check (R96); one static check of the install test
+  passes trivially, the process sampler is the real proof (R107). The consent checkbox's position depends on two CSS
+  rules kept together (R117).
+- **SEO:** the price range in the structured data is not shown on the pages (R118); the clinic entry has no image,
+  logo or map position (R119); postcode, town and hours are written in the code (R120).
+
+## Moving to a real site
+
+This repository is a local demo. Before any real use:
+
+- replace every fictional value (clinic, doctors, address, phone, emails, prices, reviews) and remove the demo
+  notices only once the content is real and checked;
+- have the French texts checked by a native speaker and the privacy policy by a lawyer;
+- send mail through a real SMTP service with a real sender domain (SPF, DKIM) instead of Mailpit;
+- serve the site over HTTPS and add HSTS; keep the security headers of `config/Caddyfile.tpl`;
+- keep the contact pages out of any page cache (the form carries a single-use token);
+- set up a system scheduler for WP-cron and regular backups (`scripts/backup.sh`) copied off the server.
 
 ## Privacy policy
 
@@ -204,7 +320,8 @@ Decision (Phase 3b-3): **the public site sets no cookie, so no cookie banner is 
   (`wp config set PLL_COOKIE false --raw --type=constant`, as `install.sh` does): that is part of installing Phase 3b
   on the working site (3b-4).
 - Logged-in editors still get WordPress's own login cookies; they are not set for visitors.
-- Re-check in Phase 4 (booking form) and Phase 7.
+- Re-checked after the booking form (Phase 4) and in the final run (Phase 7): still no cookie and no storage for
+  visitors (the browser tests check every public page).
 
 ## Licence
 

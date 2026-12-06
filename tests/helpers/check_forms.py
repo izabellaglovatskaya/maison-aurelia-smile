@@ -393,7 +393,10 @@ def readme_checks(root):
     hit = [s for s in sents if re.search(README_SENTENCE, s, re.I) and re.search(r"Mailpit", s)]
     report("README: one sentence says that a real client needs a real SMTP service instead of Mailpit",
            any(re.search(r"client|customer|site", s, re.I) and re.search(r"instead of Mailpit|rather than Mailpit|not Mailpit|replac\w+ Mailpit", s, re.I) for s in hit))
-    report("README: that sentence names Phase 7", any(re.search(r"Phase 7", s) for s in hit))
+    # Phase 7 wrote the section it pointed to: the sentence now leads to "Moving to a real site", which names SMTP.
+    report("README: that sentence points to the section 'Moving to a real site', which names SMTP",
+           any(re.search(r"Moving to a real site", s) for s in hit)
+           and bool(re.search(r"## Moving to a real site .*?SMTP.*?(?= ## |$)", text)))
 
 
 def aligned_arrows(text):

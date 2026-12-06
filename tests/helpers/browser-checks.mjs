@@ -748,8 +748,20 @@ async function publicChecks(shots) {
       const tag = home ? `[${lang} ${width}px]` : `[${lang} ${key} ${width}px]`;
       const { context, blocked } = await newContext(browser, { width, height: 900 });
       const page = await context.newPage();
+      // Phase 7: every Content-Security-Policy violation of the page is collected from the first script on.
+      await page.addInitScript(() => {
+        window.__masCsp = [];
+        document.addEventListener('securitypolicyviolation', (e) => window.__masCsp.push(`${e.effectiveDirective} ${e.blockedURI}`));
+      });
       const resp = await page.goto(origin + p, { waitUntil: 'networkidle' });
       check(`${tag} the page loads with 200`, resp && resp.status() === 200);
+      const csp = resp ? (resp.headers()['content-security-policy'] || '') : '';
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.waitForTimeout(300);
+      const violations = await page.evaluate(() => window.__masCsp || ['(no listener)']);
+      check(`${tag} the page has the public Content-Security-Policy (default-src 'self') and breaks none of its rules (violations: ${violations.join(', ') || 'none'})`,
+        /default-src 'self'/.test(csp) && violations.length === 0);
+      await page.evaluate(() => window.scrollTo(0, 0));
       const m = await page.evaluate(() => {
         const a = document.querySelector('.mas-site-title a');
         const r = a ? a.getBoundingClientRect() : null;

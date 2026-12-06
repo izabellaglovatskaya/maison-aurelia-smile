@@ -231,6 +231,36 @@ check "tests build fake keys from a repeated pattern, never from a literal" \
 check "no script prints FORM_HMAC_KEY (no echo, printf to stdout or mas_info of its value)" \
   '! grep -hvE "^[[:space:]]*#" "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/common.sh | grep -E "(echo|mas_info|mas_die)[^|>]*[$][{]?(FORM_HMAC_KEY|KEY_VALUE)" | grep -q .'
 
+echo "Documentation (Phase 7)"
+R="$ROOT/README.md"
+# readme_section TITLE: the lines of the README section "## TITLE", up to the next "## ".
+readme_section() { awk -v t="## $1" '$0 == t {on = 1; next} on && /^## / {on = 0} on' "$R"; }
+for t in "Backup and restore" "Security headers" "Known limitations" "Moving to a real site" "SEO" "Speed" \
+  "Privacy policy" "Cookies" "Licence" "Run locally" "Booking form"; do
+  check "the README has the section '$t'" '[ -n "$(readme_section "$t")" ]'
+done
+check "the known limitations list R96–R98, R101–R103, R107, R108 and R110–R117 (owner's list)" \
+  '( sec=$(readme_section "Known limitations"); for r in R96 R97 R98 R101 R102 R103 R107 R108 R110 R111 R112 R113 R114 R115 R116 R117; do printf "%s" "$sec" | grep -q "\b$r\b" || exit 1; done )'
+check "the README backup section names backup.sh, restore.sh, --with-config and the safety backup" \
+  'sec=$(readme_section "Backup and restore"); printf "%s" "$sec" | grep -q "scripts/backup.sh" && printf "%s" "$sec" | grep -q "scripts/restore.sh" && printf "%s" "$sec" | grep -q -- "--with-config" && printf "%s" "$sec" | grep -qi "backup of the current state"'
+check "the README security section names CSP, Permissions-Policy and the SVG sandbox (R85)" \
+  'sec=$(readme_section "Security headers"); printf "%s" "$sec" | grep -q "Content-Security-Policy" && printf "%s" "$sec" | grep -q "Permissions-Policy" && printf "%s" "$sec" | grep -q "R85"'
+check "the README says the privacy policy is a template for a lawyer, and names SMTP for a real site" \
+  'readme_section "Privacy policy" | grep -qi "lawyer" && readme_section "Moving to a real site" | grep -q "SMTP"'
+check "the README links the client guide and the speed report" \
+  'grep -q "docs/CLIENT-GUIDE.md" "$R" && grep -q "docs/perf/README.md" "$R"'
+G="$ROOT/docs/CLIENT-GUIDE.md"
+check "the client guide exists and covers text, photos, menu, header and footer, the form and backups" \
+  '[ -f "$G" ] && ( for h in "Edit a page" "Change a photo" "Edit the menu" "Edit the header and footer" "The booking form" "Backups"; do grep -q "^## $h" "$G" || exit 1; done )'
+check "the client guide says to edit the forms in the repository, not in the Contact Form 7 screen (R94)" \
+  'grep -q "content/forms" "$G" && grep -q "import --force" "$G" && grep -qi "not edit them in the" "$G"'
+check "the client guide marks the site as a demo" 'grep -qi "demo" "$G"'
+check "every prose line of the client guide and the speed report is at most 120 characters" \
+  '! awk "length > 120 && !/^\\|/ {print FILENAME}" "$ROOT"/docs/CLIENT-GUIDE.md "$ROOT"/docs/perf/README.md | grep -q .'
+check "CREDITS.md names the fonts (OFL) and the photos (Unsplash)" \
+  'grep -q "SIL Open Font License" "$ROOT/CREDITS.md" && grep -q "Unsplash" "$ROOT/CREDITS.md"'
+check "LICENSE is the MIT License" 'head -n 1 "$ROOT/LICENSE" | grep -qx "MIT License"'
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

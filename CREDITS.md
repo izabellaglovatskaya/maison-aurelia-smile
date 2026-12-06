@@ -38,8 +38,13 @@ details are also in `content/media/media.json`.
 
 ## Software
 
-WordPress, Hello Elementor, Elementor, Polylang and Rank Math are under the GPL. They are installed by scripts and
-are not included in this repository.
+WordPress, Hello Elementor, Elementor, Contact Form 7, Polylang and Rank Math are under the GPL. They are installed by
+scripts and are not included in this repository.
+
+Development tools for the tests only (`package.json`, installed by `npm install`, never part of the site):
+[Playwright](https://playwright.dev) (Apache License 2.0), [axe-core](https://github.com/dequelabs/axe-core) and
+`@axe-core/playwright` (Mozilla Public License 2.0), [Lighthouse](https://github.com/GoogleChrome/lighthouse)
+(Apache License 2.0). The drawn map (`assets/map-demo.svg`) and the icons are made for this project (MIT, as the code).
 
 ## Claude Code agents
 

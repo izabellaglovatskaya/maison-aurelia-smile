@@ -730,6 +730,27 @@ for h in svg home login; do
   check "security headers on the $h response: nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy strict-origin-when-cross-origin, each once" \
     'sec_header "$TMP/$h-headers.txt" x-content-type-options nosniff && sec_header "$TMP/$h-headers.txt" x-frame-options SAMEORIGIN && sec_header "$TMP/$h-headers.txt" referrer-policy strict-origin-when-cross-origin'
 done
+# Phase 7: Permissions-Policy and Content-Security-Policy, each exactly once. Public pages: everything from the site
+# only. SVG files under /wp-content/ (R85): sandboxed, nothing runs or loads. Admin, login and the Elementor preview:
+# only the rules that never break the editor.
+curl -s -D "$TMP/admin-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$ORIGIN/wp-admin/"
+curl -s -D "$TMP/preview-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$ORIGIN/?elementor-preview=1"
+curl -s -D "$TMP/svgq-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$SVG_URL?elementor-preview=1"
+PP="camera=\(\), microphone=\(\), geolocation=\(\), payment=\(\), usb=\(\), browsing-topics=\(\)"
+CSP_PUBLIC="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'"
+CSP_SVG="default-src 'none'; style-src 'unsafe-inline'; sandbox"
+CSP_BACKEND="frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+for h in svg home login admin preview svgq; do
+  check "Permissions-Policy on the $h response, once: no camera, microphone, location, payment, USB or topics" \
+    'sec_header "$TMP/$h-headers.txt" permissions-policy "\"?$PP\"?"'
+done
+check "the front page has the public Content-Security-Policy, once" 'sec_header "$TMP/home-headers.txt" content-security-policy "$CSP_PUBLIC"'
+check "R85: an SVG file under /wp-content/ has the sandbox Content-Security-Policy, once" 'sec_header "$TMP/svg-headers.txt" content-security-policy "$CSP_SVG"'
+check "R85: the SVG keeps the sandbox policy even with ?elementor-preview in its address" 'sec_header "$TMP/svgq-headers.txt" content-security-policy "$CSP_SVG"'
+check "the login page has the editor-safe Content-Security-Policy, once" 'sec_header "$TMP/login-headers.txt" content-security-policy "$CSP_BACKEND"'
+check "the admin (its redirect to the login) has the editor-safe Content-Security-Policy, once" 'sec_header "$TMP/admin-headers.txt" content-security-policy "$CSP_BACKEND"'
+check "the Elementor preview has the editor-safe Content-Security-Policy, once" 'sec_header "$TMP/preview-headers.txt" content-security-policy "$CSP_BACKEND"'
+check "no Strict-Transport-Security on the plain-HTTP local site" '! grep -qi "^strict-transport-security:" "$TMP/home-headers.txt"'
 check "no tracked file uses light oak #D9BE9A or dark walnut #5B4636 (only the tests, which forbid them, and the plan's history name them)" \
   '! (cd "$ROOT" && git grep -qiE "D9BE9A|5B4636" -- . ":!tests/" ":!docs/PLAN.md")'
 for f in home.fr.json home.en.json; do
