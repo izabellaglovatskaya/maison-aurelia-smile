@@ -1,10 +1,82 @@
-# Maison Aurelia Smile — WordPress Demo
+# Maison Aurelia Smile
 
-> **Demo project, not deployed.** Maison Aurelia Smile is a **fictional** dental clinic in Geneva, Switzerland. The
-> clinic, doctors, address, phone numbers, prices and reviews are invented. Nothing on this site is medical advice.
+**Demo project, fictional clinic.** A bilingual WordPress site for an invented dental clinic in Geneva, Switzerland.
+The clinic, doctors, address, phone numbers, prices and reviews are made up; nothing on the site is medical advice.
+It runs locally only and is not deployed. The French texts are AI-written and the privacy policy is a template: both
+need a native speaker's and a lawyer's check before any real use.
 
-A bilingual (French / English) WordPress site for a dental clinic, built locally with Hello Elementor and Elementor.
-The whole setup is reproducible by scripts. The project plan and current status are in [docs/PLAN.md](docs/PLAN.md).
+Built with an AI-assisted workflow (Claude Code): plan, tests first, reviewer agents and one reviewed commit per phase
+([docs/PLAN.md](docs/PLAN.md)).
+
+## Screenshots
+
+| Desktop (1440 px) | Mobile (390 px) |
+|---|---|
+| ![Home page, French, desktop](docs/screenshots/home-desktop.png) | ![Home page, French, mobile](docs/screenshots/home-mobile.png) |
+| ![Services page, desktop](docs/screenshots/services-desktop.png) | ![Services page, mobile](docs/screenshots/services-mobile.png) |
+| ![Contact page with the booking form, desktop](docs/screenshots/contact-desktop.png) | ![Contact page with the booking form, mobile](docs/screenshots/contact-mobile.png) |
+| ![Home page in English, desktop](docs/screenshots/home-en-desktop.png) | ![Home page in English, mobile](docs/screenshots/home-en-mobile.png) |
+
+![Lighthouse mobile scores of the ten public pages](docs/screenshots/lighthouse-mobile.png)
+
+How they were taken: [docs/screenshots/README.md](docs/screenshots/README.md).
+
+## Features
+
+- **Two languages:** French and English (Polylang), with a language switcher that leads to the translation of each
+  page and `hreflang` links.
+- **Booking form without a CAPTCHA:** Contact Form 7, one form per language. Spam is stopped by a hidden honeypot
+  field, a signed single-use time token, a limit per address and hour and a link check; no third-party service, no
+  cookie. Requests go by email only and are not stored.
+- **SEO:** titles and descriptions per page (Rank Math), `hreflang` with `x-default`, `Dentist` structured data,
+  a sitemap.
+- **Speed and accessibility:** Lighthouse 99–100 on mobile on all ten pages (performance, accessibility, best
+  practices, SEO); self-hosted fonts, no jQuery or Elementor scripts on public pages; axe-core finds no contrast or
+  WCAG issue at 375 and 1440 px.
+- **Security headers:** a Content-Security-Policy (site-only sources, inline scripts and styles allowed because
+  WordPress prints some, sandboxed SVG files), `Permissions-Policy`, `nosniff`, `X-Frame-Options`,
+  `Referrer-Policy`; everything listens on `127.0.0.1` only.
+- **Backup and restore scripts** with checksums, a safety backup before every restore and tests on throwaway database
+  servers.
+- **Reproducible:** WordPress, plugins, pages, menus, photos and forms are installed by scripts from the repository;
+  more than 4,500 automated checks (shell, PHP, Python, Playwright); secret scanning with gitleaks before each commit
+  and on GitHub.
+- **No cookie for visitors,** so no cookie banner. A client guide for the person who edits the site:
+  [docs/CLIENT-GUIDE.md](docs/CLIENT-GUIDE.md).
+
+## Stack
+
+- **Site:** WordPress 7.1, Hello Elementor with a child theme, Elementor, Polylang, Rank Math, Contact Form 7 (free
+  plugins only; exact versions pinned in [config/versions.sh](config/versions.sh)).
+- **Server:** PHP-FPM, MariaDB, Caddy, Mailpit for local mail; Bash scripts and WP-CLI.
+- **Tests:** shell, Python and PHP checks, Playwright with axe-core, Lighthouse; gitleaks.
+
+## Quick start
+
+On macOS with [Homebrew](https://brew.sh/). Details are in "Requirements (macOS)", "Shared services (MariaDB and
+Mailpit)" and "Run locally" below.
+
+```bash
+brew install php mariadb caddy mailpit wp-cli node gettext gitleaks
+brew services start mariadb mailpit   # then bind both to 127.0.0.1, see "Shared services"
+git config core.hooksPath .githooks   # gitleaks before every commit
+npm install                            # test tools only
+npx playwright install chromium        # the browser for the browser tests
+bash scripts/init-env.sh               # .env.local with new random passwords (never printed)
+bash scripts/start.sh                  # PHP-FPM and Caddy on 127.0.0.1
+bash scripts/install.sh                # WordPress, theme, plugins, languages
+bash scripts/content.sh import         # pages, menus, photos, forms
+```
+
+Then open <http://127.0.0.1:8090/> (mail in Mailpit at <http://127.0.0.1:8025/>). The administrator's user name and
+password are in `.env.local`, which is git-ignored.
+
+## Licence
+
+The code is under the [MIT License](LICENSE). Fonts (SIL Open Font License) and photos (Unsplash License) keep their
+own licences, listed in [CREDITS.md](CREDITS.md) with the tools used.
+
+## About this project
 
 **Header and footer:** they are PHP templates in the child theme, not Elementor templates. Menu items and contact
 details are edited in WordPress (Appearance → Menus, one menu per language), but the layout of the header and footer
@@ -356,8 +428,3 @@ Decision (Phase 3b-3): **the public site sets no cookie, so no cookie banner is 
 - Logged-in editors still get WordPress's own login cookies; they are not set for visitors.
 - Re-checked after the booking form (Phase 4) and in the final run (Phase 7): still no cookie and no storage for
   visitors (the browser tests check every public page).
-
-## Licence
-
-The code is under the [MIT License](LICENSE). Fonts and photos are under their own licences; see
-[CREDITS.md](CREDITS.md).

@@ -234,6 +234,7 @@ check "no script prints FORM_HMAC_KEY (no echo, printf to stdout or mas_info of 
 
 echo "Documentation (Phase 7)"
 R="$ROOT/README.md"
+SS_JSON="$ROOT/docs/screenshots/lighthouse-mobile.json"
 # readme_section TITLE: the lines of the README section "## TITLE", up to the next "## ".
 readme_section() { awk -v t="## $1" '$0 == t {on = 1; next} on && /^## / {on = 0} on' "$R"; }
 for t in "Backup and restore" "Security headers" "Known limitations" "Moving to a real site" "SEO" "Speed" \
@@ -265,6 +266,36 @@ check "every prose line of the client guide and the speed report is at most 120 
 check "CREDITS.md names the fonts (OFL) and the photos (Unsplash)" \
   'grep -q "SIL Open Font License" "$ROOT/CREDITS.md" && grep -q "Unsplash" "$ROOT/CREDITS.md"'
 check "LICENSE is the MIT License" 'head -n 1 "$ROOT/LICENSE" | grep -qx "MIT License"'
+
+echo "README showcase (before going public)"
+# readme_top: the README up to its section "## Known limitations".
+readme_top() { awk '/^## Known limitations$/ {exit} {print}' "$R"; }
+check "the README starts with the title '# Maison Aurelia Smile'" '[ "$(head -n 1 "$R")" = "# Maison Aurelia Smile" ]'
+check "the README says 'Demo project, fictional clinic' in its first five lines" \
+  'head -n 5 "$R" | grep -qF "Demo project, fictional clinic"'
+check "the README shows every desktop and mobile screenshot and the Lighthouse table, all above Known limitations" \
+  '( top=$(readme_top); for f in home services contact home-en; do for s in desktop mobile; do printf "%s" "$top" | grep -qF "](docs/screenshots/$f-$s.png)" || exit 1; done; done; printf "%s" "$top" | grep -qF "](docs/screenshots/lighthouse-mobile.png)" )'
+check "every image the README links exists" \
+  '( grep -oE "\]\(docs/screenshots/[a-z0-9-]+\.png\)" "$R" | sed -E "s/^\]\(//; s/\)$//" | while read -r f; do [ -f "$ROOT/$f" ] || exit 1; done )'
+for s in "Features" "Stack" "Quick start" "Licence"; do
+  check "the showcase has the section '$s' above Known limitations" 'readme_top | grep -qx "## $s"'
+done
+check "the features name two languages, the spam protection without a CAPTCHA, SEO, Lighthouse, CSP and backups" \
+  '( sec=$(readme_section "Features"); for w in "French and English" "CAPTCHA" "SEO" "Lighthouse" "Content-Security-Policy" "Backup"; do printf "%s" "$sec" | grep -qF "$w" || exit 1; done )'
+check "the features quote the Lighthouse range that docs/screenshots/lighthouse-mobile.json shows" \
+  'range=$(python3 -I -c "
+import json, sys
+p = json.load(open(sys.argv[1]))[\"pages\"]
+v = [x[k] for x in p for k in (\"performance\", \"accessibility\", \"bestPractices\", \"seo\")]
+print(\"%d–%d\" % (min(v), max(v)))
+" "$SS_JSON"); readme_section "Features" | grep -qF "Lighthouse $range"'
+check "the README has the line 'Built with an AI-assisted workflow (Claude Code)' above Known limitations" \
+  'readme_top | grep -qF "Built with an AI-assisted workflow (Claude Code)"'
+check "the Licence section links LICENSE and CREDITS.md" \
+  'readme_section "Licence" | grep -qF "(LICENSE)" && readme_section "Licence" | grep -qF "(CREDITS.md)"'
+check "the README has exactly one '## Licence' section" '[ "$(grep -cx "## Licence" "$R")" = 1 ]'
+check "Known limitations is still in the README, below the showcase" \
+  '[ "$(grep -nx "## Known limitations" "$R" | cut -d: -f1)" -gt "$(grep -nx "## Quick start" "$R" | cut -d: -f1)" ]'
 
 echo "Screenshots (before going public)"
 SS="$ROOT/docs/screenshots"
