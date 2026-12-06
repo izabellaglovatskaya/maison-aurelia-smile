@@ -805,6 +805,21 @@ SEO_CHECKS=203
 check "the SEO checker produced exactly $SEO_CHECKS checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/seo.txt")" -eq "$SEO_CHECKS" ]'
 check "the SEO output shows no secret" 'no_secret_in "$TMP/seo.txt"'
 
+echo "Speed (Phase 6): scripts, Contact Form 7 only with the form, images, Lighthouse on mobile"
+python3 -I -B "$ROOT/tests/helpers/check_perf.py" "$ORIGIN" > "$TMP/perf.txt" 2>&1
+tally "$TMP/perf.txt"
+# Exact: python3 -I -B tests/helpers/check_perf.py http://127.0.0.1:1 | grep -c "^PASS \|^FAIL "
+PERF_CHECKS=120
+check "the speed checker produced exactly $PERF_CHECKS checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/perf.txt")" -eq "$PERF_CHECKS" ]'
+# Lighthouse's default mobile settings on the ten pages; the target (performance >= 95) was set from the first run on
+# the working site (docs/perf/README.md). 6 checks per page.
+LH_TARGET=95
+LH_CHECKS=60
+node "$ROOT/tests/helpers/lighthouse.mjs" "$ORIGIN" "$TMP/lighthouse.json" "$LH_TARGET" > "$TMP/lighthouse.txt" 2>&1
+tally "$TMP/lighthouse.txt"
+check "Lighthouse produced exactly $LH_CHECKS checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/lighthouse.txt")" -eq "$LH_CHECKS" ]'
+check "the speed and Lighthouse output shows no secret" 'no_secret_in "$TMP/perf.txt" && no_secret_in "$TMP/lighthouse.txt"'
+
 echo "No external requests"
 for pair in "/:fr-home" "/soins/:fr-services" "/la-clinique/:fr-about" "/contact/:fr-contact" "/en/:en-home" "/en/services/:en-services" "/en/about/:en-about" "/en/contact-us/:en-contact" "/confidentialite/:fr-privacy" "/en/privacy/:en-privacy"; do
   path=${pair%%:*}; name=${pair##*:}

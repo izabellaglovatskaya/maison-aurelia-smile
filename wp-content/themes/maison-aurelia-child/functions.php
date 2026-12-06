@@ -14,6 +14,7 @@ require_once __DIR__ . '/inc/i18n.php';
 require_once __DIR__ . '/inc/shortcodes.php';
 require_once __DIR__ . '/inc/booking-form.php';
 require_once __DIR__ . '/inc/seo.php';
+require_once __DIR__ . '/inc/performance.php';
 
 /**
  * A gold divider between two sections: an empty, hidden span printed before every top-level container with the CSS

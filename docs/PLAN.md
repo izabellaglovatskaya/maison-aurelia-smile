@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 5 (SEO) done** (2026-12-06; the owner gave the go-ahead for Phases 5, 6 and 7 in a row, one commit per phase). Phase 4 is complete |
-| Next step | Phase 6 (speed: Lighthouse on mobile, target set from the first run, then scripts, lazy loading, `docs/perf/`), then Phase 7 (README, client guide, backup and restore, security headers, final acceptance run) |
-| Blocked on | Nothing. Before any write to the working database: a fresh, verified dump (as in 4c). Open minor findings for the owner: R96–R98, R107, R108, R110–R123 (R118: the CHF price range is not shown on the pages) |
+| Current phase | **Phase 6 (speed) done** (2026-12-06; go-ahead for Phases 5–7 in a row). Phases 4 and 5 are complete |
+| Next step | Phase 7: README (known limitations), CREDITS, LICENSE, client guide, backup and restore (`scripts/backup.sh`, `scripts/restore.sh`), security headers (CSP, Permissions-Policy, R85), final acceptance run |
+| Blocked on | Nothing. Before any write to the working database: a fresh, verified dump (as in 4c). Open minor findings for the owner: R96–R98, R107, R108, R110–R130 |
+| Decided (2026-12-06, Phase 6) | Speed target from the first run: Lighthouse mobile performance ≥ 95 on every page, LCP ≤ 2.5 s, CLS ≤ 0.1, accessibility and SEO 100, best practices ≥ 90. Public pages without Elementor's frontend scripts and jQuery; Contact Form 7 only on the contact pages; only the first image loads early. Theme only (live on 8090 at once, no database change). Details: "Phase 6 result" |
+| Tests (2026-12-06, Phase 6) | `content-isolated` 3121, `scaffold` 147 — all passed. Red: `check_perf.py` on 8090 before the code, 64 of 120 failed. On 8090 after: speed checks 120/120, page checks 579/579, Lighthouse 60/60 |
 | Decided (2026-12-06, Phase 5) | Titles and descriptions in `content/pages/*.json` (`seo`), written to Rank Math by `content.sh import`; `hreflang` fr / en / x-default (French); `Dentist` structured data with the site's fictional data and "CHF 80–400 (fictional prices)"; no `Article` / author `Person` nodes; the administrator's user name is not published (author archives redirect, REST users hidden from visitors, oEmbed without author, no "Written by"). Sitemap: Rank Math, pages only. Working site: dump `~/Backups/maison-aurelia-before-phase5-20261206-105016/`, then `import --force` (front page 234). Details: "Phase 5 result" |
 | Tests (2026-12-06, Phase 5) | `content-isolated` 2938, `scaffold` 147 (3 of its checks cover Phase 6–7 files already in the working tree) — all passed. A first green run had 1 failure ("the working site was not touched"), caused by my own page requests to 8090 during the run (`wp-content` folder time changed, no file in it); a second run crashed its throwaway MariaDB (signal 11) while another throwaway server ran in parallel; the third run, alone and without requests to 8090, passed. Rule kept: no request to 8090 and no other throwaway database server during an isolated run. On 8090: SEO checks 203/203, page checks 579/579. Red evidence: the SEO checks against 8090 before the code (166 of 180 failed; after the reviews, 10 and then 13 new checks failed before their fixes). `install-isolated`, `env`, `wp-cli` not re-run (no change to what they test) |
 | Decided (2026-12-06, R99, R109) | R99: in both forms the `[acceptance consent]` tag comes before the consent text, so Tab reaches the checkbox before the privacy link (as shown, WCAG 2.4.3); CSS: the consent label is a flex column, the checkbox stays in front of the text, the field wrapper with the error message goes below the text (`order`). R109: `mas_message_has_link()` counts a pattern that cannot run (`preg_match` false, for example invalid UTF-8) as a link, so such a message is refused (fail closed) |
@@ -40,7 +42,7 @@ It is the single source of truth for continuing the work in a new session.
 | Tests (2026-12-05, home page move) | `local-env` 47, `scaffold` 110, `env` 545 — all passed. On the working site: pages 76/76, browser 282/282, editor 5/5, no external requests. The isolated suites were not re-run (no theme, content or script change) |
 | Tests (2026-12-05, after the fixes) | `content-isolated` 460, `install-isolated` 176, `scaffold` 110 — all passed. With the design commit: `content-isolated` 450, `install-isolated` 176, `scaffold` 108, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed; `local-env` not run (it checks the working site) |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Not yet done | Phases 6 and 7. Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
+| Not yet done | Phase 7. Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
 
@@ -1226,6 +1228,35 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
   it with the owner.
 - Then optimise: WebP, lazy loading, unused Elementor scripts disabled. Run Lighthouse again.
 - Record before and after in `docs/perf/`.
+
+#### Phase 6 result (2026-12-06)
+
+- **First Lighthouse run** (mobile, Lighthouse 13.7.0 in Playwright's Chromium, all ten pages on 8090): performance
+  98–99, accessibility 100, best practices 100, SEO 100; 32–39 requests and 235–329 KiB per page, 126 KiB of scripts.
+- **Target (set from that run):** performance ≥ 95 on every page, LCP ≤ 2.5 s, CLS ≤ 0.1, accessibility 100, SEO 100,
+  best practices ≥ 90. Checked by `tests/helpers/lighthouse.mjs` (60 checks) in `content-isolated`.
+- **Changes (`inc/performance.php`, theme only, no database change):** no Elementor frontend scripts, jQuery UI,
+  Hello's frontend script, and so no jQuery / jQuery Migrate on the public pages (the editor and its preview keep
+  them); Contact Form 7's script and style only on the two contact pages; only the first image loads early, every
+  other image is lazy (Elementor's image loading, which loaded three images early and wrote `loading="lazy"` twice, is
+  switched off through a `pre_option_` filter; WordPress's threshold set to 1). The photos were already WebP.
+- **After:** performance 98–100, 17–26 requests, 106–216 KiB, 0 KiB of scripts (15 KiB on the contact pages). Table:
+  `docs/perf/README.md`, raw data `docs/perf/before.json` / `after.json`.
+- **Tests:** `tests/helpers/check_perf.py` (120 markup checks) — red on 8090 before the code (64 of 120 failed: CF7 on
+  every page, eager images, duplicated `loading`, the Elementor / jQuery scripts), then 120/120 on 8090; page checks
+  579/579 on 8090; `content-isolated` 3121/3121. The responsive checks of the plan (no horizontal scroll at 375 px,
+  contrast with axe at 375 and 1440 px, the service cards in 2 columns at 375 px) already existed and stay green.
+- **Agents:** `code-reviewer`: no critical or high; minor R124–R129; R130 (CLS 0.093 on one page) noted from the Lighthouse runs.
+
+| # | File | Finding (Phase 6) |
+|---|---|---|
+| R124 | `inc/performance.php` | The form is found only in the page's content or its own Elementor data: a form placed in an Elementor template or the footer would lose Contact Form 7's script and style (CF7's documented alternative: `wpcf7_load_js` off and enqueue when the form is printed) |
+| R125 | `check_perf.py` | Nothing checks the assumption "no widget needs Elementor's scripts" (no `elementor-invisible`, no animation settings, widget types on an allow-list, no background image on a container) |
+| R126 | `inc/performance.php` | A comment about jQuery is attached to nothing (cosmetic) |
+| R127 | `inc/performance.php` | Elementor's setting "Optimized Image Loading" shows as off and cannot be turned on (the filter wins); the README / client guide could say so |
+| R128 | `content-isolated`, `lighthouse.mjs` | The target 95 is below the current 98–100, so a small slowdown passes; stable limits (requests ≤ 30, script KiB) would catch more |
+| R129 | `lighthouse.mjs` | Fixed DevTools port 9339 (127.0.0.1 only) could collide with a parallel run |
+| R130 | `/confidentialite/` | CLS 0.093 on the French privacy page (limit 0.1), the same in both runs; preloading the heading font would likely lower it |
 
 ### Phase 7 — Documentation and final check
 
