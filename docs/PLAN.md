@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **All phases (0–7) complete, and the owner's follow-up done** (2026-12-06): R118, R130, R134 fixed; the other findings listed in the README; backups moved out of the project; secret check passed; private GitHub repository created and first push made |
-| Next step | Nothing planned. Any change: tests first, a fresh verified dump before a write to the working database |
+| Current phase | **Preparing the public release** (2026-12-06): R139–R142 fixed (see "Before going public") |
+| Next step | Screenshots, README showcase, pre-publication check; then the owner makes the repository public |
 | Blocked on | Nothing |
+| Decided (2026-12-06, before going public) | R139–R142 fixed; see "Before going public" |
+| Tests (2026-12-06, R139–R142) | `ci` 42 (new), `scaffold` 172, `content-isolated` 3188 (before the review's allow-list change), `env` 603, `wp-cli` 138 — all passed. Red first: `ci` 24 failed before the code; the review's `.gitattributes` bypass 4 failed before its fix; the `.gitleaksignore` case failed on the first version of the script; CORS on uploaded files shown on 8090 and on a throwaway Caddy before the change |
 | Decided (2026-12-06, after Phase 7) | See "Owner's decisions after Phase 7" |
 | Tests (2026-12-06, after Phase 7) | `content-isolated` 3184, `install-isolated` 224, `rebuild-isolated` 15, `backup-isolated` 88, `env` 603, `wp-cli` 138, `scaffold` 170, `local-env` 47 — all passed. On 8090: pages 579/579, SEO 203/203, speed 130/130, Lighthouse 60/60 (CLS 0), no CSP violation (20/20), the contact page at localhost:8090 loads with no CSP violation or failed request |
 | Decided (2026-12-06, Phase 7) | README sections (SEO, Speed, Backup and restore, Security headers, Known limitations, Moving to a real site), CREDITS, client guide `docs/CLIENT-GUIDE.md`; `scripts/backup.sh` and `scripts/restore.sh` (restore tested only on throwaway servers); Permissions-Policy and Content-Security-Policy in Caddy (public self-only, SVG sandbox R85, editor-safe policy for admin, login and preview), live on 8090 after a restart. Details: "Phase 7 result" |
@@ -1361,6 +1363,33 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 - **Server-side scan:** `.github/workflows/gitleaks.yml` runs gitleaks 8.30.1 (checked against the release
   checksums) over the full history on every push and pull request. GitHub push protection for a private repository
   needs GitHub Advanced Security (paid); not enabled.
+
+#### Before going public (2026-12-06)
+
+The owner asked to close R139–R142 before the repository is made public (no push, no change to the working database
+or `wp-config.php` without a separate go-ahead).
+
+- **R139 fixed:** `actions/checkout` pinned to `11d5960a326750d5838078e36cf38b85af677262` (v4.4.0, checked as a commit
+  through the GitHub API), `persist-credentials: false`, `timeout-minutes: 10`.
+- **R140 fixed:** the gitleaks 8.30.1 archive is checked against a SHA-256 written in the workflow. Its value came
+  from GitHub's own digest of the release asset (API) and matched a separate download and the release's checksums
+  file. The checksums file is no longer used.
+- **R141 fixed:** the workflow runs `.github/gitleaks-scan.sh` as it is on the default branch (`git show`); the script
+  takes `.gitleaks.toml` and `.gitleaksignore` from the default branch, ignores `gitleaks:allow`, runs `git log` with
+  `--text` (a `.gitattributes` with `-diff` or `binary` hid every secret: found by the security review, red first),
+  replaces the checkout's `.gitleaksignore` (gitleaks 8.30.1 always reads it from the scanned folder, found by the
+  test) and fails a pull request that changes any of these files or the workflow. It refuses to run outside GitHub
+  Actions. Tested offline in throwaway repositories (`tests/ci.test.sh`). Not covered, in the README: a pull request
+  that edits the workflow itself, a direct push to `main`; branch protection closes both.
+- **R142 fixed:** CORS only on fonts and SVG under `/wp-content/themes|plugins|mu-plugins/` (an allow-list); nothing
+  under uploads, in any case. `Vary: Origin` is not needed (fixed value). Applied on 8090 by `stop.sh` / `start.sh`
+  (no database change).
+- **Agents:** `security-reviewer`: 1 high (the `.gitattributes` bypass, fixed with tests), 1 medium (direct push to
+  `main`, documented), 2 low (fixed: allow-list instead of a deny-list for CORS, though Caddy already cleans `//`,
+  `/./` and `..` before matching, shown on a throwaway Caddy; `rm` before copying the ignore file). `code-reviewer`: no
+  critical or high; medium: the `/themes/../uploads/` probe depends on Caddy cleaning the path (shown, and checked in
+  `content-isolated`); low fixed: CI-only guard in the script, the `${{` check requires a `run:` block, setup helpers
+  stop the test on error; low kept: the fingerprint check comes after its use (cosmetic).
 
 ## Acceptance criteria (tests are built from these)
 

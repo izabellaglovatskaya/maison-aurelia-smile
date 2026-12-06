@@ -26,8 +26,10 @@ http://127.0.0.1:${MAS_SITE_PORT}, http://localhost:${MAS_SITE_PORT} {
 
 	# The site answers at 127.0.0.1 and at localhost (same port), and WordPress writes its links with 127.0.0.1: both
 	# addresses count as the site in the policies below (R134). Fonts and CSS masks (the SVG icons) are fetched with
-	# CORS, so a page opened at localhost may use the ones served from 127.0.0.1.
-	@cors path_regexp cors (?i)^/wp-content/.+\.(woff2?|ttf|otf|svg)$
+	# CORS, so a page opened at localhost may use the ones served from 127.0.0.1. Only the themes' and plugins' own
+	# files (an allow-list): nothing under uploads/ (what editors upload) gets CORS (R142). The value is fixed, not
+	# taken from the request's Origin, so no "Vary: Origin" is needed.
+	@cors path_regexp cors (?i)^/wp-content/(themes|plugins|mu-plugins)/.+\.(woff2?|ttf|otf|svg)$
 	header @cors Access-Control-Allow-Origin "http://localhost:${MAS_SITE_PORT}"
 
 	# Content-Security-Policy, exactly one per response (Phase 7):

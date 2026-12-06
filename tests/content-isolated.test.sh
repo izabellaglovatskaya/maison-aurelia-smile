@@ -761,6 +761,25 @@ check "R134: a font file allows the localhost page (Access-Control-Allow-Origin:
 curl -s -D "$TMP/icon-cors-headers.txt" -o /dev/null --noproxy '*' --max-time 15 -H "Origin: http://localhost:$SITE_PORT" "$SVG_URL"
 check "R134: an SVG icon (used as a CSS mask) allows the localhost page too, and keeps its sandbox policy" \
   'sec_header "$TMP/icon-cors-headers.txt" access-control-allow-origin "http://localhost:$SITE_PORT" && sec_header "$TMP/icon-cors-headers.txt" content-security-policy "$CSP_SVG"'
+# R142: CORS only for the theme's and plugins' own fonts and icons. Files in uploads (what editors upload) never get
+# it, and an uploaded SVG keeps the sandbox policy. The probe files live in this copy's uploads only.
+printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>\n' > "$P/wp-content/uploads/mas-cors-probe.svg"
+printf 'wOF2' > "$P/wp-content/uploads/mas-cors-probe.woff2"
+for f in svg woff2; do
+  curl -s -D "$TMP/up-$f-headers.txt" -o /dev/null --noproxy '*' --max-time 15 -H "Origin: http://localhost:$SITE_PORT" "$ORIGIN/wp-content/uploads/mas-cors-probe.$f"
+  check "R142: an uploaded .$f file is served (200) without Access-Control-Allow-Origin" \
+    'grep -qiE "^HTTP/[0-9.]+ 200" "$TMP/up-$f-headers.txt" && ! grep -qi "^access-control-allow-origin:" "$TMP/up-$f-headers.txt"'
+done
+check "R142: an uploaded SVG keeps the sandbox Content-Security-Policy" 'sec_header "$TMP/up-svg-headers.txt" content-security-policy "$CSP_SVG"'
+curl -s -D "$TMP/up-case-headers.txt" -o /dev/null --noproxy '*' --max-time 15 -H "Origin: http://localhost:$SITE_PORT" "$ORIGIN/wp-content/UPLOADS/mas-cors-probe.svg"
+check "R142: no Access-Control-Allow-Origin under /wp-content/UPLOADS/ either (any case)" \
+  '! grep -qi "^access-control-allow-origin:" "$TMP/up-case-headers.txt"'
+for q in "//uploads/" "/./uploads/" "/themes/../uploads/"; do
+  curl -s --path-as-is -D "$TMP/up-odd-headers.txt" -o /dev/null --noproxy '*' --max-time 15 -H "Origin: http://localhost:$SITE_PORT" "$ORIGIN/wp-content${q}mas-cors-probe.svg"
+  check "R142: no Access-Control-Allow-Origin for an uploaded SVG asked as /wp-content${q}…" \
+    '! grep -qi "^access-control-allow-origin:" "$TMP/up-odd-headers.txt"'
+done
+rm -f "$P/wp-content/uploads/mas-cors-probe.svg" "$P/wp-content/uploads/mas-cors-probe.woff2"
 check "no tracked file uses light oak #D9BE9A or dark walnut #5B4636 (only the tests, which forbid them, and the plan's history name them)" \
   '! (cd "$ROOT" && git grep -qiE "D9BE9A|5B4636" -- . ":!tests/" ":!docs/PLAN.md")'
 for f in home.fr.json home.en.json; do

@@ -224,8 +224,9 @@ check "the 64-hex scan flags a literal of 64 hex characters and ignores 63 and 6
   '[ "$(hex64_literals "$FX/hex64.txt" "$FX/hex63.txt" "$FX/hex65.txt")" = "$FX/hex64.txt" ]'
 # Every file git tracks or would add (not the ignored ones: .env.local, public/, .cache/). Obviously fake fixtures built
 # from a repeated pattern ("ab" * 32) are produced at run time and so never sit in a file as a literal.
-check "no 64-hex literal (a form key) is committed anywhere in the repository" \
-  '[ -z "$(git -C "$ROOT" ls-files -co --exclude-standard -z | (cd "$ROOT" && xargs -0 grep -lE "(^|[^a-f0-9])[a-f0-9]{64}([^a-f0-9]|$)" 2>/dev/null))" ]'
+# One exception: the pinned SHA-256 of the gitleaks archive, on its own "sha=" line of the CI workflow (R140).
+check "no 64-hex literal (a form key) is committed anywhere in the repository (only the workflow's pinned gitleaks sha= line)" \
+  '[ -z "$(git -C "$ROOT" ls-files -co --exclude-standard -z | (cd "$ROOT" && xargs -0 grep -nE "(^|[^a-f0-9])[a-f0-9]{64}([^a-f0-9]|$)" 2>/dev/null) | grep -vE "^\.github/workflows/gitleaks\.yml:[0-9]+: +sha=[0-9a-f]{64}$")" ]'
 check "tests build fake keys from a repeated pattern, never from a literal" \
   '! grep -rEl "(^|[^a-f0-9])[a-f0-9]{64}([^a-f0-9]|$)" "$ROOT/tests" 2>/dev/null | grep -q .'
 check "no script prints FORM_HMAC_KEY (no echo, printf to stdout or mas_info of its value)" \
@@ -241,8 +242,10 @@ for t in "Backup and restore" "Security headers" "Known limitations" "Moving to 
 done
 check "the known limitations list every open finding: R96–R98, R101–R103, R107, R108, R110–R117, R119–R129, R131–R133, R135–R138" \
   '( sec=$(readme_section "Known limitations"); for r in R96 R97 R98 R101 R102 R103 R107 R108 R110 R111 R112 R113 R114 R115 R116 R117 R119 R120 R121 R122 R123 R124 R125 R126 R127 R128 R129 R131 R132 R133 R135 R136 R137 R138; do printf "%s" "$sec" | grep -qw "$r" || exit 1; done )'
-check "the fixed findings R118 (price range), R130 (layout shift) and R134 (localhost) are not listed as limitations" \
-  '! readme_section "Known limitations" | grep -qwE "R118|R130|R134"'
+check "the fixed findings R118 (price range), R130 (layout shift), R134 (localhost) and R139–R142 (CI, CORS) are not listed as limitations" \
+  '! readme_section "Known limitations" | grep -qwE "R118|R130|R134|R139|R140|R141|R142"'
+check "the README test table lists every test suite in tests/" \
+  '( for f in "$ROOT"/tests/*.test.sh; do grep -qF "tests/$(basename "$f")" "$R" || exit 1; done )'
 check "the README backup section names backup.sh, restore.sh, --with-config and the safety backup" \
   'sec=$(readme_section "Backup and restore"); printf "%s" "$sec" | grep -q "scripts/backup.sh" && printf "%s" "$sec" | grep -q "scripts/restore.sh" && printf "%s" "$sec" | grep -q -- "--with-config" && printf "%s" "$sec" | grep -qi "backup of the current state"'
 check "the README security section names CSP, Permissions-Policy and the SVG sandbox (R85)" \

@@ -1,6 +1,11 @@
-# Server-side secret scan (planned "with the first push"): gitleaks over the full history on every push and pull
-# request, with the project rules in .gitleaks.toml. The local pre-commit hook (.githooks/pre-commit) runs the same
-# scan before each commit; this job catches a commit made without the hook.
+# Server-side secret scan: gitleaks over the full history on every push and pull request. The local pre-commit hook
+# (.githooks/pre-commit) runs gitleaks before each commit; this job catches a commit made without the hook.
+#   - R139: actions are pinned to a commit hash (the version in the comment); the checkout keeps no token; time limit.
+#   - R140: the gitleaks archive is checked against a SHA-256 written here, taken from GitHub's own digest of the
+#     release asset and checked against a separate download and the release's checksums file (2026-12-06). A changed
+#     release cannot pass; to update gitleaks, change the version and the hash together.
+#   - R141: the scan script, the rules (.gitleaks.toml) and the ignore file come from the default branch, so a pull
+#     request cannot weaken them for itself; see .github/gitleaks-scan.sh.
 name: gitleaks
 
 on:
@@ -13,18 +18,28 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - name: Install gitleaks 8.30.1 (checked against the release's checksums)
+          persist-credentials: false
+      - name: Install gitleaks 8.30.1 (pinned SHA-256)
         run: |
           set -euo pipefail
           v=8.30.1
-          base="https://github.com/gitleaks/gitleaks/releases/download/v$v"
-          curl -fsSLO "$base/gitleaks_${v}_linux_x64.tar.gz"
-          curl -fsSLO "$base/gitleaks_${v}_checksums.txt"
-          grep " gitleaks_${v}_linux_x64.tar.gz\$" "gitleaks_${v}_checksums.txt" | sha256sum -c -
-          tar -xzf "gitleaks_${v}_linux_x64.tar.gz" gitleaks
-      - name: Scan the full history
-        run: ./gitleaks git --redact --no-banner --config .gitleaks.toml .
+          sha=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          f="gitleaks_${v}_linux_x64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v$v/$f"
+          echo "$sha  $f" | sha256sum -c -
+          tar -xzf "$f" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan the full history with the default branch's rules
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          git show "refs/remotes/origin/$DEFAULT_BRANCH:.github/gitleaks-scan.sh" > "$RUNNER_TEMP/gitleaks-scan.sh"
+          bash "$RUNNER_TEMP/gitleaks-scan.sh"

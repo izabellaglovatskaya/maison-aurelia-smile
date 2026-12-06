@@ -68,6 +68,12 @@ the project rules in `.gitleaks.toml`, which also catch plain passwords. The com
 - it contains any `.env*` file other than `.env.local.example`;
 - gitleaks is not installed.
 
+On GitHub, `.github/workflows/gitleaks.yml` scans the full history again on every push and pull request. Its actions
+are pinned to commit hashes and the gitleaks archive to its SHA-256. The scan script, the rules and the ignore file
+always come from the default branch. `gitleaks:allow` comments and a `.gitattributes` that hides file contents from
+`git log` have no effect, and a pull request that changes the rules fails (`.github/gitleaks-scan.sh`, tested by
+`tests/ci.test.sh`). See "Known limitations" for what only branch protection can stop.
+
 ## Run locally
 
 Everything listens on `127.0.0.1` only.
@@ -122,6 +128,7 @@ listen on localhost only:
 | Command | Checks | Needs |
 |---|---|---|
 | `sh tests/scaffold.test.sh` | git settings, ignore rules, the pre-commit hook | git, gitleaks |
+| `bash tests/ci.test.sh` | the GitHub secret-scan workflow: pinned actions and gitleaks hash, no kept token, time limit; the scan script in throwaway repositories (rules, ignore file and script from the default branch; weakened rules, `.gitleaksignore` and `gitleaks:allow` in a pull request do not hide a secret) | gitleaks |
 | `bash tests/env.test.sh` | `.env.local` loading and guards, password generation, the allowed keys, duplicate keys and pinned local values, the Mailpit Host-header guard, the rebuild confirmation (with a fake database and curl) | nothing running |
 | `bash tests/wp-cli.test.sh` | the WP-CLI wrapper `mas_wp`: only allow-listed environment variables reach PHP and WP-CLI, fixed binaries, working directory and config, no caller config files, passwords only on stdin (`--prompt`), never in arguments (with a fake PHP); one read-only `wp cli info` with the real WP-CLI | PHP and WP-CLI installed for the last check (otherwise it is skipped out loud) |
 | `bash tests/rebuild-isolated.test.sh` | the real rebuild against a throwaway MariaDB server on port 33307 in a temporary directory | MariaDB installed |
@@ -265,9 +272,9 @@ Caddy (`config/Caddyfile.tpl`) sends on every response, each header exactly once
   - SVG files under `/wp-content/`: sandboxed, they run and load nothing when opened on their own (R85);
   - the admin, the login page and the Elementor preview: only `frame-ancestors` (the site's two addresses),
     `object-src 'none'` and `base-uri 'self'`, so the editor keeps working.
-- `Access-Control-Allow-Origin: http://localhost:8090` on fonts and SVG icons under `/wp-content/`: WordPress writes
-  its links with `127.0.0.1`, so a page opened at `localhost` loads them from the other address (R134; the booking
-  form works at both addresses, tested).
+- `Access-Control-Allow-Origin: http://localhost:8090` on the theme's and plugins' fonts and SVG icons: WordPress
+  writes its links with `127.0.0.1`, so a page opened at `localhost` loads them from the other address (R134; the
+  booking form works at both addresses, tested). Nothing under `/wp-content/uploads/` gets it (R142).
 - No HSTS: the local site is plain HTTP. A real site needs HTTPS and then HSTS.
 
 A running Caddy keeps its old headers until `bash scripts/stop.sh && bash scripts/start.sh`.
@@ -309,10 +316,9 @@ Accepted for this demo; each one is listed with its number in [docs/PLAN.md](doc
 - **Security headers:** optional extra headers are not set (`Cross-Origin-Opener-Policy`,
   `Cross-Origin-Resource-Policy`, `X-Permitted-Cross-Domain-Policies`, hiding `Server`) (R132); the Customizer's
   preview and a bare `?elementor-preview` without a value are not tested against the policies (R133).
-- **Review notes after the follow-ups:** the CI workflow uses `actions/checkout@v4` by tag, not by commit hash,
-  keeps the checkout token, and has no time limit (R139); it trusts the checksums file of the same gitleaks release
-  (R140); a pull request could change `.gitleaks.toml` itself, branch protection would prevent it (R141); the CORS
-  header also covers SVG files in uploads, and has no `Vary: Origin` (harmless with a fixed value) (R142).
+- **CI secret scan:** a pull request that edits the workflow file itself decides what its own run does (its check
+  fails and shows the change), and a direct push to `main` is scanned with the rules it brings. Branch protection on
+  `main` (changes only through pull requests, with a required review) closes both; it is a GitHub setting.
 - **Documentation:** the "Booking form" section keeps its own short list of spam-protection limitations next to this
   one; keep both in step (R135).
 
