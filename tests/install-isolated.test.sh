@@ -42,6 +42,7 @@ mail_delete() {
     "$MAILPIT/api/v1/search?query=subject%3A%22$MAIL_MARK%22" 2>/dev/null
 }
 cleanup() {
+  [ -d "$P" ] && chmod u+w "$P" 2>/dev/null  # the R105 read-only-folder case, if the test stopped inside it
   [ -n "$SAMPLER" ] && kill "$SAMPLER" 2>/dev/null
   mail_delete
   [ -f "$P/scripts/stop.sh" ] && bash "$P/scripts/stop.sh" >/dev/null 2>&1
@@ -322,23 +323,97 @@ run_setkey() {
   RC_SETKEY=$?
   kill "$SAMPLER" 2>/dev/null; wait "$SAMPLER" 2>/dev/null; SAMPLER=""
 }
+# R105: set-form-key.sh never rewrites wp-config.php in place. When the file changes, it first keeps a backup copy of the old
+# file in backups/ (mode 600, folder 700; git-ignored, outside the web root public/), then writes the new file to a temporary
+# file next to it and renames it over wp-config.php (atomic: a new inode). Nothing changes when no backup can be made.
+backup_count() { find "$P/backups" -maxdepth 1 -type f -name 'wp-config.php.*' 2>/dev/null | grep -c .; }
+newest_backup() { ls -t "$P/backups"/wp-config.php.* 2>/dev/null | head -n 1; }
+# The copy root's entries other than backups/: any file left next to wp-config.php changes this list, whatever its name.
+root_list() { ls -A "$P" | grep -vx backups; }
+stray_tmp() { root_list | diff -q - "$TMP/root-list-pre.txt" >/dev/null 2>&1 && echo 0 || echo 1; }
+cfg_inode() { stat -f %i "$P/wp-config.php"; }
+# backup_checks LABEL: the checks after a run that changed wp-config.php (CFG_PRE, INODE_PRE, BK_PRE set before the run).
+backup_checks() {
+  check "R105 ($1): wp-config.php was replaced by a rename (new inode), not rewritten in place" '[ -n "$INODE_PRE" ] && [ "$(cfg_inode)" != "$INODE_PRE" ]'
+  check "R105 ($1): exactly one new backup in backups/, mode 600, folder mode 700, byte-identical to wp-config.php before the run" \
+    '[ "$(backup_count)" = $(( BK_PRE + 1 )) ] && [ "$(stat -f %Lp "$(newest_backup)")" = 600 ] && [ "$(stat -f %Lp "$P/backups")" = 700 ] && [ "$(shasum < "$(newest_backup)")" = "$CFG_PRE" ]'
+  check "R105 ($1): the output names the backup file (its path only) and no temporary file is left next to wp-config.php" \
+    'contains "$TMP/setkey.txt" "backups/wp-config.php." && [ "$(stray_tmp)" = 0 ]'
+}
+before_run() { CFG_PRE=$(shasum < "$P/wp-config.php"); INODE_PRE=$(cfg_inode); BK_PRE=$(backup_count); root_list > "$TMP/root-list-pre.txt"; }
+check "R105: the backups/ folder is git-ignored and outside the web root (Caddy serves public/ only)" \
+  'grep -qx "/backups/" "$ROOT/.gitignore" && grep -qE "^[[:space:]]*root \* \"[$][{]MAS_ROOT[}]/public\"" "$ROOT/config/Caddyfile.tpl"'
+check "R105: the helper renames a temporary file over wp-config.php (static; the inode checks below are the real proof)" \
+  'grep -q "rename(" "$ROOT/scripts/wp/set-form-key.php"'
 wpx config delete MAS_FORM_HMAC_KEY --type=constant >/dev/null 2>&1
 check "(setup) the constant was removed from the copy's wp-config.php" '[ "$(define_count)" = 0 ] && [ "$(key_ok)" != yes ]'
+before_run
 run_setkey
 check "set-form-key.sh succeeds when the constant is missing" '[ "$RC_SETKEY" = 0 ]'
 check "...and sets it to the key of .env.local, once" '[ "$(key_ok)" = yes ] && [ "$(define_count)" = 1 ]'
 check "...wp-config.php keeps mode 600" '[ "$(stat -f %Lp "$P/wp-config.php")" = 600 ]'
 check "...it prints no secret and no process had one in its arguments" 'no_secret_in "$TMP/setkey.txt" && [ ! -s "$TMP/ps-leak.txt" ]'
+backup_checks "constant added"
 wpx config set MAS_FORM_HMAC_KEY "$(printf 'ab%.0s' $(seq 1 32))" --type=constant >/dev/null 2>&1
 check "(setup) the constant now holds another value" '[ "$(define_count)" = 1 ] && [ "$(key_ok)" = no ]'
+before_run
 run_setkey
 check "set-form-key.sh updates a different value to the key of .env.local, still one define, mode 600" \
   '[ "$RC_SETKEY" = 0 ] && [ "$(key_ok)" = yes ] && [ "$(define_count)" = 1 ] && [ "$(stat -f %Lp "$P/wp-config.php")" = 600 ]'
 check "...it prints no secret and no process had one in its arguments" 'no_secret_in "$TMP/setkey.txt" && [ ! -s "$TMP/ps-leak.txt" ]'
+backup_checks "value changed"
 CFG_BEFORE=$(shasum < "$P/wp-config.php")
+before_run
 run_setkey
 check "a second run succeeds and leaves wp-config.php byte-identical (idempotent)" \
   '[ "$RC_SETKEY" = 0 ] && [ "$(shasum < "$P/wp-config.php")" = "$CFG_BEFORE" ] && [ "$(define_count)" = 1 ] && [ "$(key_ok)" = yes ]'
+check "R105: ...the unchanged file is not touched (same inode), no backup is made and no temporary file is left" \
+  '[ "$(cfg_inode)" = "$INODE_PRE" ] && [ "$(backup_count)" = "$BK_PRE" ] && [ "$(stray_tmp)" = 0 ]'
+# R105 failures: no backup possible (backups is a file), the folder is read-only, wp-config.php is a symbolic link.
+# Each time wp-config.php must stay exactly as it was and no temporary file may be left.
+wpx config set MAS_FORM_HMAC_KEY "$(printf 'cd%.0s' $(seq 1 32))" --type=constant >/dev/null 2>&1
+mv "$P/backups" "$TMP/backups.saved" && : > "$P/backups"
+before_run
+run_setkey
+check "R105: when no backup can be made (backups is a file), set-form-key.sh fails, says so, and changes nothing" \
+  '[ "$RC_SETKEY" != 0 ] && contains "$TMP/setkey.txt" "backup" && [ "$(shasum < "$P/wp-config.php")" = "$CFG_PRE" ] && [ "$(cfg_inode)" = "$INODE_PRE" ] && [ "$(stray_tmp)" = 0 ] && [ "$(key_ok)" = no ]'
+check "R105: ...it prints no secret" 'no_secret_in "$TMP/setkey.txt" && [ ! -s "$TMP/ps-leak.txt" ]'
+rm -f "$P/backups" && mv "$TMP/backups.saved" "$P/backups"
+# R105 (security review): a backups/ that is a symbolic link (here to a folder outside the copy) is refused too, and
+# nothing is written through it.
+mv "$P/backups" "$TMP/backups.saved" && mkdir -p "$TMP/elsewhere" && ln -s "$TMP/elsewhere" "$P/backups"
+before_run
+run_setkey
+check "R105: when backups is a symbolic link, set-form-key.sh fails, says so, writes nothing through it, and changes nothing" \
+  '[ "$RC_SETKEY" != 0 ] && contains "$TMP/setkey.txt" "backup" && [ -z "$(ls -A "$TMP/elsewhere")" ] && [ "$(shasum < "$P/wp-config.php")" = "$CFG_PRE" ] && [ "$(cfg_inode)" = "$INODE_PRE" ] && [ "$(stray_tmp)" = 0 ]'
+rm -f "$P/backups" && rm -rf "$TMP/elsewhere" && mv "$TMP/backups.saved" "$P/backups"
+check "R105 (security review): the helper sets umask 077 itself, so the temporary file and the backup are never readable by others, whoever calls it" \
+  'grep -qE "umask\( *0077 *\)" "$ROOT/scripts/wp/set-form-key.php"'
+P_MODE=$(stat -f %Lp "$P")
+chmod 555 "$P"
+before_run
+run_setkey
+chmod "$P_MODE" "$P"
+check "R105: when no temporary file can be made next to wp-config.php (read-only folder), it fails, says so, and changes nothing" \
+  '[ "$RC_SETKEY" != 0 ] && contains "$TMP/setkey.txt" "temporary" && [ "$(shasum < "$P/wp-config.php")" = "$CFG_PRE" ] && [ "$(cfg_inode)" = "$INODE_PRE" ] && [ "$(stray_tmp)" = 0 ] && [ "$(backup_count)" = "$BK_PRE" ]'
+check "R105: ...the folder has its mode back and the output shows no secret" '[ "$(stat -f %Lp "$P")" = "$P_MODE" ] && no_secret_in "$TMP/setkey.txt"'
+mkdir -p "$TMP/linktest" && cp -p "$P/wp-config.php" "$TMP/linktest/real.php" && ln -s real.php "$TMP/linktest/wp-config.php"
+LINK_SUM=$(shasum < "$TMP/linktest/real.php"); BK_PRE=$(backup_count)
+(cd "$P" && . scripts/lib/common.sh && mas_load_env && printf '%s\n' "$FORM_HMAC_KEY" \
+  | mas_wp eval-file "$P/scripts/wp/set-form-key.php" "$TMP/linktest/wp-config.php" --skip-wordpress) > "$TMP/setkey-link.txt" 2>&1
+RC_LINK=$?
+check "R105: the helper refuses a wp-config.php that is a symbolic link; the link and its target stay as they were" \
+  '[ "$RC_LINK" != 0 ] && [ -L "$TMP/linktest/wp-config.php" ] && [ "$(shasum < "$TMP/linktest/real.php")" = "$LINK_SUM" ] && no_secret_in "$TMP/setkey-link.txt"'
+check "R105: ...and leaves no temporary file next to the link and makes no backup" \
+  '[ "$(ls -A "$TMP/linktest" | grep -c .)" = 2 ] && [ "$(backup_count)" = "$BK_PRE" ]'
+rm -rf "$TMP/linktest"
+before_run
+run_setkey
+check "R105: a normal run afterwards sets the key again (one define, mode 600, one more backup)" \
+  '[ "$RC_SETKEY" = 0 ] && [ "$(key_ok)" = yes ] && [ "$(define_count)" = 1 ] && [ "$(stat -f %Lp "$P/wp-config.php")" = 600 ] && [ "$(backup_count)" = $(( BK_PRE + 1 )) ]'
+check "R105: the README says set-form-key.sh keeps a backup of wp-config.php in backups/ (mode 600) and replaces the file atomically" \
+  'grep -qE "backups/" "$ROOT/README.md" && grep -qiE "atomic" "$ROOT/README.md" && grep -q "set-form-key.sh" "$ROOT/README.md"'
+CFG_BEFORE=$(shasum < "$P/wp-config.php")
 # Refusal without FORM_HMAC_KEY: wp-config.php stays as it is.
 cp -p "$P/.env.local" "$TMP/env.with-key"
 grep -v '^FORM_HMAC_KEY=' "$TMP/env.with-key" > "$P/.env.local"; chmod 600 "$P/.env.local"

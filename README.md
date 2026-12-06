@@ -143,16 +143,39 @@ The Contact page has a booking form (Contact Form 7). Its two forms are kept in 
   7's "spam" answer and sends no mail:
   - The form has a honeypot: a hidden field that real visitors never see or fill in.
   - A form sent less than 3 seconds after the page was shown, or more than 2 hours after, is refused (the page
-    carries a signed time; nothing is stored for it).
+    carries a signed time with a random part).
+  - The form's token is single-use: once a request's mail is sent, the same token is refused. To know that, the site
+    keeps a fingerprint of each used token (an HMAC with the secret key; not the token, nothing about the visitor)
+    until the token would be too old anyway, at most 2 hours. A request refused by the field checks, or whose mail
+    could not be sent, does not use up its token, so the visitor can correct the form or simply send it again. A
+    page cache would serve one token to every visitor: keep the contact pages out of any cache.
   - At most 5 requests per hour are accepted from one IP address; the address is kept only as an HMAC with a secret
-    key, with a counter, for at most one hour. Expired entries are deleted by the next request and by an hourly
-    WordPress cron job (WP-cron runs when the site is visited).
+    key, with a counter, for at most one hour.
+  - Expired entries (rate-limit counters and used-token fingerprints) are deleted by the next request that passes
+    the field checks (Contact Form 7 runs the spam checks only then) and by an hourly WordPress cron job (WP-cron
+    runs when the site is visited).
   - The limit of 5 can be changed with the constant MAS_FORM_RATE_LIMIT in `wp-config.php` (the tests use it).
-  - A message with a link (`http://`, `https://`, `ftp://`, `www`, HTML or BBCode links) is refused with a message.
+  - A message with a link is refused with a message: `http://`, `https://`, `ftp://`, `www`, HTML or BBCode links,
+    a bare domain name such as `example.com` or `example.ch/page` (common top-level domains), and disguised links
+    such as `hxxp://` or `example[.]com`. Email addresses, abbreviations (`p.ex.`) and numbers (`12.03`) are fine.
+- **Known limitations of the spam protection** (accepted for this demo, not fixed):
+  - The rate-limit counter and the used-token fingerprint are read, then written, without a lock: requests sent in
+    parallel, at the same time, can pass the limit by a few or use one token more than once.
+  - Each IPv6 address is counted on its own. A client that owns a whole IPv6 /64 network can change its address
+    inside it and get a new counter each time.
+  - An expired entry is no longer used, but its row stays in the database until the next request that passes the
+    field checks or the next WP-cron run, which needs a visit to the site. Strict removal on the hour without
+    visitors needs a system scheduler (Phase 7).
+  - The link check is a heuristic: a domain with an unusual top-level domain or other disguises can still pass.
 - **The form's secret key:** the key FORM_HMAC_KEY lives in `.env.local` and never in git; `init-env.sh` creates it
   and `install.sh` writes it into `wp-config.php` as `MAS_FORM_HMAC_KEY` (through standard input, never shown).
   For an older `.env.local`, `bash scripts/init-env.sh --add-missing` adds the key (FORM_HMAC_KEY) and changes no
   other line. On an already installed site, `bash scripts/set-form-key.sh` then puts the key into `wp-config.php`.
+  When the file changes, the script first keeps a backup copy of the old file in `backups/` (mode 600, folder mode
+  700; git-ignored and outside the web root; it holds the database password, so delete old copies when they are not
+  needed), then writes the new file next to it and replaces `wp-config.php` with it atomically (a rename), so a crash
+  or a full disk never leaves a cut file. If no backup can be made, nothing changes. A second run with the same key
+  changes nothing and makes no backup.
   Without a valid key the form refuses every request.
 - **Edit the forms in the repository, not in the Contact Form 7 screen.** Change `content/forms/*.json` and run
   `scripts/content.sh import --force`: the import puts back what the files say, so a change made in the WordPress

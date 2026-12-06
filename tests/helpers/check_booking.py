@@ -2,14 +2,21 @@
 
 Usage: python3 -I -B check_booking.py MODE ORIGIN MARK FR_FORM_ID EN_FORM_ID FR_PAGE_ID EN_PAGE_ID SITE_TITLE [EXTRA...]
   MODE   full   all submissions (valid, invalid, spam, links) with the accented site title, then the cookie checks.
-                EXTRA: OLD_FR OLD_EN NEAR_FR NEAR_EN = correctly signed tokens minted inside the copy by the caller
-                (aged 7300 s: too old; aged 6900 s: still valid). A token is not a secret; the key never reaches this script
+                EXTRA: OLD_FR OLD_EN NEAR_FR NEAR_EN POOL_FILE. The four tokens are correctly signed tokens minted inside the
+                copy by the caller (aged 7300 s: too old; aged 6900 s: still valid). POOL_FILE is a mode 600 file of lines
+                "KIND LANG TOKEN" minted inside the copy with the real key, aged about 600 s: KIND pool = a valid token of
+                the form of LANG (every accepted submission needs its own, R100); KIND old2 = a token of the OLD two-part
+                format TIME.SIG with a valid signature. A token is not a secret; the key never reaches this script
          title  one valid submission, to see how a site title with a comma and a dot but no accent is written in From
-         limit  rate limit: 5 valid French submissions are accepted, the 6th (French) and a 7th (English) are spam
+         limit  rate limit: 5 valid French submissions are accepted, the 6th (French) and a 7th (English) are spam; each
+                of the 7 submissions has its own freshly fetched page token (so the 6th is refused because of the limit,
+                never because of a replayed token)
          one    one valid submission; EXTRA: EXPECTED_STATUS (mail_sent or spam) LANG [TOKEN]: with TOKEN that token is sent
                 as it is (no page fetch, no waiting), without it the page is fetched and the 3 seconds are waited
-Phase 4b: every submission carries the page's own _mas_ts token (fetched once per language, then 3.5 seconds are waited)
-and an empty mas-website (the honeypot).
+         invalid  one INVALID submission (the required email is empty); EXTRA: LANG TOKEN: validation_failed, the email field
+                flagged, no mail. A refused submission must not use up its token (the caller checks that)
+Phase 4b / R100: every submission carries a single-use _mas_ts token TIME.NONCE.SIGNATURE and an empty mas-website (the
+honeypot). A token that was accepted once is spam the second time.
   MARK   a unique random marker of this test run (every submission carries it)
 Prints "PASS name" or "FAIL name"; exit status 0 always (the caller counts the lines). The caller sets the site title
 (wp option update blogname) before the run and puts it back afterwards, and counts the database rows before and after.
@@ -51,14 +58,17 @@ PAGES = {"fr": "/contact/", "en": "/en/contact-us/"}
 SPAM_MSG = {"fr": "L’envoi n’a pas pu être accepté. Veuillez recharger la page et réessayer plus tard, ou appeler la clinique.",
             "en": "Your request could not be accepted. Please reload the page and try again later, or call the clinic."}
 LINK_MSG = {"fr": "Merci de ne pas mettre de lien dans le message.", "en": "Please do not put links in the message."}
-TOKEN_RE = r"^[0-9]{10}\.[a-f0-9]{64}$"
+TOKEN_RE = r"^[0-9]{10}\.[a-f0-9]{16}\.[a-f0-9]{64}$"
+OLD_TOKEN_RE = r"^[0-9]{10}\.[a-f0-9]{64}$"  # the two-part format before R100: refused now, even with a valid signature
 WAIT_SECONDS = 3.5  # a little more than the 3 seconds the server asks for
 RECIPIENT = "rendez-vous@example.com"
 SENDER = "no-reply@example.com"
 
-# Every submission of the full run: 19 valid (13 French, 6 English), 58 invalid (29 per language), 2 name-injection,
-# 14 spam (7 per language), 18 link cases (9 per language) = 111. Update with every case added or removed.
-SUBMISSIONS_IN_FULL_RUN = 111
+# Every submission of the full run: 25 valid (16 French, 9 English), 58 invalid (29 per language), 2 name-injection,
+# 26 spam (13 per language), 4 replay (2 per language: the first accepted, the second with the same token refused),
+# 28 link cases (14 per language) = 143. Update with every case added or removed.
+SUBMISSIONS_IN_FULL_RUN = 143
+ACCEPTED_IN_FULL_RUN = 27  # 25 valid + the 2 first submissions of the replay cases (the 2 name-injection ones may add 2 more)
 
 
 def report(name, ok):
@@ -180,16 +190,47 @@ PHONE_15 = "022 (000) 00.00/12345"
 assert digits(PHONE_6) == 6 and digits(PHONE_15) == 15 and digits(PHONE_OK) == 11
 
 
+class Pool:
+    """The tokens minted by the caller (file of "KIND LANG TOKEN" lines). Each token is handed out once."""
+
+    def __init__(self, path):
+        self.pool, self.old2, self.used, self.short = {"fr": [], "en": []}, {"fr": [], "en": []}, [], 0
+        try:
+            lines = open(path, encoding="utf-8").read().splitlines() if path else []
+        except OSError:
+            lines = []
+        for line in lines:
+            parts = line.split()
+            if len(parts) == 3 and parts[1] in ("fr", "en") and parts[0] in ("pool", "old2"):
+                (self.pool if parts[0] == "pool" else self.old2)[parts[1]].append(parts[2])
+
+    def take(self, lang):
+        """The next unused valid token of the form of LANG ('' when the pool is empty)."""
+        if not self.pool[lang]:
+            self.short += 1
+            return ""
+        tok = self.pool[lang].pop(0)
+        self.used.append(tok)
+        return tok
+
+    def old_format(self, lang):
+        return self.old2[lang][0] if self.old2[lang] else ""
+
+
 class Ctx:
     def __init__(self, origin, mark, ids, pages, near=None):
         self.origin, self.mark, self.ids, self.pages = origin, mark, ids, pages
         self.near = near or {}  # correctly signed tokens aged 6900 s, minted by the caller
 
 
-# The messages that must be refused as links (each holds exactly one of the six forms), and case variants.
-LINK_FORMS = [("http", "Voyez http://example.com"), ("https", "Voyez https://example.com/page"), ("ftp", "Voyez ftp://example.com/f"),
+# The messages that must be refused as links (each holds exactly one link form), and case variants. R104: a bare domain
+# (with or without a path), a disguised scheme (hxxp) and a disguised dot ([.]) count as links too.
+LINK_FORMS = [("domain", "Voyez example.com"), ("domain-path", "Voyez clinique-exemple.ch/rdv"), ("http", "Voyez http://example.com"),
+              ("https", "Voyez https://example.com/page"), ("ftp", "Voyez ftp://example.com/f"),
               ("www", "Voyez www.example.com"), ("anchor", 'Voyez <a href="x">ici'), ("bbcode", "Voyez [url=x]ici"),
-              ("HTTP-upper", "Voyez HTTP://EXAMPLE.COM"), ("WWW-mixed", "Voyez WwW.Example.com"), ("URL-upper", "Voyez [URL]x")]
+              ("hxxp", "Voyez hxxp://exemple"), ("dot-in-brackets", "Voyez exemple[.]com"),
+              ("HTTP-upper", "Voyez HTTP://EXAMPLE.COM"), ("WWW-mixed", "Voyez WwW.Example.com"), ("URL-upper", "Voyez [URL]x"),
+              ("DOMAIN-upper", "Voyez EXAMPLE.ORG")]
 
 
 def link_cases(ctx, lang):
@@ -201,19 +242,36 @@ def link_cases(ctx, lang):
     return out
 
 
-def spam_cases(ctx, lang, tokens, old):
+def three_parts(tok):
+    """TIME, NONCE, SIGNATURE of a valid token ('', '', '' when it has not three parts)."""
+    p = tok.split(".")
+    return tuple(p) if len(p) == 3 else ("", "", "")
+
+
+def spam_cases(ctx, lang, pool, old):
     """(id, token, fields): each must give status spam with the spam message of the page language, and no mail."""
     other = "en" if lang == "fr" else "fr"
-    good = tokens.get(lang, "")
-    sig = good.split(".")[-1] if "." in good else ""
-    forged = good[:-1] + ("0" if good[-1:] != "0" else "1") if sig else "1690000000." + "0" * 64
-    plan = [("honeypot-filled", {"mas-website": "https://example.com/"}),
+    good = pool.take(lang)
+    t, n, g = three_parts(good)
+    forged = ".".join((t, n, g[:-1] + ("0" if g[-1:] != "0" else "1"))) if g else "1690000000." + "0" * 16 + "." + "0" * 64
+    not_hex = ".".join((t, "z" * 16, g)) if g else "1690000000." + "z" * 16 + "." + "0" * 64
+    swapped = ".".join((t, "0123456789abcdef" if n != "0123456789abcdef" else "fedcba9876543210", g)) if g else "1690000000." + "0" * 16 + "." + "0" * 64
+    nonce15 = ".".join((t, n[:15], g)) if g else "1690000000." + "0" * 15 + "." + "0" * 64
+    upper = ".".join((t, n.upper() if n.upper() != n else "ABCDEF0123456789", g)) if g else "1690000000." + "A" * 16 + "." + "0" * 64
+    future = ".".join((str(int(t) + 86400), n, g)) if g else "2690000000." + "0" * 16 + "." + "0" * 64
+    plan = [("honeypot-filled", {"mas-website": "https://example.com/", "_mas_ts": pool.take(lang)}),
             ("token-missing", {"_mas_ts": None}),
             ("token-malformed", {"_mas_ts": "not-a-token"}),
             ("token-forged-signature", {"_mas_ts": forged}),
-            ("token-of-the-other-language-form", {"_mas_ts": tokens.get(other, "")}),
+            ("token-nonce-not-hex", {"_mas_ts": not_hex}),
+            ("token-nonce-swapped-signature-kept", {"_mas_ts": swapped}),
+            ("token-nonce-15-hex", {"_mas_ts": nonce15}),
+            ("token-nonce-uppercase-hex", {"_mas_ts": upper}),
+            ("token-time-in-the-future", {"_mas_ts": future}),
+            ("token-of-the-other-language-form", {"_mas_ts": pool.take(other)}),
             ("token-too-fresh", {"_mas_ts": "FRESH"}),
-            ("token-too-old-7300s", {"_mas_ts": old.get(lang, "")})]
+            ("token-too-old-7300s", {"_mas_ts": old.get(lang, "")}),
+            ("token-old-two-part-format-valid-signature", {"_mas_ts": pool.old_format(lang)})]
     out = []
     for n, over in plan:
         tok = "%ss-%s-%s" % (lang, n, ctx.mark)
@@ -243,6 +301,21 @@ def run_valid_cases(ctx, lang):
     cases.append(dict(id=lang + "-link-lookalikes", token=tok, lang=lang, service=SERVICES[lang][0], primary=False, phone=PHONE_OK,
                       clang="fr", empty_msg=False,
                       fields=base(lang, tok, **{"your-message": "Demande %s : \u00e9crire \u00e0 contact@example.com, par example." % tok})))
+    # R104: an email address written in the message is not a link (the bare-domain check ignores it).
+    tok = "%semailinmsg-%s" % (lang, ctx.mark)
+    cases.append(dict(id=lang + "-email-address-in-message", token=tok, lang=lang, service=SERVICES[lang][0], primary=False, phone=PHONE_OK,
+                      clang="fr", empty_msg=False,
+                      fields=base(lang, tok, **{"your-message": "Demande %s. Mon autre adresse : autre-%s@example.com" % (tok, tok)})))
+    # R104 (review): an email address whose local part ends like a domain (anna.li@, jean.fr@) is not a link either.
+    tok = "%semaildots-%s" % (lang, ctx.mark)
+    cases.append(dict(id=lang + "-email-local-part-like-a-domain", token=tok, lang=lang, service=SERVICES[lang][0], primary=False, phone=PHONE_OK,
+                      clang="fr", empty_msg=False,
+                      fields=base(lang, tok, **{"your-message": "Demande %s : anna.li@example.com ou jean.fr@example.com" % tok})))
+    # R104: abbreviations, decimal numbers and a dot without a space are not a domain.
+    tok = "%sabbrev-%s" % (lang, ctx.mark)
+    cases.append(dict(id=lang + "-abbreviations-not-a-domain", token=tok, lang=lang, service=SERVICES[lang][0], primary=False, phone=PHONE_OK,
+                      clang="fr", empty_msg=False,
+                      fields=base(lang, tok, **{"your-message": "Demande %s : p.ex. le 12.03 vers 9.30, s.v.p., M.Dupont, etc." % tok})))
     tok = "%saged-%s" % (lang, ctx.mark)
     cases.append(dict(id=lang + "-token-6900s-old", token=tok, lang=lang, service=SERVICES[lang][0], primary=False, phone=PHONE_OK,
                       clang="fr", empty_msg=False, fields=base(lang, tok, **{"_mas_ts": ctx.near.get(lang, "")})))
@@ -403,10 +476,22 @@ def bootstrap(origin):
 
 
 def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title, *extra):
-    extra = list(extra) + [""] * 4
+    extra = list(extra) + [""] * 5
     near = {"fr": extra[2], "en": extra[3]} if mode == "full" else {}
+    pool = Pool(extra[4] if mode == "full" else "")
     ctx = Ctx(origin, mark, {"fr": fr_form, "en": en_form}, {"fr": fr_page, "en": en_page}, near)
-    tokens = {} if mode == "one" else bootstrap(origin)
+    tokens = {} if mode in ("one", "invalid", "limit") else bootstrap(origin)
+    if mode == "invalid":
+        lang, override = extra[0] or "fr", extra[1]
+        tok = "invalid-%s-%s" % (lang, mark)
+        f = base(lang, tok, **{"_mas_ts": override, "mas-website": "", "your-email": ""})
+        code, hdrs, js = submit(origin, ctx.ids[lang], ctx.pages[lang], lang, f)
+        found = mp_find(tok, 0)
+        flagged = [x.get("field") for x in js.get("invalid_fields", [])]
+        report("[%s invalid submission] status validation_failed and your-email flagged (status %s, flagged: %s)" % (lang, js.get("status"), " ".join(map(str, flagged)) or "none"),
+               code == 200 and js.get("status") == "validation_failed" and "your-email" in flagged)
+        report("[%s invalid submission] no mail in Mailpit for it (found %d)" % (lang, len(found or [])), not found)
+        return
     if mode == "one":
         want, lang = extra[0], extra[1] or "fr"
         override = extra[2]
@@ -426,10 +511,13 @@ def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title, *ex
         return
     if mode == "limit":
         sent = 0
+        # R100: each of the 7 submissions has its own freshly fetched token (two loads give two tokens), waited 3.5 s once.
+        fresh = {n: page_token(origin, "en" if n == 7 else "fr") for n in range(1, 8)}
+        time.sleep(WAIT_SECONDS)
         for n in range(1, 8):
             lang = "en" if n == 7 else "fr"
             tok = "rl%d-%s" % (n, mark)
-            code, hdrs, js = submit(origin, ctx.ids[lang], ctx.pages[lang], lang, base(lang, tok, **{"_mas_ts": tokens.get(lang, ""), "mas-website": ""}))
+            code, hdrs, js = submit(origin, ctx.ids[lang], ctx.pages[lang], lang, base(lang, tok, **{"_mas_ts": fresh[n], "mas-website": ""}))
             found = mp_find(tok, 1 if n <= 5 else 0)
             if n <= 5:
                 sent += len(found or [])
@@ -468,14 +556,18 @@ def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title, *ex
     for lang in ("fr", "en"):
         html = fetch_page(origin, lang)
         ts, hp = inputs_named(html, "_mas_ts"), inputs_named(html, "mas-website")
-        report("[%s] the contact page has exactly one _mas_ts input of the form TIMESTAMP.SIGNATURE (10 digits, dot, 64 hex)" % lang,
+        report("[%s] the contact page has exactly one _mas_ts input of the form TIME.NONCE.SIGNATURE (10 digits, dot, 16 hex, dot, 64 hex)" % lang,
                len(ts) == 1 and bool(re.match(TOKEN_RE, ts[0].get("value", ""))) and bool(re.match(TOKEN_RE, tokens.get(lang, ""))))
+        report("[%s] two loads of the contact page give two different valid tokens (the random part differs even in the same second)" % lang,
+               len(ts) == 1 and bool(re.match(TOKEN_RE, ts[0].get("value", ""))) and bool(re.match(TOKEN_RE, tokens.get(lang, "")))
+               and ts[0].get("value") != tokens.get(lang))
         report("[%s] the contact page has exactly one mas-website input (the honeypot) and its value is empty" % lang,
                len(hp) == 1 and hp[0].get("value", "x") == "")
 
     def sub(lang, fields):
         fields = dict(fields)
-        fields.setdefault("_mas_ts", tokens.get(lang, ""))  # None (set by a case) leaves the field out
+        if "_mas_ts" not in fields:  # every submission gets its own token (R100); None (set by a case) leaves the field out
+            fields["_mas_ts"] = pool.take(lang)
         fields.setdefault("mas-website", "")
         code, hdrs, js = submit(origin, ctx.ids[lang], ctx.pages[lang], lang, fields)
         cookies.append(has_cookie(hdrs))
@@ -566,7 +658,7 @@ def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title, *ex
     # ---- spam: honeypot, token, minimum time; each is a valid form otherwise, status spam, the spam message, no mail
     old = {"fr": extra[0], "en": extra[1]}
     for lang in ("fr", "en"):
-        for case in spam_cases(ctx, lang, tokens, old):
+        for case in spam_cases(ctx, lang, pool, old):
             fields = dict(case["fields"])
             fields.update(case["over"])
             if fields.get("_mas_ts") == "FRESH":
@@ -576,6 +668,21 @@ def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title, *ex
             report("[%s %s] status spam (not mail_sent or validation_failed), the spam message of the page language, no mail (status %s, mails %d)"
                    % (lang, case["id"], js.get("status"), len(found or [])),
                    code == 200 and js.get("status") == "spam" and js.get("message") == SPAM_MSG[lang] and not found)
+
+    # ---- R100 replay: the first submission with a token is accepted, the second with the same token is spam, no mail
+    for lang in ("fr", "en"):
+        shared = pool.take(lang)
+        t1, t2 = "%sreplay1-%s" % (lang, mark), "%sreplay2-%s" % (lang, mark)
+        code, js = sub(lang, base(lang, t1, **{"_mas_ts": shared}))
+        found = mp_find(t1, 1)
+        report("[%s replay-first] status mail_sent and one mail: the token is used for the first time (status %s, mails %d)" % (lang, js.get("status"), len(found or [])),
+               code == 200 and js.get("status") == "mail_sent" and len(found or []) == 1)
+        if found:
+            sent_tokens.append(t1)
+        code, js = sub(lang, base(lang, t2, **{"_mas_ts": shared}))
+        found = mp_find(t2, 0)
+        report("[%s replay-second] the same token again: status spam, the spam message of the page language, no mail (status %s, mails %d)" % (lang, js.get("status"), len(found or [])),
+               code == 200 and js.get("status") == "spam" and js.get("message") == SPAM_MSG[lang] and not found)
 
     # ---- links in the message: validation_failed on your-message, the message in the page language, no mail
     for lang in ("fr", "en"):
@@ -604,11 +711,14 @@ def main(mode, origin, mark, fr_form, en_form, fr_page, en_page, site_title, *ex
         if addrs(m.get("To")) != [RECIPIENT] or addrs(m.get("Cc")) or addrs(m.get("Bcc")):
             odd.append(x["ID"][:6])
     report("Mailpit holds exactly the %d mails of the accepted submissions (found %d), all to %s only with no Cc or Bcc recipient (odd: %s)"
-           % (len(sent_tokens), len(left), RECIPIENT, " ".join(odd) or "none"), len(left) == len(sent_tokens) and not odd and len(sent_tokens) >= 19)
+           % (len(sent_tokens), len(left), RECIPIENT, " ".join(odd) or "none"), len(left) == len(sent_tokens) and not odd and len(sent_tokens) >= ACCEPTED_IN_FULL_RUN)
 
     # ---- no cookie on any answer, nor on the contact pages afterwards
     report("none of the %d feedback responses (%d of them mail_sent) sets a cookie (no Set-Cookie header)" % (len(cookies), statuses.count("mail_sent")),
-           len(cookies) == SUBMISSIONS_IN_FULL_RUN and statuses.count("mail_sent") >= 19 and not any(cookies))
+           len(cookies) == SUBMISSIONS_IN_FULL_RUN and statuses.count("mail_sent") >= ACCEPTED_IN_FULL_RUN and not any(cookies))
+    report("[token pool] the pool held a token for every submission (missing %d) and no pool token was handed out twice (%d used)" % (pool.short, len(pool.used)),
+           pool.short == 0 and len(set(pool.used)) == len(pool.used) and bool(pool.used) and all(re.match(TOKEN_RE, x) for x in pool.used)
+           and all(re.match(OLD_TOKEN_RE, pool.old_format(l) or "x") for l in ("fr", "en")))
     for lang, path in (("fr", "/contact/"), ("en", "/en/contact-us/")):
         try:
             with OPENER.open(origin + path, timeout=30) as r:

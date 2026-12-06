@@ -823,7 +823,14 @@ opt_names > "$TMP/options-before.txt"
 # Phase 4b: the bulk run sends 111 requests from one address, so the rate limit is set high first (in the copy's wp-config.php
 # only); the real limit of 5 is tested in its own block below. The same block also needs a correctly signed token that is too
 # old and one that is old but still valid: minted inside the copy (a token is not a secret; the key is never printed).
-mint_token() { ev '$t = time() - '"$2"'; echo $t . "." . hash_hmac( "sha256", "mas-form-time|'"$1"'|" . $t, '"$3"' );'; }
+# R100: a token is TIME.NONCE.SIGNATURE, signed over "mas-form-time|FORM_ID|TIME|NONCE" (NONCE = 16 random hex characters).
+mint_token() { ev '$t = time() - '"$2"'; $n = bin2hex( random_bytes( 8 ) ); echo $t . "." . $n . "." . hash_hmac( "sha256", "mas-form-time|'"$1"'|" . $t . "|" . $n, '"$3"' );'; }
+TOKEN_RE='^[0-9]{10}\.[a-f0-9]{16}\.[a-f0-9]{64}$'
+# The used-token row of TOKEN: mas_tk_ + the first 40 hex characters of HMAC-SHA256("mas-used|" + TOKEN, key); in PHP, $n.
+tk_name_php() { printf '%s' '$n = "mas_tk_" . substr( hash_hmac( "sha256", "mas-used|'"$1"'", MAS_FORM_HMAC_KEY ), 0, 40 );'; }
+tk_rows() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT COUNT(*) FROM maison_aurelia.wp_options WHERE option_name LIKE '%mas\\_tk\\_%'" 2>/dev/null; }
+tk_names() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT option_name FROM maison_aurelia.wp_options WHERE option_name LIKE '%mas\\_tk\\_%' ORDER BY 1" 2>/dev/null; }
+tk_clear() { ev 'global $wpdb; $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", "%" . $wpdb->esc_like( "mas_tk_" ) . "%" ) ); echo "cleared";' >/dev/null; }
 rl_rows() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT COUNT(*) FROM maison_aurelia.wp_options WHERE option_name LIKE '%mas\\_rl\\_%'" 2>/dev/null; }
 rl_names() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT option_name FROM maison_aurelia.wp_options WHERE option_name LIKE '%mas\\_rl\\_%' ORDER BY 1" 2>/dev/null; }
 rl_clear() { ev 'global $wpdb; $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", "%" . $wpdb->esc_like( "mas_rl_" ) . "%" ) ); echo "cleared";' >/dev/null; }
@@ -836,17 +843,28 @@ fpm_settle
 check "(setup) MAS_FORM_RATE_LIMIT is 1000 in the copy's wp-config.php for the bulk run" '[ "$(ev "echo defined( \"MAS_FORM_RATE_LIMIT\" ) ? MAS_FORM_RATE_LIMIT : \"undefined\";")" = 1000 ]'
 TOKEN_OLD_FR=$(mint_token "$FORM_FR" 7300 MAS_FORM_HMAC_KEY); TOKEN_OLD_EN=$(mint_token "$FORM_EN" 7300 MAS_FORM_HMAC_KEY)
 TOKEN_NEAR_FR=$(mint_token "$FORM_FR" 6900 MAS_FORM_HMAC_KEY); TOKEN_NEAR_EN=$(mint_token "$FORM_EN" 6900 MAS_FORM_HMAC_KEY)
-check "four signed tokens were minted in the copy: 2 aged 7300 s (too old) and 2 aged 6900 s (still valid), TIMESTAMP.SIGNATURE" \
-  '( for t in "$TOKEN_OLD_FR" "$TOKEN_OLD_EN" "$TOKEN_NEAR_FR" "$TOKEN_NEAR_EN"; do printf "%s" "$t" | grep -qE "^[0-9]{10}\\.[a-f0-9]{64}$" || exit 1; done ) && [ "$TOKEN_OLD_FR" != "$TOKEN_OLD_EN" ]'
+check "four signed tokens were minted in the copy: 2 aged 7300 s (too old) and 2 aged 6900 s (still valid), TIME.NONCE.SIGNATURE" \
+  '( for t in "$TOKEN_OLD_FR" "$TOKEN_OLD_EN" "$TOKEN_NEAR_FR" "$TOKEN_NEAR_EN"; do printf "%s" "$t" | grep -qE "$TOKEN_RE" || exit 1; done ) && [ "$TOKEN_OLD_FR" != "$TOKEN_OLD_EN" ]'
+# R100: every accepted submission needs its own token. The pool (mode 600, in the test's temp dir) holds 90 valid tokens
+# per form, aged 600 s (so no waiting), and one token per form in the OLD two-part format TIME.SIGNATURE with a valid
+# signature over "mas-form-time|FORM_ID|TIME" (it must be refused now). Tokens are not secrets; the key is never printed.
+POOL_FILE="$TMP/token-pool.txt"
+( umask 077; ev 'foreach ( array( "fr" => (int) "'"$FORM_FR"'", "en" => (int) "'"$FORM_EN"'" ) as $l => $id ) { for ( $i = 0; $i < 90; $i++ ) { $t = time() - 600; $n = bin2hex( random_bytes( 8 ) ); echo "pool " . $l . " " . $t . "." . $n . "." . hash_hmac( "sha256", "mas-form-time|" . $id . "|" . $t . "|" . $n, MAS_FORM_HMAC_KEY ) . "\n"; } $t = time() - 600; echo "old2 " . $l . " " . $t . "." . hash_hmac( "sha256", "mas-form-time|" . $id . "|" . $t, MAS_FORM_HMAC_KEY ) . "\n"; }' > "$POOL_FILE" )
+check "the token pool has mode 600, 90 three-part tokens per form, all different, and one old two-part token per form" \
+  '[ "$(stat -f %Lp "$POOL_FILE")" = 600 ] && [ "$(grep -cE "^pool fr [0-9]{10}\\.[a-f0-9]{16}\\.[a-f0-9]{64}$" "$POOL_FILE")" = 90 ] && [ "$(grep -cE "^pool en [0-9]{10}\\.[a-f0-9]{16}\\.[a-f0-9]{64}$" "$POOL_FILE")" = 90 ] && [ "$(cut -d" " -f3 "$POOL_FILE" | sort -u | grep -c .)" = 182 ] && [ "$(grep -cE "^old2 (fr|en) [0-9]{10}\\.[a-f0-9]{64}$" "$POOL_FILE")" = 2 ]'
+tk_clear
+check "(setup) no used-token row (mas_tk_) is left before the bulk run" '[ "$(tk_rows)" = 0 ]'
 all_opt_names > "$TMP/options-all-before.txt"
 ROWS_BEFORE=$(db_rows)
-python3 -I -B "$ROOT/tests/helpers/check_booking.py" full "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$TITLE_ACCENT" "$TOKEN_OLD_FR" "$TOKEN_OLD_EN" "$TOKEN_NEAR_FR" "$TOKEN_NEAR_EN" > "$TMP/booking.txt" 2>&1
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" full "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$TITLE_ACCENT" "$TOKEN_OLD_FR" "$TOKEN_OLD_EN" "$TOKEN_NEAR_FR" "$TOKEN_NEAR_EN" "$POOL_FILE" > "$TMP/booking.txt" 2>&1
 wpx option update blogname "$TITLE_ASCII" >/dev/null 2>&1
 python3 -I -B "$ROOT/tests/helpers/check_booking.py" title "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$TITLE_ASCII" > "$TMP/booking-title.txt" 2>&1
 ROWS_AFTER=$(db_rows)
 opt_names > "$TMP/options-after.txt"
 all_opt_names > "$TMP/options-all-after.txt"
 rl_names > "$TMP/rl-names-after-bulk.txt"
+tk_names > "$TMP/tk-names-after-bulk.txt"
+TK_EXPIRY_OK=$(ev 'global $wpdb; $v = $wpdb->get_col( "SELECT option_value FROM {$wpdb->options} WHERE option_name LIKE \"\\_transient\\_timeout\\_mas\\_tk\\_%\"" ); $ok = (bool) $v; foreach ( $v as $x ) { if ( (int) $x > time() + 7201 || (int) $x <= time() ) { $ok = false; } } echo $ok ? "yes" : "no";')
 # A dump of the whole test database after the submissions (mode 600, in the test's own temp dir, never printed, deleted
 # at once): every submission carried MAIL_MARK in its email address and message, so a stored submission would show it.
 ( umask 077; mariadb-dump --socket="$SOCK" --skip-comments maison_aurelia > "$TMP/db-after.sql" 2>/dev/null )
@@ -858,20 +876,29 @@ SECRET_FACTS=$(mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT C
 wpx option update blogname "$SITE_NAME" >/dev/null 2>&1
 tally "$TMP/booking.txt"
 tally "$TMP/booking-title.txt"
-# Exact: 2 mail self-tests + 4 page-token checks + 46 valid-submission checks (19 submissions) + 58 invalid + 2 header-injection
-# + 14 spam + 18 link + 2 message-language + 1 Mailpit + 1 cookie + 2 contact-page checks = 150, counted by running the checker
-# with every network call stubbed (no server needed); 111 submissions (SUBMISSIONS_IN_FULL_RUN in check_booking.py).
-# Update both when a case is added or removed.
-check "the booking checker produced exactly 150 checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/booking.txt")" -eq 150 ]'
+# Exact: 191 checks for 143 submissions (SUBMISSIONS_IN_FULL_RUN in check_booking.py), counted by running the checker with
+# every network call stubbed (no server needed). 150 / 111 in Phase 4b; R100 and R104 added: 1 page-token check (two loads,
+# two tokens), 2 valid cases per language (an email address in the message, abbreviations), 6 spam cases per language (nonce
+# not hex, nonce swapped, nonce of 15 hex, upper-case nonce, time in the future, old two-part token), 2 replay cases per
+# language (2 checks each), 5 link cases per language (domain, domain with path, hxxp, [.], upper-case domain) and 1 pool
+# check; after the review, 1 more valid case per language (an email address like anna.li@example.com). Update both when a
+# case is added or removed.
+check "the booking checker produced exactly 191 checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/booking.txt")" -eq 191 ]'
 check "the site title is back to the value of .env.local" '[ "$(wpx option get blogname 2>/dev/null)" = "$SITE_NAME" ]'
-check "the rows of wp_posts, wp_postmeta and wp_options (without transients) are the same before and after all the submissions (nothing is stored, and at least 19 submissions were really accepted: ${ROWS_BEFORE:-none} / ${ROWS_AFTER:-none})" \
-  '[ -n "$ROWS_BEFORE" ] && [ "$ROWS_BEFORE" = "$ROWS_AFTER" ] && [ "$(grep -c "^PASS \[.* status mail_sent" "$TMP/booking.txt")" -ge 19 ]'
+check "the rows of wp_posts, wp_postmeta and wp_options (without transients) are the same before and after all the submissions (nothing is stored, and at least 27 submissions were really accepted: ${ROWS_BEFORE:-none} / ${ROWS_AFTER:-none})" \
+  '[ -n "$ROWS_BEFORE" ] && [ "$ROWS_BEFORE" = "$ROWS_AFTER" ] && [ "$(grep -c "^PASS \[.* status mail_sent" "$TMP/booking.txt")" -ge 27 ]'
 check "the submissions added no option except WordPress's secret_key and removed none (added: $(comm -13 "$TMP/options-before.txt" "$TMP/options-after.txt" | tr '\n' ' ')removed: $(comm -23 "$TMP/options-before.txt" "$TMP/options-after.txt" | tr '\n' ' '))" \
   '[ -s "$TMP/options-before.txt" ] && [ -z "$(comm -13 "$TMP/options-before.txt" "$TMP/options-after.txt" | grep -vx secret_key)" ] && [ -z "$(comm -23 "$TMP/options-before.txt" "$TMP/options-after.txt")" ]'
 # Phase 4b: with transients included, the submissions added only the mas_rl_ rate-limit rows (one value and one timeout row per
-# client address) and WordPress's own cron lock; nothing else was added or removed.
-check "the submissions added no row to wp_options except secret_key, the mas_rl_ rate-limit transient rows and the cron lock (added: $(comm -13 "$TMP/options-all-before.txt" "$TMP/options-all-after.txt" | grep -vxE 'secret_key|_transient_(timeout_)?mas_rl_[a-f0-9]{40}|_transient_(timeout_)?doing_cron' | tr '\n' ' '))" \
-  '[ -s "$TMP/options-all-before.txt" ] && [ -z "$(comm -13 "$TMP/options-all-before.txt" "$TMP/options-all-after.txt" | grep -vxE "secret_key|_transient_(timeout_)?mas_rl_[a-f0-9]{40}|_transient_(timeout_)?doing_cron")" ] && [ -z "$(comm -23 "$TMP/options-all-before.txt" "$TMP/options-all-after.txt" | grep -vxE "_transient_(timeout_)?doing_cron")" ]'
+# client address), the R100 used-token rows mas_tk_ (one pair per accepted request) and WordPress's own cron lock; nothing
+# else was added or removed.
+check "the submissions added no row to wp_options except secret_key, the mas_rl_ rate-limit rows, the mas_tk_ used-token rows and the cron lock (added: $(comm -13 "$TMP/options-all-before.txt" "$TMP/options-all-after.txt" | grep -vxE 'secret_key|_transient_(timeout_)?mas_(rl|tk)_[a-f0-9]{40}|_transient_(timeout_)?doing_cron' | tr '\n' ' '))" \
+  '[ -s "$TMP/options-all-before.txt" ] && [ -z "$(comm -13 "$TMP/options-all-before.txt" "$TMP/options-all-after.txt" | grep -vxE "secret_key|_transient_(timeout_)?mas_(rl|tk)_[a-f0-9]{40}|_transient_(timeout_)?doing_cron")" ] && [ -z "$(comm -23 "$TMP/options-all-before.txt" "$TMP/options-all-after.txt" | grep -vxE "_transient_(timeout_)?doing_cron")" ]'
+# R100: one used-token pair per accepted request of the bulk run (the full run and the title run), named mas_tk_ + 40 hex,
+# each expiring at most 2 hours from now (the life of a token), and none in the past.
+check "R100: the bulk run left one used-token pair (mas_tk_ + 40 hex, value and timeout row) per accepted request, at least 28 (pairs: $(grep -cE "^_transient_mas_tk_[a-f0-9]{40}$" "$TMP/tk-names-after-bulk.txt"), rows: $(grep -c . "$TMP/tk-names-after-bulk.txt"))" \
+  '[ "$(grep -cE "^_transient_mas_tk_[a-f0-9]{40}$" "$TMP/tk-names-after-bulk.txt")" -ge 28 ] && [ "$(grep -cE "^_transient_timeout_mas_tk_[a-f0-9]{40}$" "$TMP/tk-names-after-bulk.txt")" = "$(grep -cE "^_transient_mas_tk_[a-f0-9]{40}$" "$TMP/tk-names-after-bulk.txt")" ] && [ "$(grep -c . "$TMP/tk-names-after-bulk.txt")" = "$(grep -cE "^_transient_(timeout_)?mas_tk_[a-f0-9]{40}$" "$TMP/tk-names-after-bulk.txt")" ]'
+check "R100: every used-token row expires within 2 hours (+1 s) from now and not in the past" '[ "$TK_EXPIRY_OK" = yes ]'
 check "every rate-limit row left by the bulk run is named _transient_[timeout_]mas_rl_ plus 40 hex characters, as one pair for the one client address (rows: $(grep -c . "$TMP/rl-names-after-bulk.txt"))" \
   '[ "$(grep -c . "$TMP/rl-names-after-bulk.txt")" = 2 ] && [ "$(grep -cE "^_transient_mas_rl_[a-f0-9]{40}$" "$TMP/rl-names-after-bulk.txt")" = 1 ] && [ "$(grep -cE "^_transient_timeout_mas_rl_[a-f0-9]{40}$" "$TMP/rl-names-after-bulk.txt")" = 1 ]'
 check "secret_key is WordPress's random key (wp_salt, 64 characters; one row) and holds nothing of a submission (count, length, marker position: ${SECRET_FACTS:-none})" \
@@ -882,6 +909,64 @@ check "Flamingo (which would store submissions as posts) is not active" '! wpx p
 check "no password appears in the booking output" 'no_secret_in "$TMP/booking.txt" && no_secret_in "$TMP/booking-title.txt"'
 mail_delete
 check "the test mail of this run was deleted from Mailpit again (found by the marker only)" '[ "$(mail_count)" = 0 ]'
+
+echo "Booking form (R100): a token is single-use; a refused (invalid) request does not use it up"
+# One fresh token (60 s old): an INVALID request with it (empty email) is refused by validation and must not use it up;
+# then a valid request with the same token is accepted (one mail, one used-token pair); then the same token again is spam.
+# The rate limit is still 1000 here. The row stores an HMAC of the token, never the token itself.
+TK_ONCE=$(mint_token "$FORM_FR" 60 MAS_FORM_HMAC_KEY)
+check "(setup) a fresh three-part token was minted and no mail with this run's marker is in Mailpit" \
+  'printf "%s" "$TK_ONCE" | grep -qE "$TOKEN_RE" && [ "$(mail_count)" = 0 ]'
+tk_has_once() { ev "$(tk_name_php "$TK_ONCE")"' echo false !== get_transient( $n ) ? "yes" : "no";'; }
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" invalid "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$SITE_NAME" fr "$TK_ONCE" > "$TMP/booking-once.txt" 2>&1
+tally "$TMP/booking-once.txt"
+check "after the invalid request the token is not marked as used (no mas_tk_ row for it)" '[ "$(tk_has_once)" = no ]'
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" one "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$SITE_NAME" mail_sent fr "$TK_ONCE" > "$TMP/booking-once.txt" 2>&1
+tally "$TMP/booking-once.txt"
+check "the same token is then accepted once (one mail) and is now marked as used" '[ "$(mail_count)" = 1 ] && [ "$(tk_has_once)" = yes ]'
+TK_ONCE_TIME=${TK_ONCE%%.*}
+TK_TIMEOUT_1=$(ev "$(tk_name_php "$TK_ONCE")"' echo (int) get_option( "_transient_timeout_" . $n );')
+TK_NOW=$(date +%s)
+check "its used-token row expires when the token would be too old anyway: at most TIME + 7201 and later than now + 7000 (expiry ${TK_TIMEOUT_1:-none}, token time $TK_ONCE_TIME)" \
+  '[ -n "$TK_TIMEOUT_1" ] && [ "$TK_TIMEOUT_1" -le $(( TK_ONCE_TIME + 7201 )) ] && [ "$TK_TIMEOUT_1" -gt $(( TK_NOW + 7000 )) ]'
+# The helper's "one" mode finds its mail by a marker shared by all its runs: the accepted mail is deleted first, so the
+# third request is checked against an empty Mailpit.
+mail_delete
+check "(setup) the accepted request's mail was deleted before the third request" '[ "$(mail_count)" = 0 ]'
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" one "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$SITE_NAME" spam fr "$TK_ONCE" > "$TMP/booking-once-2.txt" 2>&1
+tally "$TMP/booking-once-2.txt"
+TK_TIMEOUT_2=$(ev "$(tk_name_php "$TK_ONCE")"' echo (int) get_option( "_transient_timeout_" . $n );')
+check "sent a third time the token is spam: no new mail, and the row's expiry did not move ($TK_TIMEOUT_1 / $TK_TIMEOUT_2)" \
+  '[ "$(mail_count)" = 0 ] && [ -n "$TK_TIMEOUT_1" ] && [ "$TK_TIMEOUT_1" = "$TK_TIMEOUT_2" ]'
+TK_NONCE=$(printf '%s' "$TK_ONCE" | cut -d. -f2)
+TK_PLAIN_ROWS=$(mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT COUNT(*) FROM maison_aurelia.wp_options WHERE option_name LIKE '%$TK_NONCE%' OR option_value LIKE '%$TK_NONCE%'" 2>/dev/null)
+check "no row of wp_options holds the token or its random part (only an HMAC of the token is stored; rows: ${TK_PLAIN_ROWS:-?})" \
+  '[ -n "$TK_NONCE" ] && [ "$TK_PLAIN_ROWS" = 0 ]'
+check "the booking outputs of this block show no secret" 'no_secret_in "$TMP/booking-once.txt" && no_secret_in "$TMP/booking-once-2.txt"'
+mail_delete
+check "the test mail of this block was deleted from Mailpit again" '[ "$(mail_count)" = 0 ]'
+
+echo "Booking form (R100, review): a request whose mail fails does not use up its token"
+# The copy's SMTP port is set to 1 (nothing listens there), so Contact Form 7 answers mail_failed. The token must stay
+# unused, so the visitor can send the same form again once mail works; with the port back, the same token is accepted.
+TK_MF=$(mint_token "$FORM_FR" 60 MAS_FORM_HMAC_KEY)
+tk_has_mf() { ev "$(tk_name_php "$TK_MF")"' echo false !== get_transient( $n ) ? "yes" : "no";'; }
+wpx config set MAS_SMTP_PORT 1 --type=constant --raw >/dev/null 2>&1
+fpm_settle
+check "(setup) the copy's MAS_SMTP_PORT is 1 (no SMTP server), a fresh token was minted" \
+  '[ "$(ev "echo MAS_SMTP_PORT;")" = 1 ] && printf "%s" "$TK_MF" | grep -qE "$TOKEN_RE"'
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" one "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$SITE_NAME" mail_failed fr "$TK_MF" > "$TMP/booking-mf.txt" 2>&1
+tally "$TMP/booking-mf.txt"
+check "after the failed mail the token is not marked as used (no mas_tk_ row for it)" '[ "$(tk_has_mf)" = no ]'
+wpx config set MAS_SMTP_PORT 1025 --type=constant --raw >/dev/null 2>&1
+fpm_settle
+check "(setup) the copy's MAS_SMTP_PORT is 1025 again" '[ "$(ev "echo MAS_SMTP_PORT;")" = 1025 ]'
+python3 -I -B "$ROOT/tests/helpers/check_booking.py" one "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$SITE_NAME" mail_sent fr "$TK_MF" > "$TMP/booking-mf-2.txt" 2>&1
+tally "$TMP/booking-mf-2.txt"
+check "the same token is then accepted (one mail) and marked as used" '[ "$(mail_count)" = 1 ] && [ "$(tk_has_mf)" = yes ]'
+check "the outputs of this block show no secret" 'no_secret_in "$TMP/booking-mf.txt" && no_secret_in "$TMP/booking-mf-2.txt"'
+mail_delete
+check "the test mail of this block was deleted from Mailpit again" '[ "$(mail_count)" = 0 ]'
 
 echo "Booking form (Phase 4b): rate limit, no raw IP, hourly cleanup (separate block, limit 5)"
 # One client address (127.0.0.1) is the only one the test has. MAS_FORM_RATE_LIMIT is set to 5 in the copy's wp-config.php and
@@ -931,21 +1016,33 @@ check "the cron event mas_rl_cleanup is scheduled, hourly" '[ "$(ev "echo wp_get
 ev "$rl_name_php"'update_option( "_transient_timeout_" . $n, time() - 10 ); echo "moved";' >/dev/null
 check "(setup) the window's expiry is now in the past; the two rows are still there before the event runs" \
   '[ "$(rl_rows)" = 2 ] && [ "$(ev "$rl_name_php"'"'"'echo (int) get_option( "_transient_timeout_" . $n ) < time() ? "past" : "future";'"'"')" = past ]'
+# R100: the same event also removes expired used-token rows (mas_tk_) and leaves live ones.
+tk_clear
+ev '$z = "mas_tk_" . str_repeat( "0", 40 ); $f = "mas_tk_" . str_repeat( "f", 40 ); set_transient( $z, 1, 7200 ); update_option( "_transient_timeout_" . $z, time() - 10 ); set_transient( $f, 1, 7200 ); echo "planted";' >/dev/null
+check "(setup) an expired and a live used-token pair are planted (4 mas_tk_ rows)" '[ "$(tk_rows)" = 4 ]'
 wpx cron event run mas_rl_cleanup > "$TMP/cron-run.txt" 2>&1
 RC_CRON=$?
 check "wp cron event run mas_rl_cleanup succeeds" '[ "$RC_CRON" = 0 ]'
 check "...and removed the expired rate-limit rows (rows left: $(rl_rows))" '[ "$(rl_rows)" = 0 ]'
+check "...and removed the expired used-token pair, keeping the live one (mas_tk_ rows left: $(tk_rows))" \
+  '[ "$(tk_rows)" = 2 ] && [ "$(tk_names | grep -c "mas_tk_ffffffffffffffffffffffffffffffffffffffff$")" = 2 ]'
+tk_clear
 check "the cron output shows no secret" 'no_secret_in "$TMP/cron-run.txt"'
 # A booking submission also removes expired mas_rl_ rows, leaves live ones and leaves other transients alone.
 ev '$z = "mas_rl_" . str_repeat( "0", 40 ); $f = "mas_rl_" . str_repeat( "f", 40 ); set_transient( $z, array( 1, time() ), 3600 ); update_option( "_transient_timeout_" . $z, time() - 10 ); set_transient( $f, array( 1, time() ), 3600 ); set_transient( "mas_other_keep", "x", 3600 ); update_option( "_transient_timeout_mas_other_keep", time() - 10 ); echo "planted";' >/dev/null
 check "(setup) three rows are planted as pairs: an expired mas_rl_ one, a live mas_rl_ one, and an expired transient of another name" \
   '[ "$(rl_rows)" = 4 ] && [ "$(mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT COUNT(*) FROM maison_aurelia.wp_options WHERE option_name LIKE \"%mas\\_other\\_keep\"" 2>/dev/null)" = 2 ]'
+ev '$z = "mas_tk_" . str_repeat( "0", 40 ); set_transient( $z, 1, 7200 ); update_option( "_transient_timeout_" . $z, time() - 10 ); echo "planted";' >/dev/null
+check "(setup) an expired used-token pair is planted too" '[ "$(tk_rows)" = 2 ]'
 python3 -I -B "$ROOT/tests/helpers/check_booking.py" one "$ORIGIN" "$MAIL_MARK" "$FORM_FR" "$FORM_EN" "$CONTACT_FR_ID" "$CONTACT_EN_ID" "$SITE_NAME" mail_sent fr > "$TMP/booking-cleanup.txt" 2>&1
 tally "$TMP/booking-cleanup.txt"
 rl_has() { mariadb --socket="$SOCK" --batch --skip-column-names -e "SELECT COUNT(*) FROM maison_aurelia.wp_options WHERE option_name LIKE '%$1'" 2>/dev/null; }
 check "after one booking submission the expired mas_rl_ rows are gone (both rows), the live ones stay, the new address row exists, another transient is untouched" \
   '[ "$(rl_has "mas\\_rl\\_0000000000000000000000000000000000000000")" = 0 ] && [ "$(rl_has "mas\\_rl\\_ffffffffffffffffffffffffffffffffffffffff")" = 2 ] && [ "$(rl_has "mas\\_other\\_keep")" = 2 ] && [ "$(rl_rows)" = 4 ]'
+check "R100: ...the expired used-token pair is gone and the request's own used-token pair exists (mas_tk_ rows: $(tk_rows))" \
+  '[ "$(tk_names | grep -c "mas_tk_0000000000000000000000000000000000000000$")" = 0 ] && [ "$(tk_rows)" = 2 ]'
 ev 'delete_transient( "mas_rl_" . str_repeat( "f", 40 ) ); delete_transient( "mas_other_keep" ); echo "removed";' >/dev/null
+tk_clear
 rl_clear
 mail_delete
 check "the test mail of this block was deleted from Mailpit again" '[ "$(mail_count)" = 0 ]'
@@ -961,7 +1058,7 @@ TK_EMPTY=$(mint_token "$FORM_FR" 60 '""')
 TK_SHORT=$(mint_token "$FORM_FR" 60 '"'"$SHORT_KEY"'"')
 TK_UPPER=$(mint_token "$FORM_FR" 60 '"'"$UPPER_KEY"'"')
 check "five tokens were minted (real key fr and en, empty key, 62-character key, uppercase key)" \
-  '( for t in "$TK_REAL_FR" "$TK_REAL_EN" "$TK_EMPTY" "$TK_SHORT" "$TK_UPPER"; do printf "%s" "$t" | grep -qE "^[0-9]{10}\\.[a-f0-9]{64}$" || exit 1; done )'
+  '( for t in "$TK_REAL_FR" "$TK_REAL_EN" "$TK_EMPTY" "$TK_SHORT" "$TK_UPPER"; do printf "%s" "$t" | grep -qE "$TOKEN_RE" || exit 1; done )'
 restore_key() { (cd "$P" && . scripts/lib/common.sh && mas_load_env && printf '%s\n' "$FORM_HMAC_KEY" | mas_wp eval-file "$P/scripts/wp/set-form-key.php" "$P/wp-config.php" --skip-wordpress >/dev/null 2>&1); }
 key_ok() {
   (cd "$P" && . scripts/lib/common.sh && mas_load_env \
@@ -1080,6 +1177,28 @@ assert re.search(r\"no cookie banner|cookie banner is not needed|does not need a
 check "the README gives the working-site command for PLL_COOKIE with --raw and --type=constant, like install.sh (R84)" \
   'grep -qE "wp config set PLL_COOKIE false( --raw --type=constant| --type=constant --raw)" "$ROOT/README.md"'
 check "the README says a native speaker must check the French texts" 'grep -qi "native" "$ROOT/README.md" && grep -qi "french" "$ROOT/README.md"'
+# R100, R104, R106 and the known limitations R101-R103 (owner's decision 2026-12-06: documented, not fixed).
+readme_booking() { python3 -I -c "
+import re, sys
+t = open(sys.argv[1], encoding=\"utf-8\").read()
+m = re.search(r\"^## Booking form\\s*\\n(.*?)(?=^## |\\Z)\", t, re.S | re.M)
+print(m.group(1) if m else \"\")
+" "$ROOT/README.md"; }
+# readme_sentence PATTERN...: true when one sentence of the README's Booking form section matches every pattern (case ignored).
+readme_sentence() { readme_booking | python3 -I -c "
+import re, sys
+t = re.sub(r\"\\s+\", \" \", sys.stdin.read())
+s = re.split(r\"(?<=[.;:])\\s+(?=[A-Z(\\x60-])\", t)
+sys.exit(0 if any(all(re.search(p, x, re.I) for p in sys.argv[1:]) for x in s) else 1)
+" "$@"; }
+check "R100: the README says the form's token is single-use, and that a fingerprint of a used token is kept for at most 2 hours" \
+  'readme_sentence "token" "single-use|used only once" && readme_sentence "fingerprint" "used token" "2 hours|two hours"'
+check "R104: the README says bare domains and disguised links (hxxp, [.]) are refused as links" \
+  'readme_sentence "bare domain" "link|refused" && readme_booking | grep -qF "hxxp" && readme_booking | grep -qF "[.]"'
+check "R106: the README and the theme say the cleanup runs on a request that passes the field checks (the old wording is gone)" \
+  'readme_sentence "expired" "deleted" "passes the field checks" && ! readme_booking | grep -qF "Expired entries are deleted by the next request and by" && ! grep -qiE "expired entries are deleted by every" "$THEME/inc/booking-form.php" && grep -qiE "passes? the field checks" "$THEME/inc/booking-form.php"'
+check "R101-R103: the README lists the known limitations: parallel requests without a lock, IPv6 addresses in one /64, expired rows kept until the next check or WP-cron run, which needs a visit" \
+  'readme_booking | grep -qiE "known limitations" && readme_sentence "parallel|at the same time" "lock" && readme_sentence "IPv6" "/64" && readme_sentence "expired" "database|row" "WP-cron" "visit"'
 check "the working site and the real .env.local were not touched" '[ "$(snap_real)" = "$REAL_BEFORE" ]'
 
 echo

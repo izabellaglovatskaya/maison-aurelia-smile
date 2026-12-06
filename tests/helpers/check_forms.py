@@ -329,7 +329,8 @@ def theme_checks(root):
             return ""
     code = "".join(read("inc", f) for f in ("booking-form.php", "i18n.php", "shortcodes.php"))
     bf = read("inc", "booking-form.php")
-    nocomment = re.sub(r"/\*.*?\*/|(?m:^\s*//.*$)", "", bf, flags=re.S)
+    # A // comment ends at the end of its line ([^\n], not ".", which re.S lets run on to the end of the file).
+    nocomment = re.sub(r"/\*.*?\*/|(?m:^\s*//[^\n]*$)", "", bf, flags=re.S)
     css = read("style.css")
     rules = re.findall(r"([^{}]*\.mas-hp\b[^{}]*)\{([^}]*)\}", css)
     body = " ".join(b for _, b in rules)

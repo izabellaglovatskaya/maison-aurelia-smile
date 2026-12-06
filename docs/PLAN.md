@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 4b done** (2026-12-06, isolated copy only): spam protection of the booking form. Details in "Phase 4b result" under Phase 4. The working site and its database are unchanged |
-| Next step | Phase 4c, only on the owner's separate go-ahead: fresh verified dump of the working site, then `bash scripts/init-env.sh --add-missing` (adds `FORM_HMAC_KEY` to the working `.env.local`), `bash scripts/set-form-key.sh` (writes `MAS_FORM_HMAC_KEY` into the working `wp-config.php`), `bash scripts/content.sh import --force` (forms and privacy page), then the checks on 8090 |
-| Blocked on | The owner's go-ahead for 4c. **Note:** the working site uses the project's own theme files, so it already runs the 4b code but has no form key yet: until 4c its booking form refuses every submission (fail closed, by design). Open minor findings for the owner: R96–R99, R100–R107 |
+| Current phase | **Fixes R100–R107 done** (2026-12-06, isolated copies only): single-use form token (R100), stricter link check (R104), atomic `wp-config.php` write with a backup (R105), cleanup wording (R106); R101–R103 documented as known limitations. Details in "Fixes R100–R107" under Phase 4. The working site's database, `wp-config.php` and `.env.local` are unchanged |
+| Next step | Phase 4c, only on the owner's separate go-ahead: fresh verified dump of the working site, then `bash scripts/init-env.sh --add-missing` (adds `FORM_HMAC_KEY` to the working `.env.local`), `bash scripts/set-form-key.sh` (writes `MAS_FORM_HMAC_KEY` into the working `wp-config.php`; since R105 it first keeps a backup of the old file in `backups/`, mode 600), `bash scripts/content.sh import --force` (forms and privacy page), then the checks on 8090 |
+| Blocked on | The owner's go-ahead for 4c. **Note:** the working site uses the project's own theme files, so it already runs the new form code (4b and these fixes) but has no form key yet: until 4c its booking form refuses every submission (fail closed, by design). Open minor findings for the owner: R96–R99, R107, R108–R114 |
+| Decided (2026-12-06, R100–R107) | Owner: fix R100, R104, R105 (tests first), R106 (wording); R101, R102, R103 are not fixed but listed in the README under "Known limitations of the spam protection"; R96–R99 and R107 listed for the owner. R100: token `TIME.NONCE.SIGNATURE` (16 random hex characters), signed over `mas-form-time|FORM_ID|TIME|NONCE`; once the request's mail is sent (`wpcf7_mail_sent`), the token is marked as used in the transient `mas_tk_` + 40 hex of an HMAC of the token (no personal data) until TIME + 2 h; a request refused by the field checks, or whose mail fails, keeps its token; old two-part tokens refused. R104: also bare domains of a list of common TLDs (with or without a path), `hxxp://`, `[.]` / `(.)` / `[dot]`; email addresses (also `anna.li@…`), abbreviations and decimals stay allowed. R105: `scripts/wp/set-form-key.php` sets `umask 077`, writes a temporary file next to `wp-config.php`, keeps a backup of the old file in `backups/` (600, folder 700, must be a real folder of this user) and renames the new file over it; nothing changes if any step fails; a symbolic link is refused; the same key writes nothing. A page cache must not serve the contact pages (README) |
+| Tests (2026-12-06, R100–R107) | `content-isolated` 2710, `install-isolated` 224, `scaffold` 143, `env` 603, `wp-cli` 138 — all passed (`env` and `wp-cli` run before the review fixes, which do not touch what they test). Red runs before the code: `content-isolated` 95 failed and `install-isolated` 12, all new checks; after the reviews, again red first: `content-isolated` 13 failed (email like `anna.li@`, token kept after a failed mail), `install-isolated` 1 (umask). `local-env` not run (working site's services and data unchanged) |
 | Decided (2026-12-06, Phase 4b) | Honeypot field `mas-website` (hidden off-screen, `aria-hidden`, `tabindex="-1"`); signed time field `_mas_ts` (HMAC of form id and time; refused under 3 s or over 2 h, or from the other form); 5 accepted submissions per hour per client address (`REMOTE_ADDR` only), kept as a transient named by an HMAC of the address with the secret `FORM_HMAC_KEY` (64 hex, `.env.local`, never in git, never shown; copied into `wp-config.php` as `MAS_FORM_HMAC_KEY` through standard input only), value = count and start, expiry at most one hour; expired entries removed on each valid booking request and by an hourly WP-cron event (WP-cron needs a visit: strict removal without visitors needs a system scheduler, Phase 7); `MAS_FORM_RATE_LIMIT` in `wp-config.php` overrides 5 (test copies only). Links in the message refused (`http://`, `https://`, `ftp://`, `www.`, `<a `, `[url`). No valid key: every submission refused (fail closed). One generic spam message per language (reload, try later, or call). Policy (fr, en) and README describe it |
 | Tests (2026-12-06, Phase 4b) | `content-isolated` 2626, `install-isolated` 205, `env` 603, `scaffold` 143, `wp-cli` 138, `rebuild-isolated` 15 — all passed (red run before the code: `content-isolated` 121 failed, `install-isolated` 19, `env` 28, `scaffold` 1). `local-env` not run (working site unchanged) |
 | Decided (2026-12-05, R88–R95) | Fixed (tests first): R88, R89, R90, R91, R93, R95. R92: Contact Form 7 stays pinned (`MAS_CF7_VERSION` in `config/versions.sh`, already 6.2.6); rule: after any CF7 update, run the form's browser tests (`content-isolated`) before using it (README, `versions.sh`). R94: rule: the forms are edited in the repository (`content/forms/*.json`, then `import --force`), not in the CF7 screen, or `import --force` overwrites the change (README; client guide in Phase 7) |
@@ -1090,6 +1092,33 @@ Notes from the reviews, not findings: the honeypot is read through `get_posted_d
 changes that; the tests would show it); a page cache would serve old tokens (keep the form pages out of any cache);
 behind a reverse proxy all visitors would share one limit (`REMOTE_ADDR`); `mas_load_env` exports the key to child
 processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
+
+#### Fixes R100–R107 (2026-12-06, owner's decision; isolated copies only)
+
+- **Fixed, tests first:** R100 (single-use token, marked only after the mail is sent), R104 (bare domains, `hxxp://`,
+  `[.]`), R105 (atomic write of `wp-config.php` with a backup in `backups/`). **Wording:** R106 (the cleanup runs on a
+  request that passes the field checks; theme comment and README).
+- **Documented, not fixed (owner):** R101, R102, R103 in the README, "Known limitations of the spam protection".
+- **Test fix found on the way:** `tests/helpers/check_forms.py` stripped `//` comments with `.*` under `re.S`, so a
+  line comment swallowed the rest of `booking-form.php` and its static checks saw too little; now `[^\n]*`.
+- Agents: `tdd-guide` (review of the red tests: weak checks tightened — temp files found by a full folder listing,
+  README checks per sentence, more malformed tokens, 1 s margin on the expiry); `code-reviewer`: no critical or high,
+  medium: email `anna.li@…` refused as a link and a failed mail used up the token — both fixed (tests first);
+  `security-reviewer`: no critical or high, medium: files born with the caller's umask before `chmod 600` and a
+  backup folder that could be a link or another user's — fixed (`umask 077`, folder checks), and the token marked
+  even when the mail fails — fixed as above. Low findings below.
+
+**Review of the fixes: minor findings** (open for the owner):
+
+| # | File | Finding |
+|---|---|---|
+| R108 | `inc/booking-form.php` | `mas_rl_cleanup()` fetches every expired row with no `LIMIT`; a flood of rows (only possible by rotating IPv6 addresses, see R102) could make one cleanup run long (fix: `LIMIT 500`) |
+| R109 | `inc/booking-form.php` | If a link regex fails (`preg_match` returns `false`, for example on invalid UTF-8), `mas_message_has_link()` answers "no link" (fails open; Contact Form 7 normally cleans the text first) |
+| R110 | `scripts/wp/set-form-key.php` | After a hard kill or power cut a temporary file `.wp-config.php.*.tmp` (mode 600, holds the database password) can stay in the project root; no sweep of stale ones |
+| R111 | `scripts/set-form-key.sh` | `BACKUP=$(…)` takes all of WP-CLI's standard output: a PHP warning printed there would be shown as the backup path (cosmetic; fix: accept only a line under `backups/`) |
+| R112 | `scripts/wp/set-form-key.php` | `fsync()` needs PHP 8.1 or newer (local PHP is 8.6; no guard); the folder entry is not flushed after the rename; a failed rename leaves an extra backup |
+| R113 | `inc/booking-form.php` | A missing space after a full stop before a word that is also a TLD ("D’accord.Ca", "Merci.No") is refused as a link |
+| R114 | `inc/booking-form.php` | Other disguises still pass (full-width dot `。`, unusual TLDs); the README calls the check a heuristic |
 
 ### Phase 5 — SEO
 
