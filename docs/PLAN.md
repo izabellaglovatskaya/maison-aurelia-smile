@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 7 done — all phases (0–7) complete** (2026-12-06). The local demo is finished |
-| Next step | Only on the owner's go-ahead: the decisions listed below; the private GitHub repository and first push (with the server-side secret scanning planned for it) |
-| Blocked on | The owner's decisions: R118 (the CHF price range in the structured data is not shown on the pages: keep, change or remove); the minor findings R96–R98, R107, R108, R110–R138 (fix, keep as known limitations, or skip) |
+| Current phase | **All phases (0–7) complete, and the owner's follow-up done** (2026-12-06): R118, R130, R134 fixed; the other findings listed in the README; backups moved out of the project; secret check passed; private GitHub repository created and first push made |
+| Next step | Nothing planned. Any change: tests first, a fresh verified dump before a write to the working database |
+| Blocked on | Nothing |
+| Decided (2026-12-06, after Phase 7) | See "Owner's decisions after Phase 7" |
+| Tests (2026-12-06, after Phase 7) | `content-isolated` 3184, `install-isolated` 224, `rebuild-isolated` 15, `backup-isolated` 88, `env` 603, `wp-cli` 138, `scaffold` 170, `local-env` 47 — all passed. On 8090: pages 579/579, SEO 203/203, speed 130/130, Lighthouse 60/60 (CLS 0), no CSP violation (20/20), the contact page at localhost:8090 loads with no CSP violation or failed request |
 | Decided (2026-12-06, Phase 7) | README sections (SEO, Speed, Backup and restore, Security headers, Known limitations, Moving to a real site), CREDITS, client guide `docs/CLIENT-GUIDE.md`; `scripts/backup.sh` and `scripts/restore.sh` (restore tested only on throwaway servers); Permissions-Policy and Content-Security-Policy in Caddy (public self-only, SVG sandbox R85, editor-safe policy for admin, login and preview), live on 8090 after a restart. Details: "Phase 7 result" |
 | Tests (2026-12-06, Phase 7) | Final acceptance run: see "Final acceptance run". Red first: headers on 8090 before the change (no CSP, no Permissions-Policy); `backup-isolated` 24 failed before the scripts existed; the row-count warning check failed before its fix |
 | Decided (2026-12-06, Phase 6) | Speed target from the first run: Lighthouse mobile performance ≥ 95 on every page, LCP ≤ 2.5 s, CLS ≤ 0.1, accessibility and SEO 100, best practices ≥ 90. Public pages without Elementor's frontend scripts and jQuery; Contact Form 7 only on the contact pages; only the first image loads early. Theme only (live on 8090 at once, no database change). Details: "Phase 6 result" |
@@ -44,7 +46,7 @@ It is the single source of truth for continuing the work in a new session.
 | Tests (2026-12-05, home page move) | `local-env` 47, `scaffold` 110, `env` 545 — all passed. On the working site: pages 76/76, browser 282/282, editor 5/5, no external requests. The isolated suites were not re-run (no theme, content or script change) |
 | Tests (2026-12-05, after the fixes) | `content-isolated` 460, `install-isolated` 176, `scaffold` 110 — all passed. With the design commit: `content-isolated` 450, `install-isolated` 176, `scaffold` 108, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed; `local-env` not run (it checks the working site) |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Not yet done | Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
+| Not yet done | — (the private repository exists; see "Owner's decisions after Phase 7") |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
 
@@ -1213,7 +1215,7 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 
 | # | File | Finding (Phase 5) |
 |---|---|---|
-| R118 | `inc/seo.php` | `priceRange` "CHF 80–400" is not shown anywhere on the pages (they speak of prices only in general words); owner: keep, change, or remove |
+| R118 | `inc/seo.php` | `priceRange` "CHF 80–400" is not shown anywhere on the pages (they speak of prices only in general words); owner: keep, change, or remove — **removed** (see "Owner's decisions after Phase 7") |
 | R119 | `inc/seo.php` | The `Dentist` node has no `image`, `logo` or `geo` (optional for Google's local-business results) |
 | R120 | `inc/seo.php`, `check_seo.py` | Postcode, town and opening hours are written in PHP and in the test, not taken from the theme strings |
 | R121 | `check_seo.py` | The sitemap check expects exactly one sitemap (`page-sitemap.xml`); enabling posts or media sitemaps breaks it on purpose |
@@ -1235,7 +1237,7 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 
 - **First Lighthouse run** (mobile, Lighthouse 13.7.0 in Playwright's Chromium, all ten pages on 8090): performance
   98–99, accessibility 100, best practices 100, SEO 100; 32–39 requests and 235–329 KiB per page, 126 KiB of scripts.
-- **Target (set from that run):** performance ≥ 95 on every page, LCP ≤ 2.5 s, CLS ≤ 0.1, accessibility 100, SEO 100,
+- **Target (set from that run):** performance ≥ 95 on every page, LCP ≤ 2.5 s, CLS ≤ 0.1 (tightened to 0.05 by R130), accessibility 100, SEO 100,
   best practices ≥ 90. Checked by `tests/helpers/lighthouse.mjs` (60 checks) in `content-isolated`.
 - **Changes (`inc/performance.php`, theme only, no database change):** no Elementor frontend scripts, jQuery UI,
   Hello's frontend script, and so no jQuery / jQuery Migrate on the public pages (the editor and its preview keep
@@ -1323,6 +1325,43 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 | R137 | `scripts/restore.sh` | `mktemp -d -t` is macOS syntax; after a SIGKILL the 600 defaults file with the site password can stay in the private temp folder |
 | R138 | `scripts/restore.sh` | `SHA256SUMS` detects damage, not tampering; `--with-config` restores PHP code checked only by `php -l` (documented: only your own backups) |
 
+#### Owner's decisions after Phase 7 (2026-12-06)
+
+- **R118 fixed:** no `priceRange` in the structured data (the pages show no prices). Test first: `check_seo.py` now
+  checks its absence (red on 8090: 10 failed), then removed from `inc/seo.php`.
+- **R134 fixed:** the site works at `localhost:8090` as well as `127.0.0.1:8090`. Both addresses are listed as the
+  site in every CSP directive, and fonts and SVG icons under `/wp-content/` (fetched with CORS, the icons as CSS
+  masks) send `Access-Control-Allow-Origin: http://localhost:PORT`. Test first: browser checks open both contact pages
+  at localhost (no CSP violation, every request succeeds, fonts and images load) and send a real request each (mail in
+  Mailpit); header checks for the new CSP and CORS. Red evidence: on 8090 at localhost every stylesheet, script and
+  photo was blocked by the CSP (20 violations), then the monogram mask by CORS.
+- **R130 fixed:** the three first-screen fonts (Inter 400 and 600, Cormorant Garamond 700) are preloaded
+  (`inc/performance.php`); test first (`check_perf.py` 130 checks, red: 10 failed). CLS 0 on every page (was 0.093 on
+  `/confidentialite/`); the Lighthouse check now requires CLS ≤ 0.05. `docs/perf/` updated.
+- **All other open findings** (R96–R98, R101–R103, R107, R108, R110–R117, R119–R129, R131–R133, R135–R138) are
+  listed in the README's "Known limitations"; `scaffold` checks the list and that R118, R130, R134 are not in it.
+- **Backups out of the project:** `backups/site-20261206-114334/` and `backups/wp-config.php.20261206-081809.bak`
+  moved to `~/Backups/maison-aurelia-project-backups-20261206/` (700, checksums still OK). Only `.env.local` and
+  `wp-config.php` (both git-ignored, needed to run the site) hold a password in the project.
+- **Secret check before the first push:** gitleaks over the full history (34 commits): no leak; none of the real
+  secret values (database and admin passwords, form key) in any commit, blob or unreachable object; no `.env*` (other
+  than the example), dump, archive, `wp-config.php` or backup ever committed; no 64-hex literal. gitleaks on the
+  working folder flags only git-ignored files (`.env.local`, `wp-config.php`, third-party code in `public/` and
+  plugins).
+- **Reviews:** `code-reviewer` and `security-reviewer`: no critical or high. Fixed: stale counts and CLS target in this
+  plan, the README's security section (both addresses, CORS). Minor, listed in the README:
+
+| # | File | Finding (after Phase 7) |
+|---|---|---|
+| R139 | `.github/workflows/gitleaks.yml` | `actions/checkout@v4` by tag, not by commit hash; `persist-credentials` not off; no `timeout-minutes` |
+| R140 | `.github/workflows/gitleaks.yml` | The tarball is checked against the checksums file of the same release (corruption, not a compromised release) |
+| R141 | `.github/workflows/gitleaks.yml` | A pull request runs with its own `.gitleaks.toml` and could weaken the rules; branch protection or CODEOWNERS would prevent it |
+| R142 | `config/Caddyfile.tpl` | The CORS header also covers SVG files in uploads; no `Vary: Origin` (harmless with a fixed value) |
+
+- **Server-side scan:** `.github/workflows/gitleaks.yml` runs gitleaks 8.30.1 (checked against the release
+  checksums) over the full history on every push and pull request. GitHub push protection for a private repository
+  needs GitHub Advanced Security (paid); not enabled.
+
 ## Acceptance criteria (tests are built from these)
 
 1. Every page returns 200; internal links work.
@@ -1339,7 +1378,7 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 All suites, one after another (no two throwaway database servers at once, no request to 8090 during an isolated run):
 `content-isolated` 3154, `install-isolated` 224, `rebuild-isolated` 15, `backup-isolated` 88, `env` 603, `wp-cli` 138
 (0 skipped), `scaffold` 169, `local-env` 47 — all passed. On the working site (8090) after the Caddy restart: page
-checks 579/579, SEO 203/203, speed 120/120, Lighthouse 60/60, no CSP violation on the ten pages at 375 and 1440 px
+checks 579/579, SEO 203/203, speed 120/120 (130 after R130), Lighthouse 60/60, no CSP violation on the ten pages at 375 and 1440 px
 (20/20), a real backup restored into a throwaway server with identical row counts.
 
 | Criterion | Evidence |
@@ -1358,9 +1397,9 @@ checks 579/579, SEO 203/203, speed 120/120, Lighthouse 60/60, no CSP violation o
 |---|---|
 | Elementor approach: what is scripted, what is manual, risks | Before Phase 3 |
 | Cookie notice needed? | Phase 3; re-checked in Phase 7: no cookie for visitors, no banner ✅ |
-| Lighthouse speed target | Set in Phase 6 from the first run (the owner left it to Claude): performance ≥ 95, LCP ≤ 2.5 s, CLS ≤ 0.1 ✅ |
-| GitHub repository (private) and first push | Later, only on the owner's go-ahead |
-| Server-side secret scanning before the first push: a GitHub Actions job running gitleaks over the full history, and GitHub push protection if available for a private repo | With the first push |
+| Lighthouse speed target | Set in Phase 6 from the first run (the owner left it to Claude): performance ≥ 95, LCP ≤ 2.5 s, CLS ≤ 0.1, tightened to 0.05 by R130 ✅ |
+| GitHub repository (private) and first push | Done 2026-12-06 on the owner's go-ahead ✅ |
+| Server-side secret scanning before the first push: a GitHub Actions job running gitleaks over the full history, and GitHub push protection if available for a private repo | Done: `.github/workflows/gitleaks.yml`; push protection needs paid Advanced Security for a private repo ✅ |
 
 ## Lessons from another local project
 

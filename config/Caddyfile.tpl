@@ -24,6 +24,12 @@ http://127.0.0.1:${MAS_SITE_PORT}, http://localhost:${MAS_SITE_PORT} {
 		defer
 	}
 
+	# The site answers at 127.0.0.1 and at localhost (same port), and WordPress writes its links with 127.0.0.1: both
+	# addresses count as the site in the policies below (R134). Fonts and CSS masks (the SVG icons) are fetched with
+	# CORS, so a page opened at localhost may use the ones served from 127.0.0.1.
+	@cors path_regexp cors (?i)^/wp-content/.+\.(woff2?|ttf|otf|svg)$
+	header @cors Access-Control-Allow-Origin "http://localhost:${MAS_SITE_PORT}"
+
 	# Content-Security-Policy, exactly one per response (Phase 7):
 	#   - public pages: everything from this site only (no other host: the fonts are self-hosted, there are no
 	#     external scripts); inline scripts and styles are allowed because WordPress and Elementor print some;
@@ -49,15 +55,15 @@ http://127.0.0.1:${MAS_SITE_PORT}, http://localhost:${MAS_SITE_PORT} {
 		defer
 	}
 	header @backend {
-		Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+		Content-Security-Policy "frame-ancestors 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT}; object-src 'none'; base-uri 'self'"
 		defer
 	}
 	header @preview {
-		Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+		Content-Security-Policy "frame-ancestors 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT}; object-src 'none'; base-uri 'self'"
 		defer
 	}
 	header @public {
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'"
+		Content-Security-Policy "default-src 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT}; script-src 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT} 'unsafe-inline'; style-src 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT} 'unsafe-inline'; img-src 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT} data:; font-src 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT} data:; connect-src 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT}; frame-src 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT}; frame-ancestors 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT}; form-action 'self' http://127.0.0.1:${MAS_SITE_PORT} http://localhost:${MAS_SITE_PORT}; base-uri 'self'; object-src 'none'"
 		defer
 	}
 

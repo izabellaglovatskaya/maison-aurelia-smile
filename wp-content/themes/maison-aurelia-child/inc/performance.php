@@ -83,3 +83,15 @@ add_filter( 'pre_option_elementor_optimized_image_loading', static function () {
 add_filter( 'wp_omit_loading_attr_threshold', static function () {
 	return 1;
 } );
+
+/**
+ * The three fonts of the first screen are preloaded (R130): the text is laid out with them from the start instead of
+ * moving when they arrive (font-display: swap). The other two weights are used lower on the pages only.
+ */
+function mas_perf_preload_fonts() {
+	$base = get_stylesheet_directory_uri() . '/assets/fonts/';
+	foreach ( array( 'inter-latin-400-normal.woff2', 'inter-latin-600-normal.woff2', 'cormorant-garamond-latin-700-normal.woff2' ) as $file ) {
+		printf( '<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n", esc_url( $base . $file ) );
+	}
+}
+add_action( 'wp_head', 'mas_perf_preload_fonts', 1 );

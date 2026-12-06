@@ -193,11 +193,11 @@ The Contact page has a booking form (Contact Form 7). Its two forms are kept in 
 
 ## SEO
 
-Each page's search title and description (Rank Math) are in its file in `content/pages/` (the `seo` part) and written
-by `scripts/content.sh import`. The theme (`inc/seo.php`) adds `hreflang="x-default"` (French), turns Rank Math's
-structured data into a `Dentist` with the site's fictional address, phone, opening hours and a fictional CHF price
-range, and keeps the administrator's user name off the public site (no author archive, no public user list in the
-REST API, no author in oEmbed). Rank Math's sitemap (`/sitemap_index.xml`) lists the ten pages.
+Each page's search title and description (Rank Math) are in its file in `content/pages/` (the `seo` part) and
+written by `scripts/content.sh import`. The theme (`inc/seo.php`) adds `hreflang="x-default"` (French), turns Rank
+Math's structured data into a `Dentist` with the site's fictional address, phone and opening hours (no price range:
+the pages show no prices), and keeps the administrator's user name off the public site (no author archive, no public
+user list in the REST API, no author in oEmbed). Rank Math's sitemap (`/sitemap_index.xml`) lists the ten pages.
 
 ## Speed
 
@@ -259,11 +259,15 @@ Caddy (`config/Caddyfile.tpl`) sends on every response, each header exactly once
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`;
 - `Permissions-Policy`: no camera, microphone, location, payment, USB or interest-based topics;
 - `Content-Security-Policy`:
-  - public pages: scripts, styles, images, fonts and requests from this site only; inline scripts and styles are
-    allowed (WordPress and Elementor print some); no plugins, no framing by other sites, forms post only to this site;
+  - public pages: scripts, styles, images, fonts and requests from this site only (its two addresses,
+    `127.0.0.1:8090` and `localhost:8090`); inline scripts and styles are allowed (WordPress and Elementor print
+    some); no plugins, no framing by other sites, forms post only to this site;
   - SVG files under `/wp-content/`: sandboxed, they run and load nothing when opened on their own (R85);
-  - the admin, the login page and the Elementor preview: only `frame-ancestors 'self'`, `object-src 'none'` and
-    `base-uri 'self'`, so the editor keeps working.
+  - the admin, the login page and the Elementor preview: only `frame-ancestors` (the site's two addresses),
+    `object-src 'none'` and `base-uri 'self'`, so the editor keeps working.
+- `Access-Control-Allow-Origin: http://localhost:8090` on fonts and SVG icons under `/wp-content/`: WordPress writes
+  its links with `127.0.0.1`, so a page opened at `localhost` loads them from the other address (R134; the booking
+  form works at both addresses, tested).
 - No HSTS: the local site is plain HTTP. A real site needs HTTPS and then HSTS.
 
 A running Caddy keeps its old headers until `bash scripts/stop.sh && bash scripts/start.sh`.
@@ -285,8 +289,32 @@ Accepted for this demo; each one is listed with its number in [docs/PLAN.md](doc
 - **Tests:** one phone test case does not prove the theme's own check (R96); one static check of the install test
   passes trivially, the process sampler is the real proof (R107). The consent checkbox's position depends on two CSS
   rules kept together (R117).
-- **SEO:** the price range in the structured data is not shown on the pages (R118); the clinic entry has no image,
-  logo or map position (R119); postcode, town and hours are written in the code (R120).
+- **SEO:** the clinic entry has no image, logo or map position (R119); postcode, town and hours are written in the
+  code and the test (R120); the sitemap test expects the page sitemap only, so enabling another Rank Math sitemap
+  fails it on purpose (R121); every other `Person` node is removed from the structured data, fine while the site has
+  no real authors (R122); the plain-text check of the SEO fields lets a bare `<` or `&` through, Rank Math escapes it
+  (R123).
+- **Speed:** Contact Form 7's files load only on pages whose own content holds the form: a form moved into an
+  Elementor template, a global widget or the footer would lose its script and style (R124); nothing tests that no
+  widget needs Elementor's frontend scripts (no animation, no accordion, no background image), so adding such a widget
+  needs `inc/performance.php` changed first (R125); a comment about jQuery in that file is attached to nothing
+  (R126); Elementor's setting "Optimized Image Loading" shows as off and cannot be turned on there (R127); the
+  Lighthouse target 95 is below the current 98–100, so a small slowdown still passes (R128); the Lighthouse helper
+  uses the fixed DevTools port 9339 on 127.0.0.1 (R129).
+- **Backup and restore:** a dump with a trigger, view or routine owned by the MariaDB administrator is refused (none
+  exists today) (R131); the checksums detect damage, not deliberate changes, and `--with-config` restores PHP code
+  checked only by `php -l`: restore only your own backups (R138); `restore.sh` uses macOS's `mktemp -d -t`, and
+  after a hard kill its private temporary folder can keep a 600 file with the site's database password (R137); some
+  single refusal tests accept any non-zero exit, the shared "nothing changed" checks back them (R136).
+- **Security headers:** optional extra headers are not set (`Cross-Origin-Opener-Policy`,
+  `Cross-Origin-Resource-Policy`, `X-Permitted-Cross-Domain-Policies`, hiding `Server`) (R132); the Customizer's
+  preview and a bare `?elementor-preview` without a value are not tested against the policies (R133).
+- **Review notes after the follow-ups:** the CI workflow uses `actions/checkout@v4` by tag, not by commit hash,
+  keeps the checkout token, and has no time limit (R139); it trusts the checksums file of the same gitleaks release
+  (R140); a pull request could change `.gitleaks.toml` itself, branch protection would prevent it (R141); the CORS
+  header also covers SVG files in uploads, and has no `Vary: Origin` (harmless with a fixed value) (R142).
+- **Documentation:** the "Booking form" section keeps its own short list of spam-protection limitations next to this
+  one; keep both in step (R135).
 
 ## Moving to a real site
 

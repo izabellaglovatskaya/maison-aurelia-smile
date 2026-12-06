@@ -737,9 +737,11 @@ curl -s -D "$TMP/admin-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$O
 curl -s -D "$TMP/preview-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$ORIGIN/?elementor-preview=1"
 curl -s -D "$TMP/svgq-headers.txt" -o /dev/null --noproxy '*' --max-time 15 "$SVG_URL?elementor-preview=1"
 PP="camera=\(\), microphone=\(\), geolocation=\(\), payment=\(\), usb=\(\), browsing-topics=\(\)"
-CSP_PUBLIC="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'"
+# R134: the site's two addresses (127.0.0.1 and localhost, same port) count as the site.
+SITE_SRC="'self' http://127.0.0.1:$SITE_PORT http://localhost:$SITE_PORT"
+CSP_PUBLIC="default-src $SITE_SRC; script-src $SITE_SRC 'unsafe-inline'; style-src $SITE_SRC 'unsafe-inline'; img-src $SITE_SRC data:; font-src $SITE_SRC data:; connect-src $SITE_SRC; frame-src $SITE_SRC; frame-ancestors $SITE_SRC; form-action $SITE_SRC; base-uri 'self'; object-src 'none'"
 CSP_SVG="default-src 'none'; style-src 'unsafe-inline'; sandbox"
-CSP_BACKEND="frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+CSP_BACKEND="frame-ancestors $SITE_SRC; object-src 'none'; base-uri 'self'"
 for h in svg home login admin preview svgq; do
   check "Permissions-Policy on the $h response, once: no camera, microphone, location, payment, USB or topics" \
     'sec_header "$TMP/$h-headers.txt" permissions-policy "\"?$PP\"?"'
@@ -751,6 +753,14 @@ check "the login page has the editor-safe Content-Security-Policy, once" 'sec_he
 check "the admin (its redirect to the login) has the editor-safe Content-Security-Policy, once" 'sec_header "$TMP/admin-headers.txt" content-security-policy "$CSP_BACKEND"'
 check "the Elementor preview has the editor-safe Content-Security-Policy, once" 'sec_header "$TMP/preview-headers.txt" content-security-policy "$CSP_BACKEND"'
 check "no Strict-Transport-Security on the plain-HTTP local site" '! grep -qi "^strict-transport-security:" "$TMP/home-headers.txt"'
+# R134: a font requested by a page opened at localhost comes from 127.0.0.1 (another origin): it needs CORS.
+FONT_URL="$ORIGIN/wp-content/themes/maison-aurelia-child/assets/fonts/inter-latin-400-normal.woff2"
+curl -s -D "$TMP/font-headers.txt" -o /dev/null --noproxy '*' --max-time 15 -H "Origin: http://localhost:$SITE_PORT" "$FONT_URL"
+check "R134: a font file allows the localhost page (Access-Control-Allow-Origin: http://localhost:$SITE_PORT, once)" \
+  'grep -qiE "^HTTP/[0-9.]+ 200" "$TMP/font-headers.txt" && sec_header "$TMP/font-headers.txt" access-control-allow-origin "http://localhost:$SITE_PORT"'
+curl -s -D "$TMP/icon-cors-headers.txt" -o /dev/null --noproxy '*' --max-time 15 -H "Origin: http://localhost:$SITE_PORT" "$SVG_URL"
+check "R134: an SVG icon (used as a CSS mask) allows the localhost page too, and keeps its sandbox policy" \
+  'sec_header "$TMP/icon-cors-headers.txt" access-control-allow-origin "http://localhost:$SITE_PORT" && sec_header "$TMP/icon-cors-headers.txt" content-security-policy "$CSP_SVG"'
 check "no tracked file uses light oak #D9BE9A or dark walnut #5B4636 (only the tests, which forbid them, and the plan's history name them)" \
   '! (cd "$ROOT" && git grep -qiE "D9BE9A|5B4636" -- . ":!tests/" ":!docs/PLAN.md")'
 for f in home.fr.json home.en.json; do
@@ -830,7 +840,7 @@ echo "Speed (Phase 6): scripts, Contact Form 7 only with the form, images, Light
 python3 -I -B "$ROOT/tests/helpers/check_perf.py" "$ORIGIN" > "$TMP/perf.txt" 2>&1
 tally "$TMP/perf.txt"
 # Exact: python3 -I -B tests/helpers/check_perf.py http://127.0.0.1:1 | grep -c "^PASS \|^FAIL "
-PERF_CHECKS=120
+PERF_CHECKS=130
 check "the speed checker produced exactly $PERF_CHECKS checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/perf.txt")" -eq "$PERF_CHECKS" ]'
 # Lighthouse's default mobile settings on the ten pages; the target (performance >= 95) was set from the first run on
 # the working site (docs/perf/README.md). 6 checks per page.
@@ -1192,11 +1202,12 @@ prepare_shots_dir "$SHOTS_DIR"
 # Phase 4b: at 1440 px the browser also sends one real booking request per language (marker in MAIL_MARK, limit high).
 (cd "$ROOT" && MAIL_MARK="$MAIL_MARK" node tests/helpers/browser-checks.mjs public "$ORIGIN" "$SHOTS_DIR") > "$TMP/browser.txt" 2>&1
 tally "$TMP/browser.txt"
-check "the browser sent exactly two real booking requests (one French, one English): 2 mails with this run's marker (found $(mail_count))" '[ "$(mail_count)" = 2 ]'
-check "the six real-submission checks ran (3 per language, at 1440 px only) and none ran at 375 px" \
-  '[ "$(grep -c "real submission" "$TMP/browser.txt")" = 6 ] && ! grep "real submission" "$TMP/browser.txt" | grep -q "375"'
+# R134: two more from the contact pages opened at localhost:PORT (one per language).
+check "the browser sent exactly four real booking requests (fr and en at 127.0.0.1, fr and en at localhost): 4 mails with this run's marker (found $(mail_count))" '[ "$(mail_count)" = 4 ]'
+check "the twelve real-submission checks ran (3 per language at 1440 px, at 127.0.0.1 and at localhost) and none ran at 375 px" \
+  '[ "$(grep -c "real submission" "$TMP/browser.txt")" = 12 ] && [ "$(grep "real submission" "$TMP/browser.txt" | grep -c "localhost")" = 6 ] && ! grep "real submission" "$TMP/browser.txt" | grep -q "375"'
 mail_delete
-check "the two browser mails were deleted from Mailpit again (found by the marker only)" '[ "$(mail_count)" = 0 ]'
+check "the four browser mails were deleted from Mailpit again (found by the marker only)" '[ "$(mail_count)" = 0 ]'
 check "the browser script takes each screenshot once, in the clean state before the keyboard check (no later overwrite)" \
   '[ "$(grep -c "page.screenshot" "$ROOT/tests/helpers/browser-checks.mjs")" = 1 ]'
 for s in fr-375 fr-1440 en-375 en-1440 $(for l in fr en; do for pg in services about contact privacy; do for w in 375 1440; do echo "$l-$pg-$w"; done; done; done); do

@@ -12,7 +12,9 @@ What is checked on each of the ten pages:
   - Contact Form 7's script and style only on the two contact pages;
   - every image has width and height (no layout shift), every uploaded photo is WebP;
   - at most one image is loaded early (fetchpriority="high", not lazy): the first photo at the top of the page; every
-    other image has loading="lazy", written once.
+    other image has loading="lazy", written once;
+  - the three fonts of the first screen (Inter 400 and 600, Cormorant Garamond 700) are preloaded, so the text does
+    not move when they arrive (R130: layout shift).
 
 Every check is printed even when the site does not answer (it is then a FAIL), so the number of lines is fixed:
   python3 -I -B tests/helpers/check_perf.py http://127.0.0.1:1 | grep -c "^PASS \\|^FAIL "
@@ -44,6 +46,7 @@ NOT_NEEDED = {
     "Hello Elementor's frontend script": ("hello-theme-frontend",),
 }
 CF7 = ("swv-js", "contact-form-7-js", "contact-form-7-css")
+PRELOAD_FONTS = ("inter-latin-400-normal.woff2", "inter-latin-600-normal.woff2", "cormorant-garamond-latin-700-normal.woff2")
 
 
 def report(name, ok):
@@ -65,6 +68,7 @@ class Assets(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.ids = set()
         self.imgs = []
+        self.preloads = []
 
     def handle_starttag(self, tag, attrs):
         if tag in ("script", "link", "style"):
@@ -73,6 +77,10 @@ class Assets(HTMLParser):
                     self.ids.add(v)
         elif tag == "img":
             self.imgs.append(attrs)
+        if tag == "link":
+            d = dict(attrs)
+            if d.get("rel") == "preload":
+                self.preloads.append(d)
 
     handle_startendtag = handle_starttag
 
@@ -116,6 +124,11 @@ def check_page(origin, path, has_form, has_top_photo):
     else:
         report(f"{tag} no image loads early on a page without a photo at the top ({len(early)} early images)",
                ok and not early)
+    fonts = [p.get("href", "").split("?")[0].rsplit("/", 1)[-1] for p in a.preloads
+             if p.get("as") == "font" and p.get("type") == "font/woff2" and "crossorigin" in p
+             and "/themes/maison-aurelia-child/assets/fonts/" in p.get("href", "")]
+    report(f"{tag} the three first-screen fonts are preloaded as font/woff2 with crossorigin, each once ({' '.join(fonts) or 'none'})",
+           ok and sorted(fonts) == sorted(PRELOAD_FONTS))
     rest = [i for i in imgs if dict(i).get("fetchpriority") != "high"]
     eager = [dict(i).get("src", "?").rsplit("/", 1)[-1] for i in rest if dict(i).get("loading") != "lazy"]
     report(f"{tag} every other image is lazy-loaded ({len(rest)} images; not lazy: {' '.join(eager) or 'none'})",

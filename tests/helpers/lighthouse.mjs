@@ -7,7 +7,7 @@
 //   OUT     where to write the summary (scores and key metrics per page, JSON)
 //   TARGET  optional: the minimum mobile performance score (0-100). With it, one line per check is printed:
 //           "PASS name" or "FAIL name" (performance >= TARGET, accessibility 100, SEO 100, best practices >= 90,
-//           LCP <= 2500 ms, CLS <= 0.1); exit status 0 always (the caller counts). The number of lines is fixed
+//           LCP <= 2500 ms, CLS <= 0.05); exit status 0 always (the caller counts). The number of lines is fixed
 //           (6 per page).
 import { writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -76,6 +76,6 @@ if (target !== null) {
     report(`[${p.path}] Lighthouse SEO 100 (${p.seo})`, ok && p.seo === 100);
     report(`[${p.path}] Lighthouse best practices >= 90 (${p.bestPractices})`, ok && p.bestPractices >= 90);
     report(`[${p.path}] largest contentful paint <= 2500 ms (${p.lcpMs})`, ok && p.lcpMs > 0 && p.lcpMs <= 2500);
-    report(`[${p.path}] cumulative layout shift <= 0.1 (${p.cls})`, ok && p.cls !== null && p.cls <= 0.1);
+    report(`[${p.path}] cumulative layout shift <= 0.05 (${p.cls}; R130: the first-screen fonts are preloaded)`, ok && p.cls !== null && p.cls <= 0.05);
   }
 }

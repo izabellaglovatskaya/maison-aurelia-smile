@@ -166,7 +166,8 @@ def check_dentist(tag, lang, nodes, origin):
     report("%s Dentist: opening hours Monday to Friday 08:00-18:00, closed at the weekend (as on the contact page)" % tag,
            bool(specs) and all(isinstance(s, dict) and s.get("@type") == "OpeningHoursSpecification" and s.get("opens") == "08:00" and s.get("closes") == "18:00" for s in specs)
            and days == sorted(WEEKDAYS))
-    report("%s Dentist: a price range in CHF (%r)" % (tag, d.get("priceRange")), isinstance(d.get("priceRange"), str) and "CHF" in d.get("priceRange", "") and len(d.get("priceRange", "")) <= 100)
+    # R118 (owner, 2026-12-06): the pages show no prices, so the structured data has no price range either.
+    report("%s Dentist: no priceRange (the pages show no prices) (%r)" % (tag, d.get("priceRange")), bool(d) and "priceRange" not in d)
     report("%s Dentist: its description says the clinic is fictional, in the page language" % tag,
            isinstance(d.get("description"), str) and re.search(DEMO_WORD[lang], d.get("description", ""), re.I) is not None)
     home = origin + ("/" if lang == "fr" else "/en/")

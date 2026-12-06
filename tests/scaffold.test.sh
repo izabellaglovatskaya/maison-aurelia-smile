@@ -239,8 +239,10 @@ for t in "Backup and restore" "Security headers" "Known limitations" "Moving to 
   "Privacy policy" "Cookies" "Licence" "Run locally" "Booking form"; do
   check "the README has the section '$t'" '[ -n "$(readme_section "$t")" ]'
 done
-check "the known limitations list R96–R98, R101–R103, R107, R108 and R110–R117 (owner's list)" \
-  '( sec=$(readme_section "Known limitations"); for r in R96 R97 R98 R101 R102 R103 R107 R108 R110 R111 R112 R113 R114 R115 R116 R117; do printf "%s" "$sec" | grep -q "\b$r\b" || exit 1; done )'
+check "the known limitations list every open finding: R96–R98, R101–R103, R107, R108, R110–R117, R119–R129, R131–R133, R135–R138" \
+  '( sec=$(readme_section "Known limitations"); for r in R96 R97 R98 R101 R102 R103 R107 R108 R110 R111 R112 R113 R114 R115 R116 R117 R119 R120 R121 R122 R123 R124 R125 R126 R127 R128 R129 R131 R132 R133 R135 R136 R137 R138; do printf "%s" "$sec" | grep -qw "$r" || exit 1; done )'
+check "the fixed findings R118 (price range), R130 (layout shift) and R134 (localhost) are not listed as limitations" \
+  '! readme_section "Known limitations" | grep -qwE "R118|R130|R134"'
 check "the README backup section names backup.sh, restore.sh, --with-config and the safety backup" \
   'sec=$(readme_section "Backup and restore"); printf "%s" "$sec" | grep -q "scripts/backup.sh" && printf "%s" "$sec" | grep -q "scripts/restore.sh" && printf "%s" "$sec" | grep -q -- "--with-config" && printf "%s" "$sec" | grep -qi "backup of the current state"'
 check "the README security section names CSP, Permissions-Policy and the SVG sandbox (R85)" \

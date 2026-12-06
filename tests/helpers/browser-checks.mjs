@@ -17,12 +17,16 @@ const fail = (name) => console.log(`FAIL ${name}`);
 const check = (name, ok) => (ok ? pass(name) : fail(name));
 const info = (text) => console.log(`INFO ${text}`);
 
-async function newContext(browser, viewport) {
+// The site also answers on localhost with the same port (R134); WordPress writes its links with 127.0.0.1.
+const localOrigin = origin.replace('://127.0.0.1:', '://localhost:');
+const localHost = new URL(localOrigin).host;
+
+async function newContext(browser, viewport, extraHost = null) {
   const context = await browser.newContext({ viewport });
   const blocked = [];
   await context.route('**/*', (route) => {
     const u = new URL(route.request().url());
-    if (u.host === host || u.protocol === 'data:' || u.protocol === 'blob:') return route.continue();
+    if (u.host === host || (extraHost && u.host === extraHost) || u.protocol === 'data:' || u.protocol === 'blob:') return route.continue();
     blocked.push(`${u.protocol}//${u.host}`);
     return route.abort();
   });
@@ -669,9 +673,9 @@ const mailCount = (token) => new Promise((resolve) => {
   req.on('error', () => resolve(-1));
   req.on('timeout', () => { req.destroy(); resolve(-1); });
 });
-async function realSubmission(page, tag, lang, form, exists) {
+async function realSubmission(page, tag, lang, form, exists, suffix = '') {
   const mark = process.env.MAIL_MARK || '';
-  const token = `browser-${lang}-${mark}`;
+  const token = `browser-${lang}${suffix}-${mark}`;
   let expected = '';
   try { expected = JSON.parse(fs.readFileSync(`content/forms/booking.${lang}.json`, 'utf8')).messages.mail_sent_ok; } catch (e) { expected = ''; }
   let sent = false;
@@ -949,6 +953,7 @@ async function publicChecks(shots) {
     }
   }
   await storageChecks(browser, pages);
+  await localhostChecks(browser, pages);
   // Widths between the phone and the wide desktop: Elementor's tablet range (24 px padding, fluid width) and both
   // sides of 1188 px, where the 1140 px content stops filling the window. Alignment only.
   for (const [lang, p] of Object.entries(pages).map(([l, ps]) => [l, ps.home])) {
@@ -961,6 +966,48 @@ async function publicChecks(shots) {
     }
   }
   await browser.close();
+}
+
+// R134: the contact page opened at localhost:PORT (WordPress's own address is 127.0.0.1:PORT, so its styles, scripts,
+// photos, fonts and the form's request go to the other host). The page must load whole, break no Content-Security-
+// Policy rule, and its form must really send a request (mail in Mailpit).
+async function localhostChecks(browser, pages) {
+  for (const lang of ['fr', 'en']) {
+    const tag = `[${lang} contact localhost 1440px]`;
+    const { context, blocked } = await newContext(browser, { width: 1440, height: 900 }, localHost);
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.__masCsp = [];
+      document.addEventListener('securitypolicyviolation', (e) => window.__masCsp.push(`${e.effectiveDirective} ${e.blockedURI}`));
+    });
+    const failed = [];
+    page.on('requestfailed', (r) => failed.push(r.url().replace(/\?.*$/, '')));
+    const resp = await page.goto(localOrigin + pages[lang].contact, { waitUntil: 'networkidle' }).catch(() => null);
+    check(`${tag} the contact page answers 200 at ${localOrigin}`, !!resp && resp.status() === 200 && page.url().startsWith(localOrigin));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(500);
+    const look = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const loaded = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, ''));
+      return {
+        csp: window.__masCsp || ['(no listener)'],
+        fonts: [...new Set(loaded)],
+        styled: getComputedStyle(document.body).fontFamily,
+        imgs: [...document.images].filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.src),
+      };
+    });
+    check(`${tag} no Content-Security-Policy violation (${look.csp.slice(0, 3).join(', ') || 'none'}${look.csp.length > 3 ? ' …' : ''})`, look.csp.length === 0);
+    check(`${tag} every request of the page succeeded (failed: ${failed.slice(0, 3).join(' ') || 'none'})`, failed.length === 0);
+    check(`${tag} the theme's stylesheet applies and both self-hosted fonts load (${look.fonts.join(', ') || 'none'})`,
+      /Inter/.test(look.styled) && look.fonts.includes('Inter') && look.fonts.includes('Cormorant Garamond'));
+    check(`${tag} every image is loaded (not loaded: ${look.imgs.join(' ') || 'none'})`, look.imgs.length === 0);
+    const block = lang === 'fr' ? '#rendez-vous' : '#appointment';
+    const form = `${block} form.wpcf7-form`;
+    const exists = (await page.locator(form).count()) === 1;
+    await realSubmission(page, tag, lang, form, exists, '-localhost');
+    check(`${tag} no request left the site (${blocked.length} blocked)`, blocked.length === 0);
+    await context.close();
+  }
 }
 
 async function editorChecks(user, ids) {

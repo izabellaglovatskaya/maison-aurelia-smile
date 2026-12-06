@@ -3,7 +3,8 @@
  * SEO (Phase 5), on top of Rank Math and Polylang:
  *   - hreflang: Polylang writes fr and en; x-default is added and points to the French version (the default language);
  *   - structured data: Rank Math's knowledge-graph node (Person / Organization) becomes a Dentist with the clinic's
- *     fictional data, the same as the site shows (address, phone, email, opening hours), and a price range in CHF.
+ *     fictional data, the same as the site shows (address, phone, email, opening hours). No price range: the pages
+ *     show no prices (R118).
  * The page titles and descriptions are Rank Math's own fields, filled from content/pages/*.json by content.sh import.
  *
  * @package maison-aurelia-child
@@ -61,7 +62,6 @@ function mas_seo_dentist( $id, $lang ) {
 				'closes'    => '18:00',
 			),
 		),
-		'priceRange'                => 'fr' === $lang ? 'CHF 80–400 (tarifs fictifs)' : 'CHF 80–400 (fictional prices)',
 	);
 }
 
