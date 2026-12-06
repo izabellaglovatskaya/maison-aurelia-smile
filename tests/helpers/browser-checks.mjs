@@ -565,6 +565,9 @@ async function formChecks(page, context, tag, width, lang) {
   check(`${tag} Tab reaches the privacy link in the consent text, after the message field and before the submit button (stops: ${seq.map((s) => s.name).join(' ') || 'none'})`,
     exists && linkStops.length === 1 && linkAt > posOf('your-message') && posOf('your-message') >= 0 && linkAt < posOf('submit') && posOf('submit') >= 0);
   check(`${tag} the keyboard focus on the privacy link is visible (an outline of 2 px or more)`, linkStops.length === 1 && linkStops.every((s) => s.outline));
+  // R99: the checkbox is shown before its text, so Tab reaches it before the privacy link inside the text (WCAG 2.4.3).
+  check(`${tag} R99: Tab reaches the consent checkbox before the privacy link in its text, as they are shown (stops: ${seq.map((s) => s.name).join(' ') || 'none'})`,
+    exists && posOf('consent') >= 0 && linkAt > posOf('consent'));
 
   // R95: the consent checkbox stands before its text (right edge left of the first text line, centre within that line).
   const cl = exists ? await page.evaluate(consentLayout, `${form} .mas-booking-form__consent`) : null;
@@ -628,6 +631,17 @@ async function formChecks(page, context, tag, width, lang) {
     check(`${tag} empty submit: ${name} is marked aria-invalid="true" and has an error message next to it that the field points to with aria-describedby (message: ${r ? JSON.stringify(r.tipText.slice(0, 40)) : 'none'})`,
       !!r && r.marked && r.tipText !== '' && r.shown && r.describedBy);
   }
+  // R99: the consent's error message stands below its text, not between the checkbox and the text.
+  const tipPos = exists ? await page.evaluate((form) => {
+    const f = document.querySelector(form);
+    const text = f && f.querySelector('.mas-booking-form__consent-text');
+    const tip = f && f.querySelector('.mas-booking-form__consent .wpcf7-not-valid-tip');
+    if (!text || !tip || !tip.getClientRects().length) return null;
+    const t = text.getBoundingClientRect(); const e = tip.getBoundingClientRect();
+    return { below: e.top >= t.bottom - 1, textBottom: Math.round(t.bottom), tipTop: Math.round(e.top) };
+  }, form) : null;
+  check(`${tag} R99: empty submit: the consent's error message stands below the consent text (text bottom ${tipPos ? tipPos.textBottom : '?'}, message top ${tipPos ? tipPos.tipTop : '?'})`,
+    !!tipPos && tipPos.below);
   check(`${tag} empty submit: the optional fields (phone, message) are not marked invalid`, !!err && FORM_OPTIONAL.every((n) => err.optional[n] === false));
   check(`${tag} empty submit: a status message is announced in an aria-live region (${err ? JSON.stringify(err.liveText.slice(0, 50)) : 'none'}) and shown on the page (${err ? JSON.stringify(err.respText.slice(0, 50)) : 'none'})`,
     !!err && err.liveText !== '' && err.respText !== '' && err.respVisible);

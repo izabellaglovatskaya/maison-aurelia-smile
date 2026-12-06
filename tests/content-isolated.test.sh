@@ -197,9 +197,9 @@ echo "Booking form files, contact and privacy JSON, README (static)"
 python3 -I -B "$ROOT/tests/helpers/check_forms.py" "$ROOT" > "$TMP/forms-static.txt" 2>&1
 tally "$TMP/forms-static.txt"
 # Exact since Phase 4b: 88 checks before Phase 4b + 27 new (spam messages 2, privacy wording 4, README 8, theme code and style 10,
-# self-tests 3) = 115. Counted by
+# self-tests 3) = 115; R99 added 2 (the acceptance tag before the consent text, per form) = 117. Counted by
 # running the checker on the repository (it is static): python3 -I -B tests/helpers/check_forms.py . | grep -c "^PASS \|^FAIL "
-check "the forms checker produced exactly 115 checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/forms-static.txt")" -eq 115 ]'
+check "the forms checker produced exactly 117 checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/forms-static.txt")" -eq 117 ]'
 run_content() { (cd "$P" && bash scripts/content.sh "$@") > "$TMP/content-out.txt" 2>&1; }
 page_id() { wpx post list --post_type=page --name="$1" --lang="$2" --format=ids 2>/dev/null; }
 # The ten pages (Phase 3b-3): slug and language of each. load_ids sets one variable per page and ALL_IDS.
@@ -945,6 +945,15 @@ check "no row of wp_options holds the token or its random part (only an HMAC of 
 check "the booking outputs of this block show no secret" 'no_secret_in "$TMP/booking-once.txt" && no_secret_in "$TMP/booking-once-2.txt"'
 mail_delete
 check "the test mail of this block was deleted from Mailpit again" '[ "$(mail_count)" = 0 ]'
+
+echo "Booking form (R109): when a link pattern cannot be checked, the message is refused (fail closed)"
+# Invalid UTF-8 makes the /u pattern fail (preg_match returns false). The theme's own function is called in the copy.
+has_link() { ev 'echo mas_message_has_link( '"$1"' ) ? "link" : "text";'; }
+check "R109: a message with invalid UTF-8 (the domain pattern fails) counts as a link, so it is refused" '[ "$(has_link '"'"'"Bonjour \xC3\x28 merci"'"'"')" = link ]'
+check "R109: ...and the PCRE error is really what happens with that text (preg_match returns false, a UTF-8 error)" \
+  '[ "$(ev '"'"'var_dump( preg_match( "/x/u", "Bonjour \xC3\x28 merci" ) ); echo preg_last_error() === PREG_BAD_UTF8_ERROR ? "utf8" : "other";'"'"' | tr -d "\n")" = "bool(false)utf8" ]'
+check "R109 (control): plain text without a link is still fine, a bare domain is still a link" \
+  '[ "$(has_link '"'"'"Bonjour, merci. p.ex. 12.03"'"'"')" = text ] && [ "$(has_link '"'"'"Voyez example.com"'"'"')" = link ]'
 
 echo "Booking form (R100, review): a request whose mail fails does not use up its token"
 # The copy's SMTP port is set to 1 (nothing listens there), so Contact Form 7 answers mail_failed. The token must stay

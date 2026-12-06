@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Phase 4c done** (2026-12-06, owner's go-ahead): the booking form with spam protection (4a, 4b and the fixes R100–R107) is installed on the working site `127.0.0.1:8090`. Details in "Install Phase 4 on the working site (4c)" under Phase 4 |
-| Next step | R99 and R109 (owner's go-ahead, tests first, one commit), then Phase 5 (SEO) only on the owner's go-ahead |
-| Blocked on | Nothing for R99 / R109. **Note:** the 4c check used up the rate limit of the client address 127.0.0.1 on the working site; a booking from this computer is refused until about 11:20 (2026-12-06, local time), then the window ends by itself. Open minor findings for the owner: R96–R98, R107, R108, R110–R115 |
+| Current phase | **R99 and R109 done** (2026-12-06, owner's go-ahead; isolated copy only for the form markup). Phase 4 (4a, 4b, 4c and the fixes) is complete |
+| Next step | Phase 5 (SEO), only on the owner's go-ahead. Optional before it, on the owner's go-ahead: `content.sh import --force` on the working site so its two forms get the R99 markup (it re-creates the ten pages again, new IDs) |
+| Blocked on | The owner's go-ahead for Phase 5. **Working site:** the theme files are the project's own, so the R99 CSS and the R109 code are already live on 8090; its forms still have the old consent markup (text before the checkbox: Tab order not yet fixed there, layout fine — page checks 579/579 after the change) until the next `import --force`. A booking from 127.0.0.1 is refused until about 11:20 (rate limit used up by the 4c check). Open minor findings for the owner: R96–R98, R107, R108, R110–R117 |
+| Decided (2026-12-06, R99, R109) | R99: in both forms the `[acceptance consent]` tag comes before the consent text, so Tab reaches the checkbox before the privacy link (as shown, WCAG 2.4.3); CSS: the consent label is a flex column, the checkbox stays in front of the text, the field wrapper with the error message goes below the text (`order`). R109: `mas_message_has_link()` counts a pattern that cannot run (`preg_match` false, for example invalid UTF-8) as a link, so such a message is refused (fail closed) |
+| Tests (2026-12-06, R99, R109) | `content-isolated` 2723, `scaffold` 143 — all passed. Red run before the code: 7 failed (2 static order checks, 4 browser Tab-order checks at 375 and 1440 px in fr and en, 1 R109 check); the new "error message below the text" check was green from the start (a guard for the new markup). `install-isolated`, `env`, `wp-cli` not re-run (no change to what they test). Page checks on 8090 after the CSS change: 579/579 |
 | Decided (2026-12-06, Phase 4c) | Dump in `~/Backups/maison-aurelia-before-4c-20261206-101740/` (folder 700, files 600: database dump, `uploads.tar.gz`, `wp-config.php.before`, row counts). The working `.env.local` got `FORM_HMAC_KEY` (`init-env.sh --add-missing`, no other line changed); `set-form-key.sh` wrote `MAS_FORM_HMAC_KEY` (backup `backups/wp-config.php.20261206-081809.bak`, identical to the dumped copy; atomic replace); `content.sh import --force` re-imported the ten pages (new IDs, front page 116) and created the forms `booking.en` (154) and `booking.fr` (155). The test mails were deleted from Mailpit by their marker. The rate-limit and used-token rows of the check expire by themselves (no manual change to the working database) |
 | Tests (2026-12-06, Phase 4c, working site) | Dump check: 19 tables, 996 rows, identical in every table after a load into a throwaway MariaDB (`127.0.0.1:33309`, removed afterwards), "Dump completed" marker, 66 entries in the uploads archive. On 8090: page checks 579/579, no external request 10/10, no `Set-Cookie`, form checks 9/9 (fr and en accepted with mail in Mailpit, the same token twice refused, a link refused, the 6th request of the hour refused), `local-env` 47/47, no secret in any output or committable file |
 | Decided (2026-12-06, R100–R107) | Owner: fix R100, R104, R105 (tests first), R106 (wording); R101, R102, R103 are not fixed but listed in the README under "Known limitations of the spam protection"; R96–R99 and R107 listed for the owner. R100: token `TIME.NONCE.SIGNATURE` (16 random hex characters), signed over `mas-form-time|FORM_ID|TIME|NONCE`; once the request's mail is sent (`wpcf7_mail_sent`), the token is marked as used in the transient `mas_tk_` + 40 hex of an HMAC of the token (no personal data) until TIME + 2 h; a request refused by the field checks, or whose mail fails, keeps its token; old two-part tokens refused. R104: also bare domains of a list of common TLDs (with or without a path), `hxxp://`, `[.]` / `(.)` / `[dot]`; email addresses (also `anna.li@…`), abbreviations and decimals stay allowed. R105: `scripts/wp/set-form-key.php` sets `umask 077`, writes a temporary file next to `wp-config.php`, keeps a backup of the old file in `backups/` (600, folder 700, must be a real folder of this user) and renames the new file over it; nothing changes if any step fails; a symbolic link is refused; the same key writes nothing. A page cache must not serve the contact pages (README) |
@@ -1153,6 +1155,19 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 | # | File | Finding (Phase 4c) |
 |---|---|---|
 | R115 | `scripts/wp/set-form-key.php` | The backup file name uses UTC time (`gmdate`): `wp-config.php.20261206-081809.bak` was made at 10:18 local time; the README does not say so |
+
+#### Fixes R99 and R109 (2026-12-06, owner's go-ahead)
+
+- Tests first (red: 7 failed), then the code (green: `content-isolated` 2723/2723). Files: `content/forms/booking.*.json`,
+  `style.css`, `inc/booking-form.php`; tests in `browser-checks.mjs`, `check_forms.py` (117 checks), `content-isolated`.
+- Agents: `code-reviewer`: no critical, high or medium; low R116, R117. `security-reviewer`: no critical, high or
+  medium; no bypass of R109 (on invalid UTF-8 the `/u` pattern always fails first); low: same as R116, and optional
+  `/u` on the two other patterns (part of R116).
+
+| # | File | Finding |
+|---|---|---|
+| R116 | `inc/booking-form.php` | A message refused because a pattern could not run (invalid UTF-8, or a PCRE limit on a long text) gets the generic "no links" message; a distinct "invalid characters" message, an early `mb_check_encoding`, or `/u` on the two other patterns would make it explicit |
+| R117 | `style.css` | The consent label's `position: relative` and the wrapper's `position: static` must stay together (otherwise the checkbox anchors to the wrapper); a one-line comment would say so |
 
 ### Phase 5 — SEO
 

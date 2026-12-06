@@ -194,6 +194,10 @@ def field_checks(root, lang):
     hrefs = re.findall(r"<a\b[^>]*\bhref\s*=\s*[\"']([^\"']*)[\"']", cons_html, re.I)
     report("%s the consent text links to the privacy page %s (found: %s)" % (tag, PRIVACY_PATH[lang], " ".join(hrefs) or "no link"),
            hrefs == [PRIVACY_PATH[lang]])
+    # R99: the checkbox comes first in the HTML (as it is shown), so Tab reaches it before the link in the text.
+    ti = form.find("mas-booking-form__consent-text") if form else -1
+    report("%s R99: in the consent line the [acceptance consent] tag comes before the consent text in the HTML" % tag,
+           bool(ct) and ti >= 0 and ct["pos"] < ti)
     report("%s no other link in the form points to the other language's privacy page" % tag,
            bool(form) and (PRIVACY_PATH["en" if lang == "fr" else "fr"]) not in form)
 

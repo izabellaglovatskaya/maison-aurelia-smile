@@ -380,7 +380,8 @@ add_filter( 'wpcf7_display_message', 'mas_booking_display_message', 10, 2 );
  * path. An email address is not a link (a domain right after @, or right before @ as in anna.li@, or after a dot of a
  * longer name is skipped), and
  * neither are abbreviations or numbers such as "p.ex.", "M.Dupont" or "12.03" (their last part is no listed domain).
- * A heuristic: an unusual top-level domain still passes.
+ * A heuristic: an unusual top-level domain still passes. A message the patterns cannot check (invalid UTF-8) counts as
+ * a link (R109, fail closed).
  *
  * @param string $message The message.
  * @return bool
@@ -396,7 +397,10 @@ function mas_message_has_link( $message ) {
 	$domain  = '/(?<![\p{L}\p{N}@._-])(?:' . $label . '\.)+(?:' . $tlds . ')(?![@\p{L}\p{N}_-])/iu';
 	$patterns = array( '/\bh[xt]{2}ps?:\/\//i', '/[\[(]\s*(?:\.|dot)\s*[\])]/i', $domain );
 	foreach ( $patterns as $pattern ) {
-		if ( 1 === preg_match( $pattern, $message ) ) {
+		// R109: a pattern that cannot run (preg_match returns false, for example on invalid UTF-8) counts as a link, so
+		// a message that cannot be checked is refused (fail closed).
+		$found = preg_match( $pattern, $message );
+		if ( 1 === $found || false === $found ) {
 			return true;
 		}
 	}

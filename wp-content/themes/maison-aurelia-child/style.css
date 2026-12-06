@@ -827,11 +827,22 @@ textarea:focus-visible {
 	font-weight: 400;
 }
 
-/* Consent: the text comes first in the label (so an error message follows it), the checkbox sits in front of it. */
+/* Consent (R99): the checkbox comes first in the label, as it is shown, so Tab reaches it before the privacy link in
+   the text. It sits in front of the text; its error message (inside the field wrapper) is moved below the text. */
 .mas-booking-form .mas-booking-form__consent label {
 	position: relative;
+	display: flex;
+	flex-direction: column;
 	padding-left: 1.85rem;
 	font-weight: 400;
+}
+
+.mas-booking-form .mas-booking-form__consent-text {
+	order: 1;
+}
+
+.mas-booking-form .mas-booking-form__consent label > .wpcf7-form-control-wrap {
+	order: 2;
 }
 
 .mas-booking-form .wpcf7-acceptance .wpcf7-list-item {
