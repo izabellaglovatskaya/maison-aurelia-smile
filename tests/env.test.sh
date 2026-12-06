@@ -84,7 +84,7 @@ check "the error names the placeholder key" 'grep -q "SITE_URL" "$TMP/load.txt"'
 
 write_env; set_env DB_NAME other_site
 check "a database other than maison_aurelia is refused" '! load'
-write_env; set_env DB_USER lili
+write_env; set_env DB_USER other_user
 check "a database user other than maison_aurelia is refused" '! load'
 write_env; set_env DB_HOST 0.0.0.0:3306
 check "a DB_HOST other than 127.0.0.1 is refused" '! load'

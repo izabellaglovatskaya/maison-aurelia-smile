@@ -297,6 +297,15 @@ check "the README has exactly one '## Licence' section" '[ "$(grep -cx "## Licen
 check "Known limitations is still in the README, below the showcase" \
   '[ "$(grep -nx "## Known limitations" "$R" | cut -d: -f1)" -gt "$(grep -nx "## Quick start" "$R" | cut -d: -f1)" ]'
 
+echo "No personal data (before going public)"
+# local_paths FILE...: lines that name a home folder (macOS, Linux, Windows) or a Desktop folder.
+local_paths() { grep -nE '(/Users/[A-Za-z]|~/Desktop/|/home/[a-z]|[A-Za-z]:[\\/]Users[\\/])' "$@" 2>/dev/null; }
+printf 'see ~/Desktop/x\n' > "$FX/p1.txt"; printf 'C:\\Users\\x\n' > "$FX/p2.txt"; printf 'a "/Users/" check\n' > "$FX/p3.txt"
+check "the local-path scan flags ~/Desktop/ and C:\\Users\\, and accepts a bare \"/Users/\" string" \
+  'local_paths "$FX/p1.txt" >/dev/null && local_paths "$FX/p2.txt" >/dev/null && ! local_paths "$FX/p3.txt" >/dev/null'
+check "no tracked text file names a local home or Desktop folder (other than this file's own patterns)" \
+  '[ -z "$(cd "$ROOT" && git ls-files -co --exclude-standard -z -- . ":!tests/scaffold.test.sh" ":!*.png" | xargs -0 grep -nIE "(/Users/[A-Za-z]|~/Desktop/|/home/[a-z]|[A-Za-z]:[\\/]Users[\\/])" 2>/dev/null)" ]'
+
 echo "Screenshots (before going public)"
 SS="$ROOT/docs/screenshots"
 for f in home services contact home-en; do

@@ -68,8 +68,8 @@ Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
   5. Privacy policy
 - **Features:** booking form, FAQ, demo reviews, static map (an image, no external scripts), "dental emergency" block.
   No blog and no price page.
-- **Location:** `~/Desktop/space2/MaisonAureliaSmile` (no spaces in the path; moved from `~/Sites/MaisonAureliaSmile`
-  on 2026-12-03 with `mv`, all tests passed afterwards). Local only, served on `127.0.0.1`.
+- **Location:** any local folder whose path has no spaces (the project was moved once, on 2026-12-03, with `mv`; all
+  tests passed afterwards). Local only, served on `127.0.0.1`.
 
 ## Decisions
 
@@ -827,7 +827,7 @@ critical, high or medium; low R72–R74.
   bad file). Two checks of the new tests were corrected after the red run: R67a now accepts any photo key in the
   "unknown photo" error (other pages now name photos before the home page), and the page-checker count minimum is
   370 (real count 379; 400 was an estimate).
-- Screenshots: `~/Desktop/screens-3b/3b-2/` (16 files: 4 pages × fr/en × 375/1440).
+- Screenshots: a local folder outside the repository (16 files: 4 pages × fr/en × 375/1440).
 
 Agents: `tdd-guide` (tests, red run); `code-reviewer`: no critical, high or medium; minor R75–R79 (below). Its sixth
 note (caption colour key `text_color` might be wrong) is not a defect: `text_color` is the caption colour control of
@@ -850,7 +850,7 @@ page checker must give exactly `PAGE_CHECKS` checks (380; update it with every n
 `.mas-card-frame` had no soft shadow (design rule), now added; R78 the `if True:` block removed; R79 the contact
 booking block shows the fictional address, the FAQ languages answer names the languages of the profiles (tested
 against `about.*.json`), "Photo d’illustration" with ’ everywhere (tested). Red run 27 failed, then green.
-Screenshots: `~/Desktop/screens-3b/3b-2-fixes/`.
+Screenshots: a local folder outside the repository.
 
 #### Phase 3b-3 result (2026-12-05, isolated copy only; not yet on the working site)
 
@@ -877,7 +877,7 @@ Screenshots: `~/Desktop/screens-3b/3b-2-fixes/`.
   `wc -l` on output without a final newline (7 for 8); `text_between()` joined the text across `<br>` ("18:00Samedi").
   The browser minimums for contact and privacy were set to the real counts. One full run broke while I edited page
   files during its install (563 failed in the Elementor kit step); the rerun on the finished files passed.
-- Screenshots: `~/Desktop/screens-3b/3b-3/` (20 files).
+- Screenshots: a local folder outside the repository (20 files).
 
 Agents: `tdd-guide` (tests, red run); `code-reviewer`: no critical or high; one medium (privacy text contradicts itself:
 "no personal data" and IP logs) — fixed; low R80–R83. `security-reviewer`: no critical or high; medium: the privacy
@@ -1085,7 +1085,7 @@ Tests first (`tdd-guide`), red run, then the fix:
      passed for nothing); fixed, the check is real now.
   6. `content-isolated.test.sh`: `fpm_settle` (3 s) after every change to the copy's `wp-config.php`: PHP-FPM's
      opcache looks at a changed file again only after 2 s, so the next request could still see the old key.
-- Screenshots: `~/Desktop/screens-4/4b/` (20 files, 375 and 1440 px); the honeypot is not visible.
+- Screenshots: a local folder outside the repository (20 files, 375 and 1440 px); the honeypot is not visible.
 - Agents: `tdd-guide` (tests, red run); `code-reviewer`: no critical, high or medium, low R106, R107 (and R100, R103
   also found by the security review); `security-reviewer`: no critical or high, medium R100, low R101–R105.
 
@@ -1395,6 +1395,20 @@ or `wp-config.php` without a separate go-ahead).
   home, at 1440 px and 390 px (2×), full page, 256-colour PNG (2.3 MB in all, no metadata); Lighthouse mobile table
   of the ten pages on 8090 (performance 99–100, accessibility, best practices and SEO 100, LCP ≤ 2.0 s, CLS 0) with
   its JSON. No console error, no failed request, every image loaded. `scaffold` checks format, width, size and names.
+- **README showcase:** title, "Demo project, fictional clinic", screenshots, features, stack, quick start, licence,
+  "Built with an AI-assisted workflow (Claude Code)"; the earlier introduction under "About this project", Known
+  limitations below. `code-reviewer`: no critical or high, no false claim; medium fixed (Quick start lacked
+  `npx playwright install chromium`); low fixed: the CSP allows inline code (said), exact section names, the French
+  and privacy caveat in the first lines; low kept: long table rows of the screenshot table (tables are exempt), the
+  "About this project" text keeps the phase history.
+- **Pre-publication check:** gitleaks over the full history (37 commits) and over every tracked or new file: no leak.
+  No default password (only `change-me` placeholders, which the scripts refuse). Emails only `@example.com` and
+  synthetic test patterns; phones only `+41 22 000 00 00`. Authors and committers of every commit: the GitHub
+  noreply address. Fixed in the files: the project path and screenshot folders under the home Desktop folder in this
+  plan, and a test value equal to the local user name in `tests/env.test.sh`; `scaffold` now refuses local home or
+  Desktop paths in tracked files (red on the previous plan: 5 lines). Still in the history (left as is until the
+  owner decides): those paths in older versions of this plan and in one commit message, the user name in the old
+  test line. The GitHub user name in `LICENSE` is public anyway (the repository address).
 
 ## Acceptance criteria (tests are built from these)
 
