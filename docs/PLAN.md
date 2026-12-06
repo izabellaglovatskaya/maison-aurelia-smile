@@ -1391,6 +1391,11 @@ or `wp-config.php` without a separate go-ahead).
   `content-isolated`); low fixed: CI-only guard in the script, the `${{` check requires a `run:` block, setup helpers
   stop the test on error; low kept: the fingerprint check comes after its use (cosmetic).
 
+- **Screenshots** (`docs/screenshots/`): home, services, contact with the form (not filled, not sent) and the English
+  home, at 1440 px and 390 px (2×), full page, 256-colour PNG (2.3 MB in all, no metadata); Lighthouse mobile table
+  of the ten pages on 8090 (performance 99–100, accessibility, best practices and SEO 100, LCP ≤ 2.0 s, CLS 0) with
+  its JSON. No console error, no failed request, every image loaded. `scaffold` checks format, width, size and names.
+
 ## Acceptance criteria (tests are built from these)
 
 1. Every page returns 200; internal links work.

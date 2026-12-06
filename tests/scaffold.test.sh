@@ -266,6 +266,26 @@ check "CREDITS.md names the fonts (OFL) and the photos (Unsplash)" \
   'grep -q "SIL Open Font License" "$ROOT/CREDITS.md" && grep -q "Unsplash" "$ROOT/CREDITS.md"'
 check "LICENSE is the MIT License" 'head -n 1 "$ROOT/LICENSE" | grep -qx "MIT License"'
 
+echo "Screenshots (before going public)"
+SS="$ROOT/docs/screenshots"
+for f in home services contact home-en; do
+  for s in desktop mobile; do
+    check "docs/screenshots/$f-$s.png is a PNG of the right width, at most 600 KiB" \
+      'python3 -I -c "
+import struct, sys, os
+p, w = sys.argv[1], int(sys.argv[2])
+b = open(p, \"rb\").read(24)
+assert b[:8] == b\"\\x89PNG\\r\\n\\x1a\\n\", \"not a PNG\"
+assert struct.unpack(\">I\", b[16:20])[0] == w, struct.unpack(\">I\", b[16:20])
+assert os.path.getsize(p) <= 600 * 1024, os.path.getsize(p)
+" "$SS/$f-$s.png" "$([ "$s" = desktop ] && echo 1440 || echo 780)"'
+  done
+done
+check "docs/screenshots/lighthouse-mobile.png and its JSON exist (ten pages)" \
+  '[ -s "$SS/lighthouse-mobile.png" ] && python3 -I -c "import json,sys; assert len(json.load(open(sys.argv[1]))[\"pages\"]) == 10" "$SS/lighthouse-mobile.json"'
+check "every file name in docs/screenshots (besides README.md) is lower-case Latin letters, digits and dashes" \
+  '! ls "$SS" | grep -vx "README.md" | grep -vqE "^[a-z0-9-]+\.(png|json)$"'
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
