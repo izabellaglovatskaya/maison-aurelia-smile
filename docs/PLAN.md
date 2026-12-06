@@ -7,8 +7,9 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **Preparing the public release** (2026-12-06): R139–R142 fixed (see "Before going public") |
-| Next step | Screenshots, README showcase, pre-publication check; then the owner makes the repository public |
+| Current phase | **Ready to go public** (2026-12-06): R139–R142 fixed, screenshots, README showcase, pre-publication check done (see "Before going public") |
+| Next step | The owner decides: push the new commits, rewrite the history (local paths in old commits) or not, make the repository public, turn on branch protection for `main` |
+| Tests (2026-12-06, before going public) | `content-isolated` 3191, `install-isolated` 224, `rebuild-isolated` 15, `backup-isolated` 88, `env` 603, `wp-cli` 138, `ci` 42, `scaffold` 198, `local-env` 47 — all passed (4546), one after another. Lighthouse on 8090: 60/60 against the target |
 | Blocked on | Nothing |
 | Decided (2026-12-06, before going public) | R139–R142 fixed; see "Before going public" |
 | Tests (2026-12-06, R139–R142) | `ci` 42 (new), `scaffold` 172, `content-isolated` 3188 (before the review's allow-list change), `env` 603, `wp-cli` 138 — all passed. Red first: `ci` 24 failed before the code; the review's `.gitattributes` bypass 4 failed before its fix; the `.gitleaksignore` case failed on the first version of the script; CORS on uploaded files shown on 8090 and on a throwaway Caddy before the change |
