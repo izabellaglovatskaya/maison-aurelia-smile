@@ -1261,5 +1261,9 @@
     },
     "version": "0.4",
     "title": "Home",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Maison Aurelia Smile – dental clinic in Geneva (demo)",
+        "description": "A fictional dental clinic in Geneva, made for a demonstration: services, team and online appointment requests. All details on this site are fictional."
+    }
 }

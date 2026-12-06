@@ -1497,5 +1497,9 @@
     },
     "version": "0.4",
     "title": "About",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "The clinic and the team – Maison Aurelia Smile (demo)",
+        "description": "Maison Aurelia Smile, a fictional dental clinic in Geneva, and its demo team: how we work and our demo profiles."
+    }
 }

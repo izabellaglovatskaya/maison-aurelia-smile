@@ -1327,5 +1327,9 @@
     },
     "version": "0.4",
     "title": "Services",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Dental services – Maison Aurelia Smile (demo)",
+        "description": "General care, hygiene, implants and aesthetic dentistry: the services of Maison Aurelia Smile, a fictional clinic in Geneva. A demo site."
+    }
 }

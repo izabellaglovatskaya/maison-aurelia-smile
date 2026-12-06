@@ -156,6 +156,15 @@ if ( 'export' === $mode ) {
 				}
 			);
 		}
+		// Phase 5: the page's SEO title and description (Rank Math) go back to the file, as its last key.
+		$seo_title = (string) get_post_meta( $id, 'rank_math_title', true );
+		$seo_desc  = (string) get_post_meta( $id, 'rank_math_description', true );
+		if ( '' !== $seo_title || '' !== $seo_desc ) {
+			$data['seo'] = array(
+				'title'       => $seo_title,
+				'description' => $seo_desc,
+			);
+		}
 		file_put_contents( "$dir/pages/$key.json", wp_json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . "\n" );
 		WP_CLI::log( "Exported $key (page $id) to pages/$key.json" );
 	}
@@ -182,12 +191,19 @@ foreach ( $files as $file ) {
 	if ( ! is_array( $data ) || empty( $data['content'] ) || ! is_array( $data['content'] ) || empty( $data['title'] ) ) {
 		WP_CLI::error( basename( $file ) . ' is not an Elementor export (a list of elements as content, and a title, are required). Nothing was changed.' );
 	}
+	// Phase 5: an optional "seo" object with the page's title and description for Rank Math (plain text strings).
+	$seo = $data['seo'] ?? null;
+	if ( null !== $seo && ( ! is_array( $seo ) || ! is_string( $seo['title'] ?? null ) || ! is_string( $seo['description'] ?? null )
+		|| wp_strip_all_tags( $seo['title'] ) !== $seo['title'] || wp_strip_all_tags( $seo['description'] ) !== $seo['description'] ) ) {
+		WP_CLI::error( basename( $file ) . ': "seo" must hold a plain-text "title" and "description". Nothing was changed.' );
+	}
 	$items[] = array(
 		'file' => $file,
 		'name' => $m[1],
 		'lang' => $m[2],
 		'key'  => $m[1] . '.' . $m[2],
 		'slug' => sanitize_title( $data['title'] ),
+		'seo'  => $seo,
 	);
 }
 
@@ -431,6 +447,13 @@ foreach ( $staged as $item ) {
 	pll_set_post_language( $id, $item['lang'] );
 	wp_update_post( array( 'ID' => $id, 'post_name' => $item['slug'], 'post_status' => 'publish' ) );
 	update_post_meta( $id, MAS_CONTENT_KEY, $item['key'] );
+	if ( is_array( $item['seo'] ) ) {
+		update_post_meta( $id, 'rank_math_title', wp_slash( $item['seo']['title'] ) );
+		update_post_meta( $id, 'rank_math_description', wp_slash( $item['seo']['description'] ) );
+	} else {
+		delete_post_meta( $id, 'rank_math_title' );
+		delete_post_meta( $id, 'rank_math_description' );
+	}
 	$ids[ $item['name'] ][ $item['lang'] ] = $id;
 	WP_CLI::log( 'Published ' . $item['key'] . ' as page ' . $id . ' (/' . get_post_field( 'post_name', $id ) . '/).' );
 }

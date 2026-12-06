@@ -528,6 +528,13 @@ a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2]))
 assert all(k in b for k in (\"content\",\"page_settings\",\"version\",\"title\",\"type\"))
 assert n(a[\"content\"])==n(b[\"content\"]) and a[\"title\"]==b[\"title\"]
 " "$P/content/pages/$f" "$EXPORT_DIR/pages/$f"'
+  # Phase 5: the page's SEO title and description (Rank Math) go back to the file unchanged, as its last key.
+  check "export wrote the seo title and description of $f unchanged, as the last key of the file" \
+    'python3 -I -c "
+import json,sys
+a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2]))
+assert isinstance(a.get(\"seo\"), dict) and a[\"seo\"]==b.get(\"seo\") and list(b)[-1]==\"seo\"
+" "$P/content/pages/$f" "$EXPORT_DIR/pages/$f"'
 done
 check "the export keeps mas_media (same keys in the same order as the source) on the photo widgets of every page, with image id and url empty and the captions kept" \
   'python3 -I -c "
@@ -789,6 +796,14 @@ tally "$TMP/pages.txt"
 # added or removed during the green phase.
 PAGE_CHECKS=579
 check "the page checker produced exactly $PAGE_CHECKS checks for the ten pages" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/pages.txt")" -eq "$PAGE_CHECKS" ]'
+
+echo "SEO (Phase 5): titles, descriptions, hreflang, canonical, Dentist structured data, sitemap"
+python3 -I -B "$ROOT/tests/helpers/check_seo.py" "$ORIGIN" "$P/content" > "$TMP/seo.txt" 2>&1
+tally "$TMP/seo.txt"
+# Exact, so that a check cannot disappear unnoticed: python3 -I -B tests/helpers/check_seo.py http://127.0.0.1:1 content | grep -c "^PASS \|^FAIL "
+SEO_CHECKS=203
+check "the SEO checker produced exactly $SEO_CHECKS checks" '[ "$(grep -c "^PASS \|^FAIL " "$TMP/seo.txt")" -eq "$SEO_CHECKS" ]'
+check "the SEO output shows no secret" 'no_secret_in "$TMP/seo.txt"'
 
 echo "No external requests"
 for pair in "/:fr-home" "/soins/:fr-services" "/la-clinique/:fr-about" "/contact/:fr-contact" "/en/:en-home" "/en/services/:en-services" "/en/about/:en-about" "/en/contact-us/:en-contact" "/confidentialite/:fr-privacy" "/en/privacy/:en-privacy"; do

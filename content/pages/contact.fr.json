@@ -725,5 +725,9 @@
     },
     "version": "0.4",
     "title": "Contact",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Contact et rendez-vous – Maison Aurelia Smile (démo)",
+        "description": "Demandez un rendez-vous en ligne ou appelez Maison Aurelia Smile, clinique fictive à Genève. Adresse, horaires et plan de démonstration."
+    }
 }

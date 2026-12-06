@@ -1497,5 +1497,9 @@
     },
     "version": "0.4",
     "title": "La clinique",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "La clinique et l’équipe – Maison Aurelia Smile (démo)",
+        "description": "Maison Aurelia Smile, clinique dentaire fictive à Genève, et son équipe de démonstration : notre façon de travailler et nos profils de démo."
+    }
 }

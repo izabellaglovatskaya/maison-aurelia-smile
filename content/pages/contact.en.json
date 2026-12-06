@@ -725,5 +725,9 @@
     },
     "version": "0.4",
     "title": "Contact us",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Contact and appointments – Maison Aurelia Smile (demo)",
+        "description": "Request an appointment online or call Maison Aurelia Smile, a fictional clinic in Geneva. Demo address, opening hours and map."
+    }
 }

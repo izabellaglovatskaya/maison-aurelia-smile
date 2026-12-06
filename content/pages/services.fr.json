@@ -1327,5 +1327,9 @@
     },
     "version": "0.4",
     "title": "Soins",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Soins dentaires – Maison Aurelia Smile (démo)",
+        "description": "Soins généraux, hygiène, implants et dentisterie esthétique : les soins de Maison Aurelia Smile, clinique fictive à Genève. Site de démonstration."
+    }
 }

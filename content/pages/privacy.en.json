@@ -450,5 +450,9 @@
     },
     "version": "0.4",
     "title": "Privacy",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Privacy policy – Maison Aurelia Smile (demo)",
+        "description": "Privacy policy of the Maison Aurelia Smile demo site: booking form, email, cookies. A template to be checked by a lawyer."
+    }
 }

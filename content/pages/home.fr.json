@@ -1261,5 +1261,9 @@
     },
     "version": "0.4",
     "title": "Accueil",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Maison Aurelia Smile – clinique dentaire à Genève (démo)",
+        "description": "Clinique dentaire fictive à Genève, créée pour une démonstration : soins, équipe et demande de rendez-vous en ligne. Toutes les données du site sont fictives."
+    }
 }

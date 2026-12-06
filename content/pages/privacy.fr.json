@@ -450,5 +450,9 @@
     },
     "version": "0.4",
     "title": "Confidentialité",
-    "type": "wp-page"
+    "type": "wp-page",
+    "seo": {
+        "title": "Politique de confidentialité – Maison Aurelia Smile (démo)",
+        "description": "Politique de confidentialité du site de démonstration Maison Aurelia Smile : formulaire, e-mail, cookies. Modèle à faire vérifier par un juriste."
+    }
 }

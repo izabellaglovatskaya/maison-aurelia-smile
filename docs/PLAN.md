@@ -7,9 +7,11 @@ It is the single source of truth for continuing the work in a new session.
 
 | | |
 |---|---|
-| Current phase | **R99 and R109 done** (2026-12-06, owner's go-ahead; isolated copy only for the form markup). Phase 4 (4a, 4b, 4c and the fixes) is complete |
-| Next step | Phase 5 (SEO), only on the owner's go-ahead. Optional before it, on the owner's go-ahead: `content.sh import --force` on the working site so its two forms get the R99 markup (it re-creates the ten pages again, new IDs) |
-| Blocked on | The owner's go-ahead for Phase 5. **Working site:** the theme files are the project's own, so the R99 CSS and the R109 code are already live on 8090; its forms still have the old consent markup (text before the checkbox: Tab order not yet fixed there, layout fine — page checks 579/579 after the change) until the next `import --force`. A booking from 127.0.0.1 is refused until about 11:20 (rate limit used up by the 4c check). Open minor findings for the owner: R96–R98, R107, R108, R110–R117 |
+| Current phase | **Phase 5 (SEO) done** (2026-12-06; the owner gave the go-ahead for Phases 5, 6 and 7 in a row, one commit per phase). Phase 4 is complete |
+| Next step | Phase 6 (speed: Lighthouse on mobile, target set from the first run, then scripts, lazy loading, `docs/perf/`), then Phase 7 (README, client guide, backup and restore, security headers, final acceptance run) |
+| Blocked on | Nothing. Before any write to the working database: a fresh, verified dump (as in 4c). Open minor findings for the owner: R96–R98, R107, R108, R110–R123 (R118: the CHF price range is not shown on the pages) |
+| Decided (2026-12-06, Phase 5) | Titles and descriptions in `content/pages/*.json` (`seo`), written to Rank Math by `content.sh import`; `hreflang` fr / en / x-default (French); `Dentist` structured data with the site's fictional data and "CHF 80–400 (fictional prices)"; no `Article` / author `Person` nodes; the administrator's user name is not published (author archives redirect, REST users hidden from visitors, oEmbed without author, no "Written by"). Sitemap: Rank Math, pages only. Working site: dump `~/Backups/maison-aurelia-before-phase5-20261206-105016/`, then `import --force` (front page 234). Details: "Phase 5 result" |
+| Tests (2026-12-06, Phase 5) | `content-isolated` 2938, `scaffold` 147 (3 of its checks cover Phase 6–7 files already in the working tree) — all passed. A first green run had 1 failure ("the working site was not touched"), caused by my own page requests to 8090 during the run (`wp-content` folder time changed, no file in it); a second run crashed its throwaway MariaDB (signal 11) while another throwaway server ran in parallel; the third run, alone and without requests to 8090, passed. Rule kept: no request to 8090 and no other throwaway database server during an isolated run. On 8090: SEO checks 203/203, page checks 579/579. Red evidence: the SEO checks against 8090 before the code (166 of 180 failed; after the reviews, 10 and then 13 new checks failed before their fixes). `install-isolated`, `env`, `wp-cli` not re-run (no change to what they test) |
 | Decided (2026-12-06, R99, R109) | R99: in both forms the `[acceptance consent]` tag comes before the consent text, so Tab reaches the checkbox before the privacy link (as shown, WCAG 2.4.3); CSS: the consent label is a flex column, the checkbox stays in front of the text, the field wrapper with the error message goes below the text (`order`). R109: `mas_message_has_link()` counts a pattern that cannot run (`preg_match` false, for example invalid UTF-8) as a link, so such a message is refused (fail closed) |
 | Tests (2026-12-06, R99, R109) | `content-isolated` 2723, `scaffold` 143 — all passed. Red run before the code: 7 failed (2 static order checks, 4 browser Tab-order checks at 375 and 1440 px in fr and en, 1 R109 check); the new "error message below the text" check was green from the start (a guard for the new markup). `install-isolated`, `env`, `wp-cli` not re-run (no change to what they test). Page checks on 8090 after the CSS change: 579/579 |
 | Decided (2026-12-06, Phase 4c) | Dump in `~/Backups/maison-aurelia-before-4c-20261206-101740/` (folder 700, files 600: database dump, `uploads.tar.gz`, `wp-config.php.before`, row counts). The working `.env.local` got `FORM_HMAC_KEY` (`init-env.sh --add-missing`, no other line changed); `set-form-key.sh` wrote `MAS_FORM_HMAC_KEY` (backup `backups/wp-config.php.20261206-081809.bak`, identical to the dumped copy; atomic replace); `content.sh import --force` re-imported the ten pages (new IDs, front page 116) and created the forms `booking.en` (154) and `booking.fr` (155). The test mails were deleted from Mailpit by their marker. The rate-limit and used-token rows of the check expire by themselves (no manual change to the working database) |
@@ -38,7 +40,7 @@ It is the single source of truth for continuing the work in a new session.
 | Tests (2026-12-05, home page move) | `local-env` 47, `scaffold` 110, `env` 545 — all passed. On the working site: pages 76/76, browser 282/282, editor 5/5, no external requests. The isolated suites were not re-run (no theme, content or script change) |
 | Tests (2026-12-05, after the fixes) | `content-isolated` 460, `install-isolated` 176, `scaffold` 110 — all passed. With the design commit: `content-isolated` 450, `install-isolated` 176, `scaffold` 108, `env` 545, `wp-cli` 138, `rebuild-isolated` 15 — all passed; `local-env` not run (it checks the working site) |
 | Decided (2026-12-04) | Booking form: Contact Form 7, two forms (fr, en). Header and footer: child-theme templates; trade-off in "Before Phase 2 — decision". WP-CLI passwords: standard input with `--prompt` (fallback: 600 temp file, owner told) |
-| Not yet done | Phase 4c. Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
+| Not yet done | Phases 6 and 7. Nothing pushed to GitHub. The repository will be created as **private** later, only after the owner says so |
 
 Update this section at the end of every phase (see [CLAUDE.md](../CLAUDE.md)).
 
@@ -1176,6 +1178,43 @@ processes of the scripts (`mas_wp` runs WP-CLI with an empty environment).
 - Sitemap with both languages.
 - `Dentist` structured data with fictional address, phone, opening hours and price range in CHF.
 - Tests check the tags on every page.
+
+#### Phase 5 result (2026-12-06, owner's go-ahead for Phases 5–7 in a row)
+
+- **Before:** `content.sh import --force` on 8090 for the R99 form markup, after a verified dump
+  (`~/Backups/maison-aurelia-before-r99-import-20261206-104238/`); page checks 579/579.
+- **Titles and descriptions:** each `content/pages/*.json` has a last key `seo` (`title` 15–60 characters,
+  `description` 70–160, all marked as demo, French spacing). `content.sh import` checks them (plain text only, otherwise
+  nothing changes) and writes Rank Math's `rank_math_title` / `rank_math_description`; `export` writes them back.
+- **Theme (`inc/seo.php`):** `hreflang="x-default"` added to Polylang's fr / en, pointing to the French version.
+  Rank Math's knowledge-graph node (`#person` / `#organization`) becomes a `Dentist` with the fictional data the site
+  shows (Rue de l’Exemple 1, 1200 Genève, CH; `+41 22 000 00 00`; `contact@example.com`; Monday–Friday 08:00–18:00;
+  `priceRange` "CHF 80–400 (fictional prices)"). Pages are not articles: the `Article` node and its author `Person` are
+  removed. The administrator's user name is not published: author archives and `/?author=N` redirect home (301), the
+  REST user routes exist only for users who may list users, oEmbed has no author, no "Written by" sharing tag.
+- **Sitemap:** Rank Math's `sitemap_index.xml` lists only `page-sitemap.xml`, which lists the ten pages (fr and en);
+  `robots.txt` names it.
+- **Working site:** verified dump `~/Backups/maison-aurelia-before-phase5-20261206-105016/` (19 tables, 1038 rows,
+  identical after a load into the throwaway MariaDB on 33309), then `content.sh import --force` (new page IDs, front page
+  234; forms 154 and 155 updated in place). On 8090: SEO checks 203/203, page checks 579/579.
+- **Tests:** `tests/helpers/check_seo.py` (203 checks: static JSON checks, per-page title / description / Open Graph /
+  canonical / hreflang / Dentist / no author, sitemap, robots, author archive, REST users, oEmbed), run by
+  `content-isolated`, which also checks that `export` keeps `seo`. Red evidence before the code: the checks against
+  8090 (166 of 180 failed before the code; after the review, 10 failed for the Article node and 13 for the admin-name
+  checks). No full-suite red run of `content-isolated` for this phase.
+- **Agents:** `code-reviewer`: one high (the author `Person` became a second `Dentist` and showed the administrator's
+  name) — fixed, tested; medium: `priceRange` is invented (no prices on the pages) — kept because the owner asked for
+  prices in CHF, the owner decides (R118). `security-reviewer`: the administrator's user name was exposed through
+  `twitter:data1`, `/?author=1`, the REST users route and oEmbed — fixed, tested (red first: 13 failed).
+
+| # | File | Finding (Phase 5) |
+|---|---|---|
+| R118 | `inc/seo.php` | `priceRange` "CHF 80–400" is not shown anywhere on the pages (they speak of prices only in general words); owner: keep, change, or remove |
+| R119 | `inc/seo.php` | The `Dentist` node has no `image`, `logo` or `geo` (optional for Google's local-business results) |
+| R120 | `inc/seo.php`, `check_seo.py` | Postcode, town and opening hours are written in PHP and in the test, not taken from the theme strings |
+| R121 | `check_seo.py` | The sitemap check expects exactly one sitemap (`page-sitemap.xml`); enabling posts or media sitemaps breaks it on purpose |
+| R122 | `inc/seo.php` | Every other `Person` node is removed from the graph (broad; fine while the site has no real authors) |
+| R123 | `scripts/wp/content.php` | The plain-text check (`wp_strip_all_tags` unchanged) lets a bare `<` or `&` through; Rank Math escapes them on output |
 
 ### Phase 6 — Responsive layout and speed
 
